@@ -66,6 +66,11 @@ export default function AdminCommandesPage() {
       const data = await res.json();
       if (res.ok && data.success) {
         setDetails((prev) => ({ ...prev, [orderId]: data.data }));
+        await fetch('/api/admin/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ order_id: orderId, action: 'read' }),
+        });
       }
     } finally {
       setDetailLoading(false);
@@ -106,7 +111,7 @@ export default function AdminCommandesPage() {
                   <th className="text-left px-4 py-3 font-medium text-primary-500">N°</th>
                   <th className="text-left px-4 py-3 font-medium text-primary-500">Client</th>
                   <th className="text-left px-4 py-3 font-medium text-primary-500">Total</th>
-                  <th className="text-left px-4 py-3 font-medium text-primary-500">Acompte</th>
+                  <th className="text-left px-4 py-3 font-medium text-primary-500">Payé</th>
                   <th className="text-left px-4 py-3 font-medium text-primary-500">Statut</th>
                   <th className="text-left px-4 py-3 font-medium text-primary-500">Date</th>
                   <th className="text-left px-4 py-3 font-medium text-primary-500"></th>
@@ -131,7 +136,7 @@ export default function AdminCommandesPage() {
                           {formatPrice(order.total_amount)}
                         </td>
                         <td className="px-4 py-3 text-primary-600 font-medium">
-                          {formatPrice(order.deposit_amount)}
+                          {formatPrice(order.payment_model === 'full_payment' ? order.total_amount : order.deposit_amount)}
                         </td>
                         <td className="px-4 py-3">
                           {ADMIN_UPDATEABLE_STATUSES.includes(order.status) ? (
@@ -190,6 +195,65 @@ export default function AdminCommandesPage() {
 
 function OrderDetailPanel({ detail }: { detail: OrderDetail }) {
   const { order, items, payments, status_history, delivery_zone_name } = detail;
+  const [supplierStatus, setSupplierStatus] = useState(order.supplier_status || 'waiting_supplier');
+  const [supplierPaidAmount, setSupplierPaidAmount] = useState(order.supplier_paid_amount || 0);
+  const [supplierPaymentReference, setSupplierPaymentReference] = useState(order.supplier_payment_reference || '');
+  const [supplierPaymentMethod, setSupplierPaymentMethod] = useState(order.supplier_payment_method || '');
+  const [trackingNumber, setTrackingNumber] = useState(order.tracking_number || '');
+  const [carrier, setCarrier] = useState(order.carrier || '');
+  const [supplierSaving, setSupplierSaving] = useState(false);
+
+  const saveSupplierOperations = async () => {
+    setSupplierSaving(true);
+    try {
+      await fetch(`/api/admin/orders/${order.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          supplier_status: supplierStatus,
+          supplier_transmitted_at: supplierStatus === 'order_sent' ? (order.supplier_transmitted_at || new Date().toISOString()) : null,
+          supplier_paid_amount: supplierPaidAmount,
+          supplier_paid_at: supplierPaidAmount > 0 ? new Date().toISOString() : null,
+          supplier_payment_declared: supplierPaidAmount > 0,
+          supplier_payment_method: supplierPaymentMethod || null,
+          supplier_payment_reference: supplierPaymentReference || null,
+          tracking_number: trackingNumber || null,
+          carrier: carrier || null,
+        }),
+      });
+    } finally {
+      setSupplierSaving(false);
+    }
+  };
+
+  const markNotificationProcessed = async () => {
+    await fetch('/api/admin/notifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_id: order.id, action: 'processed' }),
+    });
+  };
+
+  const prepareSupplierTransmission = async () => {
+    const products = items
+      .map((item) => `- ${item.product_name} x${item.quantity}`)
+      .join('\n');
+    const message =
+      `Commande ATEMI ${order.order_number}\n\n${products}\n\n` +
+      `Livraison\n${order.customer_name}\n${order.customer_phone}\n` +
+      `${order.delivery_address || ''}\n${order.delivery_city || ''}`;
+    await fetch(`/api/admin/orders/${order.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        supplier_status: 'order_sent',
+        supplier_transmitted_at: new Date().toISOString(),
+      }),
+    });
+    setSupplierStatus('order_sent');
+    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2 space-y-6">
@@ -232,7 +296,11 @@ function OrderDetailPanel({ detail }: { detail: OrderDetail }) {
                 <div key={p.id} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
                   <div className="min-w-0">
                     <p className="font-medium text-gray-900">
-                      {p.payment_type === 'deposit' ? 'Acompte' : p.payment_type}
+                      {p.payment_type === 'deposit'
+                        ? 'Acompte historique'
+                        : p.payment_type === 'full_payment'
+                          ? 'Paiement intégral'
+                          : p.payment_type}
                     </p>
                     <p className="text-xs text-gray-500 font-mono truncate">{p.transaction_reference || '—'}</p>
                     <p className="text-xs text-gray-500">Provider: {p.provider || '—'}</p>
@@ -253,6 +321,104 @@ function OrderDetailPanel({ detail }: { detail: OrderDetail }) {
       </div>
 
       <div className="space-y-6">
+        {order.payment_model === 'full_payment' && (
+          <section>
+            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Approvisionnement fournisseur</h3>
+            <div className="bg-white rounded-xl border border-primary-100 p-4 text-sm space-y-3">
+              <label className="block">
+                <span className="text-xs text-gray-500">Statut fournisseur</span>
+                <select
+                  value={supplierStatus}
+                  onChange={(event) => setSupplierStatus(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2"
+                >
+                  <option value="waiting_supplier">En attente</option>
+                  <option value="supplier_processing">Approvisionnement en cours</option>
+                  <option value="order_sent">Transmis au fournisseur</option>
+                  <option value="supplier_paid">Fournisseur payé</option>
+                  <option value="preparing">Préparation</option>
+                  <option value="shipped">Expédiée</option>
+                  <option value="delivered">Livrée</option>
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label>
+                  <span className="text-xs text-gray-500">Montant payé fournisseur</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={supplierPaidAmount}
+                    onChange={(event) => setSupplierPaidAmount(Number(event.target.value))}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2"
+                  />
+                </label>
+                <label>
+                  <span className="text-xs text-gray-500">Moyen de paiement</span>
+                  <input
+                    value={supplierPaymentMethod}
+                    onChange={(event) => setSupplierPaymentMethod(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2"
+                  />
+                </label>
+              </div>
+              <label className="block">
+                <span className="text-xs text-gray-500">Référence de paiement fournisseur</span>
+                <input
+                  value={supplierPaymentReference}
+                  onChange={(event) => setSupplierPaymentReference(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label>
+                  <span className="text-xs text-gray-500">Transporteur</span>
+                  <input
+                    value={carrier}
+                    onChange={(event) => setCarrier(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2"
+                  />
+                </label>
+                <label>
+                  <span className="text-xs text-gray-500">Suivi</span>
+                  <input
+                    value={trackingNumber}
+                    onChange={(event) => setTrackingNumber(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={prepareSupplierTransmission}
+                  className="rounded-lg border border-green-600 px-3 py-2 text-xs font-medium text-green-700"
+                >
+                  Préparer WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={saveSupplierOperations}
+                  disabled={supplierSaving}
+                  className="rounded-lg bg-primary-900 px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
+                >
+                  {supplierSaving ? 'Enregistrement…' : 'Enregistrer'}
+                </button>
+                <button
+                  type="button"
+                  onClick={markNotificationProcessed}
+                  className="rounded-lg bg-red-600 px-3 py-2 text-xs font-medium text-white"
+                >
+                  Marquer traitée
+                </button>
+              </div>
+              {supplierStatus === 'supplier_paid' && (
+                <p className="text-xs text-amber-700">
+                  Le paiement fournisseur ci-dessus est une déclaration administrative, pas une vérification bancaire.
+                </p>
+              )}
+            </div>
+          </section>
+        )}
         <section>
           <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Livraison</h3>
           <div className="bg-white rounded-xl border border-primary-100 p-4 text-sm space-y-2">
@@ -260,7 +426,6 @@ function OrderDetailPanel({ detail }: { detail: OrderDetail }) {
             <p className="text-gray-500">
               {[order.delivery_city, delivery_zone_name].filter(Boolean).join(' · ') || '—'}
             </p>
-            <p className="text-gray-500">Solde à la livraison : <span className="font-medium text-gray-900">{formatPrice(order.delivery_balance)}</span></p>
             {order.customer_notes && (
               <p className="text-gray-600 italic">« {order.customer_notes} »</p>
             )}

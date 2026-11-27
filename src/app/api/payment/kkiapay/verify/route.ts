@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     validateServiceRoleKey();
 
     const ip = getClientIp(request);
-    const rateLimit = await checkRateLimit(`ip:${ip}`, RATE_LIMIT_CONFIGS.paymentWebhook);
+    const rateLimit = await checkRateLimit(`ip:${ip}`, RATE_LIMIT_CONFIGS.paymentConfirm);
     const rateLimited = rateLimitResponse(rateLimit);
     if (rateLimited) return rateLimited;
 
@@ -62,12 +62,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: payment, error: paymentError } = await supabase
+    let { data: payment, error: paymentError } = await supabase
       .from('payments')
       .select('id, order_id, amount, currency, status, payment_type, provider')
       .eq('order_id', order.id)
-      .eq('payment_type', 'deposit')
+      .eq('payment_type', 'full_payment')
       .single();
+
+    if (paymentError?.code === 'PGRST116') {
+      const legacy = await supabase
+        .from('payments')
+        .select('id, order_id, amount, currency, status, payment_type, provider')
+        .eq('order_id', order.id)
+        .eq('payment_type', 'deposit')
+        .single();
+      payment = legacy.data;
+      paymentError = legacy.error;
+    }
 
     if (paymentError || !payment) {
       return NextResponse.json({ success: false, error: 'Paiement introuvable' }, { status: 404 });
@@ -93,7 +104,7 @@ export async function POST(request: NextRequest) {
 
     const verification = await getPaymentProvider().getPaymentStatus(transaction_id);
     if (verification.status === 'failed') {
-      await supabase
+      const { error: failureUpdateError } = await supabase
         .from('payments')
         .update({
           status: 'failed',
@@ -102,6 +113,13 @@ export async function POST(request: NextRequest) {
         })
         .eq('id', payment.id)
         .neq('status', 'paid');
+      if (failureUpdateError) {
+        console.error('[KKIAPAY_FAILURE_UPDATE_FAILED]', failureUpdateError.message);
+        return NextResponse.json(
+          { success: false, error: 'Impossible d’enregistrer le refus du paiement' },
+          { status: 503 }
+        );
+      }
       return NextResponse.json({ success: false, error: 'Le paiement KKiaPay a échoué' }, { status: 402 });
     }
 
@@ -194,7 +212,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const { data: rpcData, error: rpcError } = await supabase.rpc('confirm_deposit_payment', {
+    const rpcName = payment.payment_type === 'full_payment'
+      ? 'confirm_full_payment'
+      : 'confirm_deposit_payment';
+    const { data: rpcData, error: rpcError } = await supabase.rpc(rpcName, {
       p_payment_id: payment.id,
       p_transaction_reference: transaction_id,
       p_payment_method: 'mobile_money',
@@ -222,12 +243,14 @@ export async function POST(request: NextRequest) {
     };
     await storeIdempotencyResponse(idempotencyKey, 200, response);
 
-    dispatchPaymentActions(order.id, order.order_number).catch((error: unknown) => {
-      console.error('[KKIAPAY_POST_PAYMENT_DISPATCH_FAILED]', {
-        orderNumber: order.order_number,
-        error: error instanceof Error ? error.message : String(error),
+    if (rpcData?.already_processed !== true) {
+      dispatchPaymentActions(order.id, order.order_number).catch((error: unknown) => {
+        console.error('[KKIAPAY_POST_PAYMENT_DISPATCH_FAILED]', {
+          orderNumber: order.order_number,
+          error: error instanceof Error ? error.message : String(error),
+        });
       });
-    });
+    }
 
     return NextResponse.json(response);
   } catch (error: unknown) {

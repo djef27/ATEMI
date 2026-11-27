@@ -14,13 +14,27 @@ export interface IdempotencyContext {
   requestPath: string;
 }
 
+function sortObjectKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortObjectKeys);
+  if (typeof value !== 'object' || value === null) return value;
+
+  const record = value as Record<string, unknown>;
+  return Object.keys(record)
+    .sort()
+    .reduce<Record<string, unknown>>((sorted, key) => {
+      sorted[key] = sortObjectKeys(record[key]);
+      return sorted;
+    }, {});
+}
+
 /**
  * Generate a deterministic hash of the request body for idempotency checking.
  * Uses SHA-256 for collision resistance.
  */
 export function generateRequestHash(body: unknown): string {
-  const obj = (body && typeof body === 'object') ? body as Record<string, unknown> : {};
-  const normalized = JSON.stringify(obj, Object.keys(obj).sort());
+  const normalized = typeof body === 'string'
+    ? body
+    : JSON.stringify(sortObjectKeys(body)) || '';
   return createHash('sha256').update(normalized).digest('hex');
 }
 

@@ -48,18 +48,17 @@ export default function CGVPage() {
             </p>
             <ul className="list-disc pl-6 space-y-2">
               <li>
-                <strong>Acompte</strong> : Un pourcentage du prix total (défini par le vendeur) est payé
-                lors de la commande lorsque cette option est proposée. La commande est prise en compte
-                après confirmation du paiement demandé.
+                <strong>Paiement intégral</strong> : le client règle en ligne 100 % du montant final
+                affiché avant le déclenchement de l’approvisionnement.
               </li>
               <li>
-                <strong>Solde</strong> : Le montant restant et son échéance sont précisés avant validation
-                de la commande ; ils dépendent des options affichées au checkout.
+                <strong>Historique</strong> : les anciennes commandes utilisant un acompte restent
+                consultables selon les conditions qui étaient en vigueur à leur création.
               </li>
             </ul>
             <p>
-              Les modes de paiement et de règlement du solde proposés dépendent du marché et de la commande.
-              Seules les options affichées au checkout avant validation s&apos;appliquent.
+              Les modes de paiement proposés dépendent du marché et de la configuration active.
+              Seules les options affichées au paiement avant validation s&apos;appliquent.
             </p>
           </section>
 
@@ -68,7 +67,7 @@ export default function CGVPage() {
             <p>
               La commande est validée lorsque le client a complété toutes les étapes du processus de commande :
               choix des produits, saisie des informations personnelles, confirmation du mode de livraison,
-              et paiement de l&apos;acompte. Un email de confirmation est envoyé au client.
+              et paiement intégral vérifié. Un email de confirmation est envoyé au client.
             </p>
           </section>
 

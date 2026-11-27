@@ -23,10 +23,8 @@ function groupByVendor(items: CartItem[]): Map<string, CartItem[]> {
 
 export default function CartPage() {
   const { items: cartItems, itemCount, hydrated } = useHydratedCart();
-  const { getSubtotal, getDeposit, getRemaining, clearCart } = useCart();
+  const { getSubtotal, clearCart } = useCart();
   const subtotal = getSubtotal();
-  const deposit = getDeposit();
-  const remaining = getRemaining();
 
   if (!hydrated) {
     return (
@@ -105,16 +103,8 @@ export default function CartPage() {
               <span className="text-gray-600">Sous-total produits</span>
               <span className="font-medium text-[#1A1919]">{formatPrice(subtotal)}</span>
             </div>
-            <div className="flex justify-between text-primary-700">
-              <span className="font-medium">Acompte à payer maintenant</span>
-              <span className="font-medium">{formatPrice(deposit)}</span>
-            </div>
-            <div className="flex justify-between text-gray-500">
-              <span>Solde à la livraison</span>
-              <span>{formatPrice(remaining)}</span>
-            </div>
             <div className="border-t border-primary-100 pt-3 flex justify-between">
-              <span className="font-semibold text-[#1A1919]">Total</span>
+              <span className="font-semibold text-[#1A1919]">Total à payer intégralement</span>
               <span className="font-bold text-lg text-[#1A1919]">{formatPrice(subtotal)}</span>
             </div>
           </div>

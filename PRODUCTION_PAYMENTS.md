@@ -62,13 +62,11 @@ Client → Checkout → POST /api/orders → Order created (pending_payment)
 
 | Variable | Description | Values |
 |----------|-------------|--------|
-| `PAYMENT_PROVIDER` | Payment provider | `mock`, `cinetpay`, `fedapay`, `kkiapay` |
+| `PAYMENT_PROVIDER` | Payment provider | `mock` (development), `fedapay` (primary); `kkiapay` retained for legacy |
 | `PAYMENT_API_KEY` | Provider public key (optional for FedaPay hosted checkout) | From provider dashboard |
 | `PAYMENT_API_SECRET` | Provider secret key | From provider dashboard |
 | `PAYMENT_WEBHOOK_SECRET` | Webhook signing secret (required for FedaPay; KKiaPay is verified server-side) | From provider dashboard |
-| `CINETPAY_API_KEY` | CinetPay API key | From CinetPay dashboard |
-| `CINETPAY_SITE_ID` | CinetPay site identifier | From CinetPay dashboard |
-| `CINETPAY_SECRET_KEY` | CinetPay secret key | From CinetPay dashboard |
+| `PAYMENT_FEDAPAY_LIVE_ENABLED` | Explicit opt-in for FedaPay live keys; keep `false` until merchant approval | `false` / `true` |
 | `KKIAPAY_PUBLIC_KEY` | Public key for the KKiaPay widget | From KKiaPay Developers > API Keys |
 | `KKIAPAY_PRIVATE_KEY` | Private key for server-side verification | From KKiaPay Developers > API Keys |
 | `KKIAPAY_SECRET_KEY` | Secret key for server-side verification | From KKiaPay Developers > API Keys |
@@ -105,28 +103,33 @@ WHATSAPP_PROVIDER=mock
 
 ## Production Setup
 
-### 1. Payment Provider (CinetPay)
+### 1. FedaPay (primary provider)
 
-1. Create a merchant account at [cinetpay.com](https://cinetpay.com)
-2. Get the API key, site ID and secret key from the dashboard
-3. Configure the notification URL: `https://your-domain.com/api/payment/webhook`
-4. Set environment variables:
+1. Keep the application in `PAYMENT_PROVIDER=fedapay` with a FedaPay test
+   secret key while the merchant account is under review. Test keys route to
+   `https://sandbox-api.fedapay`; live keys route to `https://api.fedapay.com`.
+2. Set `PAYMENT_FEDAPAY_LIVE_ENABLED=false`. The server rejects a live secret
+   unless this explicit flag is enabled in a production deployment; Vercel
+   Preview and local environments reject Live keys even if the flag is true.
+   Never enable it before merchant approval and the sandbox checklist has passed.
+3. Configure `PAYMENT_WEBHOOK_SECRET` with the secret for the matching
+   Sandbox endpoint. In FedaPay Workbench, send signed transaction events to
+   `https://<domain>/api/payment/webhook`.
+4. Configure `NEXT_PUBLIC_APP_URL` to the public HTTPS application origin. The
+   customer return page is `/paiement`; it only polls for the server-confirmed
+   order and cannot mark an order paid on its own.
+5. In the merchant dashboard, confirm which collection methods are activated
+   for Benin, Togo, and Côte d’Ivoire. FedaPay’s published country list does
+   not guarantee account-specific activation.
 
-```bash
-PAYMENT_PROVIDER=cinetpay
-CINETPAY_API_KEY=xxx
-CINETPAY_SITE_ID=xxx
-CINETPAY_SECRET_KEY=xxx
-```
+The server creates integer-XOF transactions with the payment and order IDs in
+`custom_metadata`, then uses the documented transaction token endpoint for
+hosted checkout. The signed webhook is verified with the installed official
+`fedapay` 1.2.5 SDK and the transaction is fetched again from FedaPay before
+amount, currency, identifiers, and status are accepted. Duplicate events do
+not repeat the atomic confirmation or post-payment dispatch.
 
-CinetPay notifications are not signed and are only hints. The webhook calls
-`/v2/payment/check` and derives every state transition from that provider
-response: the event-declared outcome (`cpm_result`) is never trusted, so a
-forged failure event cannot downgrade a successful payment. Refund transitions
-are refused unless confirmed by the provider API and require manual
-reconciliation otherwise.
-
-### 1.1 Payment Provider (KKiaPay)
+### 2. KKiaPay (legacy; not offered in public checkout)
 
 1. Create or activate a merchant account at [kkiapay.me](https://kkiapay.me)
 2. Create a Sandbox key set in Developers > API Keys
@@ -148,20 +151,25 @@ runs BEFORE `provider_transaction_id` is persisted, so a divergent transaction
 cannot poison the unique `(provider, provider_transaction_id)` index. KKiaPay
 therefore does not use the generic `/api/payment/webhook` endpoint.
 
-### 2. Supabase
+### 3. Supabase
 
-1. Ensure `create_order` function is deployed
+1. Ensure `create_order` and `create_order_with_integer_xof_amounts` functions are deployed
 2. Ensure `confirm_deposit_payment` function is deployed
 3. Ensure `idempotency_keys` table exists
 4. Deploy all migrations from `supabase/migrations/`
-5. `20261009190000_restrict_order_rpc_execution.sql` is applied to the production
+5. Apply `20261119120000_round_deposits_to_xof_units.sql` before deploying the
+   matching checkout code. It rounds per-item deposits to whole XOF units,
+   updates the order/payment snapshots atomically, and rejects fractional XOF
+   totals. Product sale prices are also validated as whole XOF amounts.
+6. `20261009190000_restrict_order_rpc_execution.sql` is applied to the production
    database (2026-10-11, after validation and approval). It restricts `create_order`
-   to `service_role` and keeps the vendor RLS helpers `order_has_vendor_items` and
+   to `service_role`; the XOF wrapper is independently restricted by its migration.
+   The migration also keeps the vendor RLS helpers `order_has_vendor_items` and
    `get_my_vendor_id` executable only by `authenticated` and `service_role`; the
    order API already invokes `create_order` with the server-side admin client. The
    migration checks effective grants and aborts if they do not match the expected
    policy.
-6. Before applying the unique provider-reference migration to an existing database,
+7. Before applying the unique provider-reference migration to an existing database,
    check for duplicate `(provider, provider_transaction_id)` pairs and reconcile
    any rows it reports:
 
@@ -173,7 +181,7 @@ GROUP BY provider, provider_transaction_id
 HAVING count(*) > 1;
 ```
 
-7. `20261011120000_restrict_order_email_recovery.sql` is prepared locally but NOT
+8. `20261011120000_restrict_order_email_recovery.sql` is prepared locally but NOT
    applied. A read-only production query on 2026-10-13 confirmed that both
    `anon` and `authenticated` can still execute the `SECURITY DEFINER`
    `get_order_by_email` RPC. It returns tracking tokens and customer data, so
@@ -280,7 +288,8 @@ WHATSAPP_API_TOKEN=xxx
       `npm audit --omit=dev` both report zero vulnerabilities
 - [ ] `SUPABASE_SERVICE_ROLE_KEY` is set and not a placeholder
 - [ ] Supabase URL and anon key match the production project
-- [ ] KKiaPay public/private/secret keys are Live keys and `KKIAPAY_SANDBOX=false`
+- [ ] FedaPay merchant account is approved before configuring Live credentials
+- [ ] `PAYMENT_FEDAPAY_LIVE_ENABLED=false` until the owner authorizes Live processing
 - [ ] `PAYMENT_WEBHOOK_SECRET` is set when the selected provider uses signed webhooks
 - [ ] `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set
 - [ ] `.env.local` is NOT committed to git (check `.gitignore`)
@@ -297,10 +306,8 @@ WHATSAPP_API_TOKEN=xxx
       `/api/order/recovery` in production). Read-only check on 2026-10-13 found
       this is currently false for both `anon` and `authenticated`; the local
       migration now revokes both client roles, but remains unapplied.
-- [ ] KKiaPay `/api/payment/kkiapay/verify` checks amount/currency before
-      persisting `provider_transaction_id`
-- [ ] CinetPay webhook transitions are derived from the `payment/check` API only;
-      refund transitions are refused without a provider-verified API result
+- [ ] FedaPay `/api/payment/webhook` verifies signature, provider status,
+      transaction ID, amount, and currency before confirmation
 
 ## Before Going Live
 
@@ -345,14 +352,15 @@ WHERE proname = 'confirm_deposit_payment';
 
 ## Switching from Mock to Production
 
-1. Set `PAYMENT_PROVIDER=kkiapay` (or `cinetpay` / `fedapay`)
-2. For KKiaPay, set all three `KKIAPAY_*_KEY` values and `KKIAPAY_SANDBOX=false`;
-   for FedaPay, set `PAYMENT_API_SECRET` and `PAYMENT_WEBHOOK_SECRET`
+1. Keep `PAYMENT_PROVIDER=mock` for local simulation or use `fedapay` for
+   FedaPay Sandbox validation.
+2. Configure FedaPay test credentials and `PAYMENT_WEBHOOK_SECRET`; do not
+   set `PAYMENT_FEDAPAY_LIVE_ENABLED=true` while merchant approval is pending.
 3. Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
-4. Configure the provider webhook URL when using CinetPay or FedaPay. KKiaPay
-   confirms transactions through its server SDK after the widget success event.
-5. Test with provider's sandbox/test mode first
-6. Switch to live keys when ready
+4. Configure the Sandbox webhook and HTTPS return origin.
+5. Run the FedaPay scenarios in `E2E_SANDBOX_TEST_PROCEDURE.md`.
+6. Only after approval, explicitly authorize Live keys and
+   `PAYMENT_FEDAPAY_LIVE_ENABLED=true` in the intended environment.
 
 Important: The `create_order` SQL function previously hardcoded `provider: 'mock'`. Since migration `20260911120000_payment_provider_and_sync.sql`, it accepts a `p_provider` parameter and the `/api/orders` route passes the configured provider; the payments table now stores the real provider name automatically.
 
@@ -379,15 +387,20 @@ Important: The `create_order` SQL function previously hardcoded `provider: 'mock
 ## Provider-Specific Notes
 
 ### FedaPay
-- Amount: XOF with `div:1` (no cents)
-- Currency: `currency_id` (numeric), `1 = XOF`
+- Amount: integer XOF (no fractional minor units)
+- Currency: request uses documented ISO code `XOF`; the signed event and
+  FedaPay transaction lookup are cross-checked before confirmation
 - The server creates a transaction, then requests its hosted checkout link from
   `POST /v1/transactions/{id}/token`; the returned URL is stored for safe retries.
 - Configure the signed event webhook to `https://your-domain.com/api/payment/webhook`
-- Production requires `PAYMENT_API_SECRET` and `PAYMENT_WEBHOOK_SECRET`; the public API key is optional for hosted checkout.
+- Configure the customer callback as the HTTPS `/paiement` route.
+- `PAYMENT_API_SECRET` and `PAYMENT_WEBHOOK_SECRET` stay server-side; the public
+  API key is optional for hosted checkout.
+- A live secret is blocked unless `PAYMENT_FEDAPAY_LIVE_ENABLED=true`.
 - Signature header: `x-fedapay-signature`
-- Event parsing accepts `entity` as either an object or a JSON-encoded string.
-- Webhook package: `fedapay` npm package
+- Event parsing accepts the official event `name` and `entity` as either an
+  object or a JSON-encoded string.
+- Webhook package: official `fedapay` npm SDK, `Webhook.constructEvent()`
 
 ### KKiaPay
 - Amount: XOF integer (no minor-unit division)

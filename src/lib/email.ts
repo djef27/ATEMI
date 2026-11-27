@@ -137,10 +137,8 @@ export function orderConfirmationEmail(data: {
   </table>
 
   <div style="background:#f9f9f9;padding:16px;border-radius:8px;margin:20px 0">
-    <p style="margin:0 0 8px"><strong>Acompte à payer :</strong> ${formatPrice(data.deposit)}</p>
     ${deliveryFee > 0 ? `<p style="margin:0 0 8px"><strong>Frais de livraison :</strong> ${formatPrice(deliveryFee)}</p>` : ''}
-    <p style="margin:0 0 8px"><strong>Solde à la livraison :</strong> ${formatPrice(data.remaining)}</p>
-    <p style="margin:0"><strong>Total :</strong> ${formatPrice(total)}</p>
+    <p style="margin:0"><strong>Montant total payé :</strong> ${formatPrice(total)}</p>
   </div>
 
   ${data.deliveryAddress ? `<p><strong>Livraison :</strong> ${escapeHtml(data.deliveryAddress)}</p>` : ''}
@@ -236,7 +234,7 @@ export function paymentConfirmationEmail(data: {
   </table>
 
   <div style="background:#f9f9f9;padding:16px;border-radius:8px;margin:20px 0">
-    <p style="margin:0 0 8px"><strong>Acompte payé :</strong> ${formatPrice(data.depositPaid)}</p>
+    <p style="margin:0 0 8px"><strong>Montant payé intégralement :</strong> ${formatPrice(data.depositPaid)}</p>
     ${data.transactionReference ? `<p style="margin:0 0 8px"><strong>Référence :</strong> ${escapeHtml(data.transactionReference)}</p>` : ''}
     <p style="margin:0"><strong>Statut :</strong> <span style="color:#16a34a">PAYÉ</span></p>
   </div>

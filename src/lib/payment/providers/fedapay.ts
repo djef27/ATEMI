@@ -1,36 +1,37 @@
 /**
  * FedaPayPaymentProvider — concrete adapter for FedaPay.
  *
- * FedaPay is a payment aggregator supporting Mobile Money (Moov, MTN)
- * and bank transfers in Benin and West Africa.
+ * FedaPay payment methods depend on country and merchant account activation.
  *
  * API documentation: https://docs.fedapay.com/
  *
- * IMPORTANT: This provider requires:
- * - PAYMENT_API_KEY (public key from FedaPay dashboard)
- * - PAYMENT_API_SECRET (secret key from FedaPay dashboard)
- * - PAYMENT_WEBHOOK_SECRET (webhook signing key from FedaPay dashboard)
+ * Hosted checkout requires the server-side PAYMENT_API_SECRET and the
+ * PAYMENT_WEBHOOK_SECRET. PAYMENT_API_KEY is optional and unused by this flow.
  *
  * WEBHOOK EVENTS:
  * - transaction.approved → payment confirmed
  * - transaction.declined → payment failed
  * - transaction.canceled → payment failed
  *
- * AMOUNT FORMAT: FedaPay uses XOF with div:1 (no cents).
- * CURRENCY: comes as currency_id (numeric), 1 = XOF on this account.
+ * AMOUNT FORMAT: FedaPay uses integer amounts for XOF.
  *
  * SIGNATURE: FedaPay sends signature in x-fedapay-signature header.
  * Format: "t=<timestamp>,s=<signature>"
- * Uses WebhookSignature.verifyHeader() from the fedapay package.
+ * Uses Webhook.constructEvent() from the official fedapay package.
  */
 
 import type { PaymentProvider, PaymentConfirmation, WebhookVerificationResult } from '../types';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
+import { getFedaPayBaseUrl, getFedaPayTransaction } from './fedapay-api';
 
 interface FedaPayConfig {
   apiKey: string;
   apiSecret: string;
   webhookSecret: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export class FedaPayPaymentProvider implements PaymentProvider {
@@ -52,20 +53,15 @@ export class FedaPayPaymentProvider implements PaymentProvider {
     }
 
     try {
-      // Dynamic import to avoid build issues if fedapay is not installed
-      const { WebhookSignature } = await import('fedapay');
-
-      // FedaPay's own library verifies signature AND embedded timestamp
-      // Header format: "t=<timestamp>,s=<signature>"
-      // Throws on failure
-      WebhookSignature.verifyHeader(payload, signature, this.config.webhookSecret, 300);
+      const { Webhook } = await import('fedapay');
+      Webhook.constructEvent(payload, signature, this.config.webhookSecret, 300);
 
       return { valid: true, event: null };
-    } catch (error) {
+    } catch {
       return {
         valid: false,
         event: null,
-        error: error instanceof Error ? error.message : 'Signature verification failed',
+        error: 'Signature FedaPay invalide',
       };
     }
   }
@@ -73,31 +69,29 @@ export class FedaPayPaymentProvider implements PaymentProvider {
   async getPaymentStatus(
     providerTransactionId: string
   ): Promise<PaymentConfirmation> {
-    // Retrieve payment status from DB (webhook already verified the transaction)
-    const supabase = createAdminSupabaseClient();
-
-    const { data: payment, error } = await supabase
-      .from('payments')
-      .select('id, amount, currency, status, paid_at')
-      .eq('transaction_reference', providerTransactionId)
-      .single();
-
-    if (error || !payment) {
-      return {
-        providerTransactionId,
-        amount: 0,
-        currency: 'XOF',
-        status: 'pending',
-        paidAt: null,
-      };
+    const transaction = await getFedaPayTransaction(
+      providerTransactionId,
+      this.config.apiSecret,
+      getFedaPayBaseUrl(this.config.apiSecret)
+    );
+    if (transaction.amount === null) {
+      throw new Error('FedaPay n’a pas retourné le montant de la transaction');
+    }
+    if (!transaction.currency) {
+      throw new Error('FedaPay n’a pas retourné la devise ISO de la transaction');
     }
 
+    const status = (transaction.status || '').toLowerCase();
     return {
-      providerTransactionId,
-      amount: payment.amount,
-      currency: payment.currency,
-      status: payment.status === 'paid' ? 'succeeded' : payment.status === 'failed' ? 'failed' : 'pending',
-      paidAt: payment.paid_at,
+      providerTransactionId: transaction.id,
+      amount: transaction.amount,
+      currency: transaction.currency,
+      status: status === 'approved'
+        ? 'succeeded'
+        : ['declined', 'canceled', 'cancelled', 'failed', 'expired'].includes(status)
+          ? 'failed'
+          : 'pending',
+      paidAt: null,
     };
   }
 
@@ -127,49 +121,56 @@ export class FedaPayPaymentProvider implements PaymentProvider {
    * Parse FedaPay webhook event into normalized shape.
    *
    * FedaPay payload shape:
-   * {
-   *   id: "evt_xxx",
-   *   type: "transaction.approved",
-   *   entity: "<JSON string of transaction>",
-   *   object_id: 123,
-   *   account_id: 456,
-   *   object: "event"
-   * }
+   * FedaPay events expose `name` and an `entity` object (or JSON string).
    *
-   * The `entity` field must be JSON.parse()'d a second time.
+   * `type` is accepted for older stored event payloads.
    */
   static parseEvent(body: string): { id: string; type: string; data: Record<string, unknown> } | null {
-    let raw: Record<string, unknown>;
+    let raw: unknown;
     try {
       raw = JSON.parse(body);
     } catch {
       return null;
     }
 
-    if (!raw.id || !raw.type || typeof raw.entity !== 'string') return null;
+    if (!isRecord(raw)) return null;
+    const type = typeof raw.name === 'string' ? raw.name : raw.type;
+    if (
+      (typeof raw.id !== 'string' && typeof raw.id !== 'number') ||
+      !String(raw.id) ||
+      typeof type !== 'string' ||
+      !type
+    ) return null;
 
-    let entity: Record<string, unknown>;
-    try {
-      entity = JSON.parse(raw.entity);
-    } catch {
-      return null;
+    let entity: unknown = raw.entity;
+    if (typeof entity === 'string') {
+      try {
+        entity = JSON.parse(entity);
+      } catch {
+        return null;
+      }
     }
+    if (!isRecord(entity)) return null;
 
     return {
       id: String(raw.id),
-      type: String(raw.type),
+      type,
       data: entity,
     };
   }
 
   /**
-   * Extract amount and currency from FedaPay event data.
-   * FedaPay uses div:1 for XOF (no cents), currency_id 1 = XOF.
+   * Extract amount and an explicit ISO currency from FedaPay event data.
    */
   static extractAmountCurrency(data: Record<string, unknown>): { amount: number | null; currency: string | null } {
     const amount = typeof data.amount === 'number' ? data.amount : null;
-    const currencyId = data.currency_id;
-    const currency = currencyId === 1 ? 'XOF' : null;
+    const currencyValue = data.currency;
+    const currencyIso = typeof currencyValue === 'string'
+      ? currencyValue
+      : isRecord(currencyValue) && typeof currencyValue.iso === 'string'
+        ? currencyValue.iso
+        : null;
+    const currency = currencyIso?.toUpperCase() === 'XOF' ? 'XOF' : null;
     return { amount, currency };
   }
 }

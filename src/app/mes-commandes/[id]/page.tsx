@@ -162,12 +162,8 @@ export default function OrderDetailPage() {
               <span className="text-[#1A1919]">{formatPrice(order.total_amount)}</span>
             </div>
             <div className="border-t border-primary-100 pt-3 flex justify-between text-primary-700">
-              <span className="font-medium">Acompte payé</span>
-              <span className="font-bold">{formatPrice(order.deposit_amount)}</span>
-            </div>
-            <div className="flex justify-between text-gray-500">
-              <span>Solde à la livraison</span>
-              <span>{formatPrice(order.delivery_balance)}</span>
+              <span className="font-medium">Montant payé intégralement</span>
+              <span className="font-bold">{formatPrice(order.total_amount)}</span>
             </div>
           </div>
         </div>

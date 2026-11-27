@@ -103,7 +103,7 @@ export default function MesCommandesPage() {
                     <div className="text-right flex-shrink-0 flex items-center gap-3">
                       <div>
                         <p className="font-semibold text-gray-900">{formatPrice(order.total_amount)}</p>
-                        <p className="text-xs text-primary-600">Acompte: {formatPrice(order.deposit_amount)}</p>
+                        <p className="text-xs text-primary-600">Paiement intégral confirmé</p>
                       </div>
                       <ChevronRight className="w-5 h-5 text-gray-300" />
                     </div>

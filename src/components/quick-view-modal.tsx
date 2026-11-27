@@ -170,9 +170,6 @@ export default function QuickViewModal({ product, trigger }: QuickViewModalProps
                   <span className="text-2xl font-bold text-primary-700">
                     {formatPrice(product.selling_price)}
                   </span>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Acompte ({product.deposit_rate}%) : {formatPrice(product.deposit_amount)}
-                  </p>
                 </div>
 
                 {product.stock > 0 ? (

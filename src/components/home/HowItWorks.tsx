@@ -12,13 +12,13 @@ const steps = [
   },
   {
     icon: CreditCard,
-    title: 'Payez l\'acompte',
-    description: 'Pourcentage du prix fixé par le vendeur.',
+    title: 'Payez en ligne',
+    description: 'Réglez 100 % du montant total en toute sécurité.',
   },
   {
     icon: Truck,
     title: 'Recevez à domicile',
-    description: 'Solde à la réception.',
+    description: 'Votre commande est préparée puis livrée.',
   },
 ];
 

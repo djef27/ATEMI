@@ -71,9 +71,9 @@ export default function AboutPage() {
           <div className="space-y-6">
             {[
               { step: '1', title: 'Choisissez vos produits', description: 'Parcourez le catalogue.' },
-              { step: '2', title: 'Payez un acompte', description: 'Un pourcentage du total seulement.' },
+              { step: '2', title: 'Payez le montant total', description: 'Le prix affiché est payé intégralement en ligne.' },
               { step: '3', title: 'Choisissez une option disponible', description: 'Livraison ou retrait selon le pays et la zone.' },
-              { step: '4', title: 'Solde à la livraison', description: 'Le reste, à réception du colis.' },
+              { step: '4', title: 'Suivez la livraison', description: 'La commande est préparée puis livrée.' },
             ].map((item) => (
               <div key={item.step} className="flex items-start gap-4">
                 <div className="w-10 h-10 rounded-full bg-primary-900 text-white flex items-center justify-center font-bold shrink-0">

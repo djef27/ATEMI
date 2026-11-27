@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'crypto';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { paymentInitiateSchema } from '@/lib/validations';
 import { getPaymentConfig } from '@/lib/payment/config';
 import { checkRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/api-rate-limit';
-import { createCinetPayPayment } from '@/lib/payment/providers/cinetpay';
 import {
   createFedaPayPaymentUrl,
   createFedaPayTransaction,
   getFedaPayBaseUrl,
   getFedaPayTransaction,
+  normalizeFedaPayPhone,
 } from '@/lib/payment/providers/fedapay-api';
 import { getPaymentMethods } from '@/lib/payment/countries';
 import { isOrderStatusTerminal } from '@/lib/order-status';
@@ -28,11 +27,12 @@ import type { OrderStatus } from '@/types';
  *
  * Client/guest-facing endpoint. Verifies order via order_number + tracking_token
  * (same pattern as get_order_tracking / get_order_receipt), then creates a real
- * payment transaction on the configured provider and returns either its hosted
- * payment_url or the public configuration required to open the KKiaPay widget.
+ * payment transaction on the configured provider and returns its hosted
+ * payment_url. Only providers and countries exposed by the public checkout are
+ * accepted here; legacy provider verification remains on its dedicated route.
  *
- * Reuses an existing payment_url if one was already created (idempotent, avoids
- * stacking provider transactions on page reload).
+ * Reuses an existing payment_url only after verifying that its FedaPay
+ * transaction is still pending.
  */
 
 export async function POST(request: NextRequest) {
@@ -55,30 +55,27 @@ export async function POST(request: NextRequest) {
     }
 
     const { order_number, tracking_token, country, payment_method } = parsed.data;
-    if (country) {
-      const countryConfig = getPaymentMethods(country);
-      if (!countryConfig) {
-        return NextResponse.json(
-          { success: false, error: 'Pays non pris en charge pour le paiement' },
-          { status: 400 }
-        );
-      }
-      const methodIsEnabled = !payment_method || countryConfig.paymentMethods.some(
-        (method) => method.id === payment_method
+    const countryConfig = country ? getPaymentMethods(country) : null;
+    if (!countryConfig) {
+      return NextResponse.json(
+        { success: false, error: 'Pays non pris en charge pour le paiement' },
+        { status: 400 }
       );
-      if (!methodIsEnabled) {
-        return NextResponse.json(
-          { success: false, error: 'Moyen de paiement non disponible pour ce pays' },
-          { status: 400 }
-        );
-      }
+    }
+    const methodIsEnabled = !payment_method || countryConfig.paymentMethods.some(
+      (method) => method.id === payment_method
+    );
+    if (!methodIsEnabled) {
+      return NextResponse.json(
+        { success: false, error: 'Moyen de paiement non disponible pour ce pays' },
+        { status: 400 }
+      );
     }
     const supabase = createAdminSupabaseClient();
 
-    // Two concurrent initiates (double-click / flaky network) would both read
-    // the same unpaid payments row and could each create a provider
-    // transaction. The key falls back to a deterministic method+URL+body-hash
-    // so a retry without an Idempotency-Key header is still deduplicated.
+    // The checkout page keeps one idempotency key for each payment-initiation
+    // attempt, so repeated submissions from that attempt cannot create two
+    // provider transactions.
     const idempotencyKey = getIdempotencyKey(request, 'pay:initiate', parsed.data);
     const idempotencyResult = await checkIdempotencyKey(
       idempotencyKey,
@@ -98,14 +95,18 @@ export async function POST(request: NextRequest) {
       );
     }
     if (idempotencyResult.error) {
-      // Never block a payment on an idempotency-store outage: the state machine
-      // below (reused payment_url / transaction_reference) stays the fallback.
       console.error('[PAYMENT_INITIATE_IDEMPOTENCY_ERROR]', idempotencyResult.error);
-    } else if (!idempotencyResult.isNew && idempotencyResult.existingResponse) {
-      return NextResponse.json(idempotencyResult.existingResponse);
+      return NextResponse.json(
+        { success: false, error: 'Le service de paiement est temporairement indisponible' },
+        { status: 503 }
+      );
     }
-    // A replay without a stored response means a previous attempt failed before
-    // completion: fall through so the customer can legitimately retry.
+    if (!idempotencyResult.isNew && !idempotencyResult.existingResponse) {
+      return NextResponse.json(
+        { success: false, error: 'Une tentative de paiement est déjà en cours. Réessayez dans quelques secondes.' },
+        { status: 409 }
+      );
+    }
 
     const { data: order, error: orderError } = await supabase
       .from('orders')
@@ -122,12 +123,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Commande introuvable ou lien invalide' }, { status: 404 });
     }
 
-    const { data: payment, error: paymentError } = await supabase
+    let { data: payment, error: paymentError } = await supabase
       .from('payments')
-      .select('id, amount, status, payment_url, transaction_reference, provider, provider_transaction_id')
+      .select('id, amount, currency, status, payment_url, transaction_reference, provider, provider_transaction_id')
       .eq('order_id', order.id)
-      .eq('payment_type', 'deposit')
+      .eq('payment_type', 'full_payment')
       .single();
+
+    if (paymentError?.code === 'PGRST116') {
+      const legacy = await supabase
+        .from('payments')
+        .select('id, amount, currency, status, payment_url, transaction_reference, provider, provider_transaction_id')
+        .eq('order_id', order.id)
+        .eq('payment_type', 'deposit')
+        .single();
+      payment = legacy.data;
+      paymentError = legacy.error;
+    }
 
     if (paymentError && paymentError.code !== 'PGRST116') {
       console.error('[PAYMENT_INITIATE] payment query error:', paymentError.code, paymentError.message);
@@ -138,7 +150,9 @@ export async function POST(request: NextRequest) {
     }
 
     if (payment.status === 'paid') {
-      return NextResponse.json({ success: true, already_paid: true });
+      const response = { success: true, already_paid: true };
+      await storeIdempotencyResponse(idempotencyKey, 200, response);
+      return NextResponse.json(response);
     }
 
     // Une commande annulee / echouee / terminee ne doit plus etre payable :
@@ -153,13 +167,25 @@ export async function POST(request: NextRequest) {
     const config = getPaymentConfig();
 
     if (
-      payment.provider &&
       payment.provider !== config.provider &&
       (payment.transaction_reference || payment.provider_transaction_id || payment.payment_url)
     ) {
       return NextResponse.json(
         { success: false, error: 'Un paiement a déjà été démarré avec un autre fournisseur' },
         { status: 409 }
+      );
+    }
+
+    if (!Number.isSafeInteger(payment.amount) || payment.amount <= 0) {
+      return NextResponse.json(
+        { success: false, error: 'Le montant payé doit être un montant entier positif en XOF' },
+        { status: 422 }
+      );
+    }
+    if (payment.currency !== 'XOF') {
+      return NextResponse.json(
+        { success: false, error: 'La devise de cette commande n’est pas prise en charge par FedaPay' },
+        { status: 422 }
       );
     }
 
@@ -188,7 +214,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      return NextResponse.json({
+      const response = {
         success: true,
         provider: 'kkiapay',
         amount: payment.amount,
@@ -201,79 +227,9 @@ export async function POST(request: NextRequest) {
           phone: order.customer_phone,
           email: order.customer_email,
         },
-      });
-    }
-
-    if (config.provider === 'saspay') {
-      if (!config.apiKey) {
-        return NextResponse.json(
-          { success: false, error: 'La clé API SasPay n’est pas configurée' },
-          { status: 503 }
-        );
-      }
-      if (!config.webhookSecret) {
-        return NextResponse.json(
-          { success: false, error: 'Le secret webhook SasPay n’est pas configuré' },
-          { status: 503 }
-        );
-      }
-
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-      const transactionId = `ATEMI-${order.order_number}-${randomUUID().replace(/-/g, '').slice(0, 10)}`;
-
-      const { SasPayPaymentProvider } = await import('@/lib/payment/providers/saspay');
-      const saspayProvider = new SasPayPaymentProvider({
-        apiKey: config.apiKey,
-        webhookSecret: config.webhookSecret,
-        baseUrl: config.baseUrl,
-        environment: config.environment,
-      });
-      const { checkoutUrl, reference } = await saspayProvider.createCheckoutSession({
-        amount: payment.amount,
-        description: `Acompte commande ${order.order_number}`,
-        customerEmail: order.customer_email || `${order.order_number}@atemi.local`,
-        customerName: order.customer_name,
-        customerPhone: order.customer_phone,
-        returnUrl: `${appUrl}/paiement?order=${encodeURIComponent(order.order_number)}&token=${tracking_token}&return=1`,
-        country: country?.toUpperCase() || 'BJ',
-        metadata: {
-          provider_reference: transactionId,
-          order_number: order.order_number,
-        },
-      });
-
-      const { error: updateError } = await supabase
-        .from('payments')
-        .update({
-          provider: 'saspay',
-          transaction_reference: reference,
-          provider_transaction_id: reference,
-          payment_url: checkoutUrl,
-          country: country?.toUpperCase() || null,
-          payment_method: payment_method || 'saspay',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', payment.id);
-      if (updateError) {
-        console.error('[PAYMENT_INITIATE] SasPay metadata update failed:', updateError.message);
-        return NextResponse.json(
-          { success: false, error: 'Impossible de préparer le paiement SasPay' },
-          { status: 500 }
-        );
-      }
-
-      return NextResponse.json({
-        success: true,
-        provider: 'saspay',
-        amount: payment.amount,
-        checkout_url: checkoutUrl,
-        reference: reference,
-        customer: {
-          name: order.customer_name,
-          phone: order.customer_phone,
-          email: order.customer_email,
-        },
-      });
+      };
+      await storeIdempotencyResponse(idempotencyKey, 200, response);
+      return NextResponse.json(response);
     }
 
     if (config.isMock) {
@@ -293,7 +249,9 @@ export async function POST(request: NextRequest) {
           { status: 500 }
         );
       }
-      return NextResponse.json({ success: true, provider: 'mock', amount: payment.amount });
+      const response = { success: true, provider: 'mock', amount: payment.amount };
+      await storeIdempotencyResponse(idempotencyKey, 200, response);
+      return NextResponse.json(response);
     }
 
     // If transaction_reference exists but payment_url is missing, the DB update
@@ -303,12 +261,10 @@ export async function POST(request: NextRequest) {
       if (config.provider === 'fedapay') {
         const baseUrl = getFedaPayBaseUrl(config.apiSecret);
         try {
+          const storedTransactionReference = payment.transaction_reference;
           const providerTransactionId = payment.provider_transaction_id ||
-            (/^\d+$/.test(payment.transaction_reference) ? payment.transaction_reference : '');
+            (/^\d+$/.test(storedTransactionReference) ? storedTransactionReference : '');
           if (!providerTransactionId) {
-            if (payment.payment_url) {
-              return NextResponse.json({ success: true, payment_url: payment.payment_url });
-            }
             return NextResponse.json(
               { success: false, error: 'Identifiant de transaction FedaPay introuvable' },
               { status: 502 }
@@ -320,25 +276,33 @@ export async function POST(request: NextRequest) {
             config.apiSecret,
             baseUrl
           );
+          const transactionReferenceMatches =
+            transaction.reference === storedTransactionReference ||
+            (/^\d+$/.test(storedTransactionReference) && transaction.id === storedTransactionReference);
+          if (
+            transaction.id !== providerTransactionId ||
+            !transactionReferenceMatches ||
+            transaction.amount !== payment.amount ||
+            (transaction.currency !== null && transaction.currency !== payment.currency) ||
+            (transaction.currency === null && transaction.currencyId === null)
+          ) {
+            console.error('[PAYMENT_INITIATE] Existing FedaPay transaction does not match the payment row:', {
+              paymentId: payment.id,
+              providerTransactionId,
+            });
+            return NextResponse.json(
+              { success: false, error: 'La transaction FedaPay existante ne correspond pas au paiement attendu' },
+              { status: 502 }
+            );
+          }
+
           const providerStatus = String(transaction.status || '').toLowerCase();
-          if (['declined', 'canceled', 'cancelled', 'failed'].includes(providerStatus)) {
-            const { error: clearError } = await supabase
-              .from('payments')
-              .update({
-                payment_url: null,
-                transaction_reference: null,
-                provider_transaction_id: null,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', payment.id);
-            if (clearError) {
-              console.error('[PAYMENT_INITIATE] failed to clear declined FedaPay transaction:', clearError.message);
-              return NextResponse.json(
-                { success: false, error: 'Impossible de réinitialiser la transaction refusée' },
-                { status: 500 }
-              );
-            }
-          } else {
+          if (providerStatus === 'approved') {
+            const response = { success: true, pending_confirmation: true };
+            await storeIdempotencyResponse(idempotencyKey, 200, response);
+            return NextResponse.json(response);
+          }
+          if (providerStatus === 'pending') {
             const paymentUrl = transaction.paymentUrl || payment.payment_url ||
               await createFedaPayPaymentUrl(transaction.id, config.apiSecret, baseUrl);
             const { error: urlError } = await supabase
@@ -352,95 +316,25 @@ export async function POST(request: NextRequest) {
                 { status: 500 }
               );
             }
-            return NextResponse.json({ success: true, payment_url: paymentUrl });
+            const response = { success: true, payment_url: paymentUrl };
+            await storeIdempotencyResponse(idempotencyKey, 200, response);
+            return NextResponse.json(response);
+          }
+
+          if (!['declined', 'canceled', 'cancelled', 'failed', 'expired'].includes(providerStatus)) {
+            console.error('[PAYMENT_INITIATE] FedaPay returned an unrecognized transaction status:', providerStatus);
+            return NextResponse.json(
+              { success: false, error: 'Statut de la transaction FedaPay impossible à vérifier' },
+              { status: 502 }
+            );
           }
         } catch (error) {
           console.error('[PAYMENT_INITIATE] FedaPay transaction lookup failed:', error);
-          if (payment.payment_url) {
-            return NextResponse.json({ success: true, payment_url: payment.payment_url });
-          }
           return NextResponse.json(
             { success: false, error: 'Impossible de vérifier la transaction existante chez FedaPay' },
             { status: 502 }
           );
         }
-      }
-    }
-
-    if (payment.payment_url && !payment.transaction_reference) {
-      return NextResponse.json({ success: true, payment_url: payment.payment_url });
-    }
-
-    if (config.provider === 'cinetpay') {
-      if (payment.status !== 'failed' && payment.payment_url && payment.transaction_reference) {
-        return NextResponse.json({ success: true, payment_url: payment.payment_url });
-      }
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-      // Pending retries reuse the same ID after a partial write; declined
-      // transactions need a fresh ID because CinetPay will not reopen them.
-      const transactionId = payment.status === 'failed'
-        ? `ATEMI-${order.order_number}-${randomUUID().replace(/-/g, '').slice(0, 10)}`
-        : payment.transaction_reference || `ATEMI-${order.order_number}`;
-      try {
-        // 1. Persister d'abord les métadonnées fournisseur (atomique).
-        const { error: metaError } = await supabase
-          .from('payments')
-          .update({
-            provider: 'cinetpay',
-            transaction_reference: transactionId,
-            provider_transaction_id: transactionId,
-            payment_url: null,
-            country: country?.toUpperCase() || null,
-            payment_method: payment_method || 'cinetpay',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', payment.id);
-        if (metaError) throw new Error('Enregistrement du paiement impossible');
-
-        // 2. Création de la transaction côté CinetPay.
-        const result = await createCinetPayPayment({
-          transactionId,
-          amount: payment.amount,
-          description: `Acompte commande ${order.order_number}`,
-          customerName: order.customer_name,
-          customerPhone: order.customer_phone,
-          customerEmail: order.customer_email || `${order.order_number}@atemi.local`,
-          notifyUrl: `${appUrl}/api/payment/webhook`,
-          returnUrl: `${appUrl}/paiement?order=${encodeURIComponent(order.order_number)}&token=${tracking_token}&return=1`,
-          config: {
-            apiKey: config.apiKey,
-            secretKey: config.apiSecret,
-            siteId: config.siteId,
-          },
-        });
-
-        // 3. Enregistrer l'URL de paiement retournée par CinetPay.
-        const { error: urlError } = await supabase
-          .from('payments')
-          .update({
-            transaction_reference: result.transactionId,
-            provider_transaction_id: result.transactionId,
-            payment_url: result.paymentUrl,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', payment.id);
-        if (urlError) throw new Error('Enregistrement du paiement impossible');
-        console.info('[PAYMENT_CREATED]', {
-          provider: 'cinetpay',
-          orderNumber: order.order_number,
-          transactionReference: result.transactionId,
-        });
-        await storeIdempotencyResponse(idempotencyKey, 200, {
-          success: true,
-          payment_url: result.paymentUrl,
-        });
-        return NextResponse.json({ success: true, payment_url: result.paymentUrl });
-      } catch (error) {
-        console.error('[PAYMENT_CREATION_FAILED]', {
-          provider: 'cinetpay',
-          error: error instanceof Error ? error.message : String(error),
-        });
-        return NextResponse.json({ success: false, error: 'Erreur lors de la creation du paiement CinetPay' }, { status: 502 });
       }
     }
 
@@ -452,6 +346,7 @@ export async function POST(request: NextRequest) {
     }
 
     const baseUrl = getFedaPayBaseUrl(config.apiSecret);
+    const paymentCountry = (country || 'BJ').toUpperCase();
     const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL;
     const appUrl = process.env.NODE_ENV === 'production'
       ? configuredAppUrl
@@ -462,28 +357,43 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
+    let callbackUrl: URL;
+    try {
+      callbackUrl = new URL('/paiement', appUrl);
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'URL publique de retour invalide' },
+        { status: 500 }
+      );
+    }
+    if (process.env.NODE_ENV === 'production' && callbackUrl.protocol !== 'https:') {
+      return NextResponse.json(
+        { success: false, error: 'L’URL de retour doit utiliser HTTPS' },
+        { status: 500 }
+      );
+    }
+    callbackUrl.searchParams.set('order', order.order_number);
+    callbackUrl.searchParams.set('token', tracking_token);
+    callbackUrl.searchParams.set('return', '1');
+    callbackUrl.searchParams.set('country', paymentCountry);
+    callbackUrl.searchParams.set('payment_method', payment_method || 'mobile_money');
 
     const nameParts = (order.customer_name || '').trim().split(' ');
     const firstname = nameParts[0] || 'Client';
     const lastname = nameParts.slice(1).join(' ') || 'Atemi';
-    // Fallback pour les invites sans email  a verifier avec FedaPay en sandbox
-    const email = order.customer_email || `${order.order_number}@atemi.local`;
-    const rawPhone = String(order.customer_phone || '').replace(/\D/g, '');
-    let phone = rawPhone.startsWith('229') ? rawPhone.slice(3) : rawPhone;
-    // Benin numbers can be entered as 01XXXXXXXX (new format), 0XXXXXXXX,
-    // or as the international 229XXXXXXXX form. FedaPay expects 8 digits.
-    if (phone.startsWith('01') && phone.length === 10) {
-      phone = phone.slice(2);
-    } else if (phone.startsWith('0') && phone.length === 9) {
-      phone = phone.slice(1);
-    }
-
-    if (phone.length !== 8) {
+    const phone = normalizeFedaPayPhone(order.customer_phone || '', paymentCountry);
+    if (!phone) {
       return NextResponse.json(
-        { success: false, error: 'Numero de telephone invalide pour le paiement Mobile Money' },
+        { success: false, error: 'Numéro de téléphone invalide pour le paiement Mobile Money' },
         { status: 400 }
       );
     }
+    const customer: Record<string, unknown> = {
+      firstname,
+      lastname,
+      phone_number: { number: phone, country: paymentCountry.toLowerCase() },
+    };
+    if (order.customer_email) customer.email = order.customer_email;
 
     let transaction;
     try {
@@ -494,13 +404,13 @@ export async function POST(request: NextRequest) {
           description: `Acompte commande ${order.order_number}`,
           amount: payment.amount,
           currency: { iso: 'XOF' },
-          callback_url: `${appUrl}/paiement?order=${encodeURIComponent(order.order_number)}&token=${tracking_token}&return=1`,
-          customer: {
-            firstname,
-            lastname,
-            email,
-            phone_number: { number: phone, country: 'bj' },
+          callback_url: callbackUrl.toString(),
+          custom_metadata: {
+            order_id: order.id,
+            order_number: order.order_number,
+            payment_id: payment.id,
           },
+          customer,
         },
       });
     } catch (error) {
@@ -521,11 +431,13 @@ export async function POST(request: NextRequest) {
         payment_url: null,
         country: country?.toUpperCase() || null,
         payment_method: payment_method || 'mobile_money',
+        ...(payment.status === 'failed' ? { status: 'pending', failure_reason: null } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq('id', payment.id);
 
     if (updateError) {
+      console.error('[PAYMENT_INITIATE] FedaPay transaction metadata update failed:', updateError.message);
       return NextResponse.json({ success: false, error: "Erreur lors de l'enregistrement du paiement" }, { status: 500 });
     }
 
@@ -562,7 +474,8 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, payment_url: paymentUrl });
-  } catch {
+  } catch (error: unknown) {
+    console.error('[PAYMENT_INITIATE_ERROR]', error instanceof Error ? error.message : String(error));
     return NextResponse.json({ success: false, error: 'Erreur interne du serveur' }, { status: 500 });
   }
 }

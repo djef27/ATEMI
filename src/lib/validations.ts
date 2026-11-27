@@ -248,8 +248,13 @@ export const productCreateSchema = z.object({
     .number()
     .positive('prix fournisseur invalide'),
 
+  logistics_fee: z.number().int().nonnegative().optional(),
+  additional_fees: z.number().int().nonnegative().optional(),
+  commercial_margin: z.number().int().nonnegative().optional(),
+
   selling_price: z
     .number()
+    .int('Le prix de vente doit être un montant entier en XOF')
     .positive('prix de vente invalide'),
 
   deposit_rate: z
@@ -300,8 +305,13 @@ export const productUpdateSchema = z.object({
     .positive('prix fournisseur invalide')
     .optional(),
 
+  logistics_fee: z.number().int().nonnegative().optional(),
+  additional_fees: z.number().int().nonnegative().optional(),
+  commercial_margin: z.number().int().nonnegative().optional(),
+
   selling_price: z
     .number()
+    .int('Le prix de vente doit être un montant entier en XOF')
     .positive('prix de vente invalide')
     .optional(),
 

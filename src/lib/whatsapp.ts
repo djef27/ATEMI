@@ -240,7 +240,7 @@ export function formatOrderNotification(
           ? `Adresse : ${data.delivery_address}`
           : '',
         '',
-        `💰 RESTE À PAYER À LA LIVRAISON : ${data.delivery_balance || ''} FCFA`,
+        `💰 MONTANT PAYÉ : ${data.total_amount || ''} FCFA`,
         '',
         'Statut : COMMANDE CONFIRMÉE',
       ]
@@ -262,9 +262,7 @@ export function formatOrderNotification(
         '💰 RÉCAPITULATIF FINANCIER',
         `Sous-total : ${data.subtotal || ''} FCFA`,
         `Livraison : ${data.delivery_fee || ''} FCFA`,
-        `Total : ${data.total_amount || ''} FCFA`,
-        `Acompte payé : ${data.deposit_amount || ''} FCFA`,
-        `Solde produit : ${data.delivery_balance || ''} FCFA`,
+        `Total payé : ${data.total_amount || ''} FCFA`,
         '',
         '📍 LIVRAISON',
         data.delivery_required
@@ -287,9 +285,7 @@ export function formatOrderNotification(
         '',
         data.products ? `📦 VOS ARTICLES\n${data.products}` : '',
         '',
-        `Total : ${data.total_amount || ''} FCFA`,
-        `Acompte payé : ${data.deposit_amount || ''} FCFA`,
-        `Reste à payer à la livraison : ${data.delivery_balance || ''} FCFA`,
+        `Montant payé intégralement : ${data.total_amount || ''} FCFA`,
         data.receipt_number ? `N° de reçu : ${data.receipt_number}` : '',
         data.tracking_link ? `Suivi : ${data.tracking_link}` : '',
       ]

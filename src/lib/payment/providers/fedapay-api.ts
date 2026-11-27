@@ -3,6 +3,52 @@ export interface FedaPayTransaction {
   reference: string;
   status: string | null;
   paymentUrl: string | null;
+  amount: number | null;
+  currency: string | null;
+  currencyId: number | null;
+  customMetadata: Record<string, unknown> | null;
+}
+
+const FEDA_PAY_PHONE_FORMATS: Record<string, { callingCode: string; nationalLength: number }> = {
+  BJ: { callingCode: '229', nationalLength: 8 },
+  CI: { callingCode: '225', nationalLength: 10 },
+  TG: { callingCode: '228', nationalLength: 8 },
+};
+
+function validateFedaPayPaymentUrl(value: string): string {
+  let paymentUrl: URL;
+  try {
+    paymentUrl = new URL(value);
+  } catch {
+    throw new Error('FedaPay a retourné un lien de paiement invalide');
+  }
+  if (
+    paymentUrl.protocol !== 'https:' ||
+    (paymentUrl.hostname !== 'fedapay.com' && !paymentUrl.hostname.endsWith('.fedapay.com')) ||
+    paymentUrl.username ||
+    paymentUrl.password ||
+    paymentUrl.port
+  ) {
+    throw new Error('FedaPay a retourné un lien de paiement non sécurisé ou non autorisé');
+  }
+  return paymentUrl.toString();
+}
+
+export function normalizeFedaPayPhone(phone: string, country: string): string | null {
+  const format = FEDA_PAY_PHONE_FORMATS[country.toUpperCase()];
+  if (!format) return null;
+
+  let nationalNumber = phone.replace(/\D/g, '');
+  if (nationalNumber.startsWith(format.callingCode)) {
+    nationalNumber = nationalNumber.slice(format.callingCode.length);
+  }
+  if (country.toUpperCase() === 'BJ' && nationalNumber.startsWith('01') && nationalNumber.length === 10) {
+    nationalNumber = nationalNumber.slice(2);
+  } else if (country.toUpperCase() === 'BJ' && nationalNumber.startsWith('0') && nationalNumber.length === 9) {
+    nationalNumber = nationalNumber.slice(1);
+  }
+
+  return nationalNumber.length === format.nationalLength ? nationalNumber : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -32,7 +78,25 @@ function parseTransaction(payload: unknown): FedaPayTransaction {
     id: String(id),
     reference,
     status: typeof transaction.status === 'string' ? transaction.status : null,
-    paymentUrl: typeof transaction.payment_url === 'string' ? transaction.payment_url : null,
+    paymentUrl: typeof transaction.payment_url === 'string'
+      ? validateFedaPayPaymentUrl(transaction.payment_url)
+      : null,
+    amount: typeof transaction.amount === 'number' && Number.isSafeInteger(transaction.amount)
+      ? transaction.amount
+      : null,
+    currency: typeof transaction.currency === 'string'
+      ? transaction.currency.toUpperCase()
+      : isRecord(transaction.currency) && typeof transaction.currency.iso === 'string'
+        ? transaction.currency.iso.toUpperCase()
+        : null,
+    currencyId: typeof transaction.currency_id === 'number'
+      ? transaction.currency_id
+      : null,
+    customMetadata: isRecord(transaction.custom_metadata)
+      ? transaction.custom_metadata
+      : isRecord(transaction.metadata)
+        ? transaction.metadata
+        : null,
   };
 }
 
@@ -56,9 +120,9 @@ async function requestFedaPay(
 }
 
 export function getFedaPayBaseUrl(apiSecret: string): string {
-  return apiSecret.startsWith('sk_live_')
-    ? 'https://api.fedapay.com'
-    : 'https://sandbox-api.fedapay.com';
+  if (apiSecret.startsWith('sk_live_')) return 'https://api.fedapay.com';
+  if (apiSecret.startsWith('sk_test_')) return 'https://sandbox-api.fedapay.com';
+  throw new Error('La clé secrète FedaPay doit être une clé test ou live valide');
 }
 
 export async function createFedaPayTransaction(
@@ -68,6 +132,15 @@ export async function createFedaPayTransaction(
     body: Record<string, unknown>;
   }
 ): Promise<FedaPayTransaction> {
+  const amount = input.body.amount;
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) {
+    throw new Error('Le montant de transaction FedaPay doit être un nombre entier positif en XOF');
+  }
+  const currency = input.body.currency;
+  if (!isRecord(currency) || typeof currency.iso !== 'string' || currency.iso.toUpperCase() !== 'XOF') {
+    throw new Error('La devise de transaction FedaPay doit être XOF');
+  }
+
   const payload = await requestFedaPay('/transactions', input.apiSecret, input.baseUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -111,14 +184,5 @@ export async function createFedaPayPaymentUrl(
     throw new Error('FedaPay n’a pas retourné de lien de paiement');
   }
 
-  let paymentUrl: URL;
-  try {
-    paymentUrl = new URL(url);
-  } catch {
-    throw new Error('FedaPay a retourné un lien de paiement invalide');
-  }
-  if (paymentUrl.protocol !== 'https:') {
-    throw new Error('FedaPay a retourné un lien de paiement non sécurisé');
-  }
-  return paymentUrl.toString();
+  return validateFedaPayPaymentUrl(url);
 }

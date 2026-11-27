@@ -5,10 +5,15 @@ const migrationPath = path.join(
   process.cwd(),
   'supabase/migrations/20261009190000_restrict_order_rpc_execution.sql'
 );
+const xofAmountsMigrationPath = path.join(
+  process.cwd(),
+  'supabase/migrations/20261119120000_round_deposits_to_xof_units.sql'
+);
 const ordersRoutePath = path.join(process.cwd(), 'src/app/api/orders/route.ts');
 
 describe('Order RPC execution privileges', () => {
   const migration = fs.readFileSync(migrationPath, 'utf-8');
+  const xofAmountsMigration = fs.readFileSync(xofAmountsMigrationPath, 'utf-8');
 
   it('restricts stock-mutating order creation to the server service role', () => {
     expect(migration).toMatch(
@@ -46,6 +51,15 @@ describe('Order RPC execution privileges', () => {
     const ordersRoute = fs.readFileSync(ordersRoutePath, 'utf-8');
 
     expect(ordersRoute).toMatch(/createAdminSupabaseClient\(\)/);
-    expect(ordersRoute).toMatch(/\.rpc\('create_order'/);
+    expect(ordersRoute).toMatch(/\.rpc\('create_order_with_integer_xof_amounts'/);
+  });
+
+  it('rounds deposit snapshots and payment amounts to whole XOF units', () => {
+    expect(xofAmountsMigration).toContain('round(unit_price * deposit_rate_snapshot / 100, 0)');
+    expect(xofAmountsMigration).toContain('UPDATE public.payments');
+    expect(xofAmountsMigration).toContain('amount = v_deposit');
+    expect(xofAmountsMigration).toContain('v_total <> trunc(v_total)');
+    expect(xofAmountsMigration).toContain('TO service_role');
+    expect(xofAmountsMigration).toContain('FROM PUBLIC, anon, authenticated');
   });
 });

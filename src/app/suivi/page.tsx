@@ -266,14 +266,8 @@ export default function SuiviPage() {
                   <p className="font-semibold text-gray-900">{formatPrice(order.total_amount)}</p>
                 </div>
                 <div>
-                  <span className="text-gray-500">Acompte payé</span>
+                  <span className="text-gray-500">Montant payé</span>
                   <p className="font-semibold text-green-600">{formatPrice(order.deposit_amount)}</p>
-                </div>
-                <div>
-                  <span className="text-gray-500">Solde restant</span>
-                  <p className="font-medium text-gray-700">
-                    {formatPrice(order.delivery_balance)}
-                  </p>
                 </div>
                 <div>
                   <span className="text-gray-500">Livraison</span>

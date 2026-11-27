@@ -25,7 +25,7 @@ function ConfirmationContent() {
           </h1>
 
           <p className="text-gray-600 mb-6">
-            Merci pour votre commande. Vous allez recevoir une confirmation avec les détails de votre acompte.
+            Merci pour votre commande. Vous recevrez une confirmation dès vérification du paiement intégral.
           </p>
         </div>
 
@@ -74,7 +74,7 @@ function ConfirmationContent() {
                 <CreditCard className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-medium text-gray-900">1. Payez l&apos;acompte</h3>
+                <h3 className="font-medium text-gray-900">1. Payez le montant total</h3>
                 <p className="text-sm text-gray-600">
                   Un agent vous contacte pour confirmer.
                 </p>
@@ -119,7 +119,7 @@ function ConfirmationContent() {
               href={trackingToken ? `/paiement?order=${orderNumber}&token=${trackingToken}` : `/paiement?order=${orderNumber}`}
               className="px-6 py-3 rounded-lg border border-primary-200 text-gray-700 font-medium text-center hover:bg-[#FAFAF8] transition-colors"
             >
-              Payer l&apos;acompte
+              Payer intégralement
             </Link>
           )}
           <Link

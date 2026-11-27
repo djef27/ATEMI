@@ -835,8 +835,8 @@ Scripts utilisés (hors dépôt, `C:\Users\DJOGBENOU Jean\AppData\Local\Temp\ope
      (`E2E_SANDBOX_TEST_PROCEDURE.md`) ; retirer alors
      `KKIAPAY_ALLOW_SANDBOX_PRODUCTION` et remplacer les clés sandbox par les
      clés live.
-   - CinetPay/FedaPay : non configurés (aucune variable) — à ajouter
-     uniquement si le choix métier les retient.
+   - Paiements actifs : KKiaPay et FedaPay ; les autres fournisseurs sont
+     désactivés dans la configuration de l'application.
 4. **Redondance de sauvegarde** : copier `C:\dev\atemi-db-backups\` vers un
    cloud externe (Drive/Dropbox/USB hors site). Optionnelle : activer les
    backups Supabase gérés (Plan Pro, payant) ou PITR.

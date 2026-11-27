@@ -61,12 +61,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: payment, error: paymentError } = await supabase
+    let { data: payment, error: paymentError } = await supabase
       .from('payments')
-      .select('id, status, provider')
+      .select('id, status, provider, payment_type')
       .eq('order_id', order.id)
-      .eq('payment_type', 'deposit')
+      .eq('payment_type', 'full_payment')
       .single();
+
+    if (paymentError?.code === 'PGRST116') {
+      const legacy = await supabase
+        .from('payments')
+        .select('id, status, provider, payment_type')
+        .eq('order_id', order.id)
+        .eq('payment_type', 'deposit')
+        .single();
+      payment = legacy.data;
+      paymentError = legacy.error;
+    }
+
     if (paymentError || !payment) {
       return NextResponse.json({ success: false, error: 'Paiement introuvable' }, { status: 404 });
     }
@@ -101,7 +113,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: rpcData, error: rpcError } = await supabase.rpc('confirm_deposit_payment', {
+    const rpcName = payment.payment_type === 'full_payment'
+      ? 'confirm_full_payment'
+      : 'confirm_deposit_payment';
+    const { data: rpcData, error: rpcError } = await supabase.rpc(rpcName, {
       p_payment_id: payment.id,
       p_transaction_reference: `MOCK-${order.order_number}`,
       p_payment_method: 'mobile_money',

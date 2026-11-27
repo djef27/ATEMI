@@ -1,8 +1,7 @@
 /**
  * Payment provider interface  abstraction layer for future providers.
  *
- * When a real provider is configured (Stripe, Paystack, FedaPay, etc.),
- * implement this interface in a concrete adapter.
+ * FedaPay and KKiaPay implement this interface through concrete adapters.
  */
 
 export interface PaymentProviderConfig {
@@ -62,25 +61,8 @@ export interface PaymentProvider {
  * Each provider has different event naming  this normalizes them.
  */
 export const PROVIDER_EVENT_MAP: Record<string, string> = {
-  // Stripe-style events
-  'payment_intent.succeeded': 'payment_confirmed',
-  'payment_intent.payment_failed': 'payment_failed',
-  'payment_intent.refunded': 'payment_refunded',
-
-  // Paystack-style events
-  'charge.success': 'payment_confirmed',
-  'charge.failed': 'payment_failed',
-  'charge.refunded': 'payment_refunded',
-
   // FedaPay-style events
   'transaction.approved': 'payment_confirmed',
   'transaction.declined': 'payment_failed',
   'transaction.canceled': 'payment_failed',
-
-  // Generic fallback
-  'payment.confirmed': 'payment_confirmed',
-  'payment.failed': 'payment_failed',
-  'payment.refunded': 'payment_refunded',
-  // CinetPay notification normalized events
-  'cinetpay.payment.success': 'payment_confirmed',
 };

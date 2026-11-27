@@ -104,12 +104,22 @@ async function sendPaymentConfirmationEmail(
     }
 
     // Get payment details
-    const { data: payment } = await supabase
+    let { data: payment } = await supabase
       .from('payments')
       .select('amount, transaction_reference')
       .eq('order_id', orderId)
-      .eq('payment_type', 'deposit')
+      .eq('payment_type', 'full_payment')
       .single();
+
+    if (!payment) {
+      const legacy = await supabase
+        .from('payments')
+        .select('amount, transaction_reference')
+        .eq('order_id', orderId)
+        .eq('payment_type', 'deposit')
+        .single();
+      payment = legacy.data;
+    }
 
     const emailData = paymentConfirmationEmail({
       orderNumber,

@@ -1,0 +1,42 @@
+import { getPaymentMethods } from '@/lib/payment/countries';
+
+describe('active payment methods', () => {
+  const nodeEnvKey: string = 'NODE_ENV';
+  const originalProvider = process.env.PAYMENT_PROVIDER;
+  const originalNodeEnv = process.env[nodeEnvKey];
+
+  afterEach(() => {
+    if (originalProvider === undefined) delete process.env.PAYMENT_PROVIDER;
+    else process.env.PAYMENT_PROVIDER = originalProvider;
+    if (originalNodeEnv === undefined) delete process.env[nodeEnvKey];
+    else process.env[nodeEnvKey] = originalNodeEnv;
+  });
+
+  it('exposes FedaPay checkout for supported countries', () => {
+    process.env.PAYMENT_PROVIDER = 'fedapay';
+
+    expect(getPaymentMethods('BJ')).toMatchObject({
+      provider: 'fedapay',
+      paymentMethods: [{ id: 'mobile_money', displayName: 'Paiement via FedaPay', enabled: true }],
+    });
+  });
+
+  it('does not expose KKiaPay in the public checkout', () => {
+    process.env.PAYMENT_PROVIDER = 'kkiapay';
+
+    expect(getPaymentMethods('BJ')).toBeNull();
+  });
+
+  it.each(['cinetpay', 'saspay'])('does not expose retired provider %s', (provider) => {
+    process.env.PAYMENT_PROVIDER = provider;
+
+    expect(getPaymentMethods('BJ')).toBeNull();
+  });
+
+  it('does not expose the mock payment method in production', () => {
+    process.env.PAYMENT_PROVIDER = 'mock';
+    process.env[nodeEnvKey] = 'production';
+
+    expect(getPaymentMethods('BJ')).toBeNull();
+  });
+});

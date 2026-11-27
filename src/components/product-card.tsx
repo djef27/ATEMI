@@ -61,7 +61,6 @@ export default function ProductCard({ product }: ProductCardProps) {
               {formatPrice(product.selling_price)}
             </span>
           </div>
-          <p className="mt-1 text-xs text-primary-500">Acompte : {formatPrice(product.deposit_amount)}</p>
       </div>
     </article>
   );

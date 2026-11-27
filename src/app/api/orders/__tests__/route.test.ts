@@ -157,7 +157,7 @@ describe('POST /api/orders', () => {
       data: { order_id: orderId, tracking_token: trackingToken },
     });
     expect(zoneQuery.eq).not.toHaveBeenCalledWith('city_normalized', expect.anything());
-    expect(rpc).toHaveBeenCalledWith('create_order', expect.objectContaining({
+    expect(rpc).toHaveBeenCalledWith('create_order_with_integer_xof_amounts', expect.objectContaining({
       p_delivery_zone_id: zoneId,
       p_delivery_city: 'Cotonou',
     }));
@@ -174,7 +174,7 @@ describe('POST /api/orders', () => {
     const response = await POST(createRequest({ ...validPayload, customer_phone }));
 
     expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('create_order', expect.objectContaining({ p_customer_phone: customer_phone }));
+    expect(rpc).toHaveBeenCalledWith('create_order_with_integer_xof_amounts', expect.objectContaining({ p_customer_phone: customer_phone }));
   });
 
   it('accepts long and compound names, a maximum-length address, and a valid email', async () => {
@@ -192,7 +192,7 @@ describe('POST /api/orders', () => {
     }));
 
     expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('create_order', expect.objectContaining({
+    expect(rpc).toHaveBeenCalledWith('create_order_with_integer_xof_amounts', expect.objectContaining({
       p_customer_name: customer_name,
       p_customer_email: customer_email,
     }));
@@ -314,7 +314,7 @@ describe('POST /api/orders', () => {
     }));
 
     expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('create_order', expect.objectContaining({
+    expect(rpc).toHaveBeenCalledWith('create_order_with_integer_xof_amounts', expect.objectContaining({
       p_delivery_zone_id: zoneId,
       p_delivery_city: 'Cotonou',
     }));

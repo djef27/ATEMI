@@ -13,8 +13,22 @@ const orderStatusSchema = z.object({
     .string()
     .refine((s): s is OrderStatus => (ADMIN_UPDATEABLE_STATUSES as string[]).includes(s), {
       message: 'statut de commande invalide',
-    }),
+    })
+    .optional(),
   note: z.string().max(1000).optional(),
+  supplier_status: z.string().max(50).optional(),
+  supplier_paid_amount: z.number().int().nonnegative().optional(),
+  supplier_paid_at: z.string().datetime().nullable().optional(),
+  supplier_payment_method: z.string().max(100).nullable().optional(),
+  supplier_payment_reference: z.string().max(200).nullable().optional(),
+  supplier_payment_proof_url: z.string().url().nullable().optional(),
+  supplier_payment_declared: z.boolean().optional(),
+  supplier_transmitted_at: z.string().datetime().nullable().optional(),
+  supplier_preparation_status: z.string().max(100).nullable().optional(),
+  shipped_at: z.string().datetime().nullable().optional(),
+  carrier: z.string().max(100).nullable().optional(),
+  tracking_number: z.string().max(100).nullable().optional(),
+  delivered_at: z.string().datetime().nullable().optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -81,7 +95,7 @@ export const PATCH = withAdminAuth(async (request, { supabase, userId, params })
     return NextResponse.json({ success: false, error: firstError }, { status: 400 });
   }
 
-  const { status: newStatus, note } = parsed.data;
+  const { status: newStatus, note, ...supplierUpdates } = parsed.data;
 
   const { data: order, error: fetchError } = await supabase
     .from('orders')
@@ -91,6 +105,28 @@ export const PATCH = withAdminAuth(async (request, { supabase, userId, params })
 
   if (fetchError || !order) {
     return NextResponse.json({ success: false, error: 'Commande introuvable' }, { status: 404 });
+  }
+
+  const suppliedFields = Object.fromEntries(
+    Object.entries(supplierUpdates).filter(([, value]) => value !== undefined)
+  );
+  if (Object.keys(suppliedFields).length > 0) {
+    const { data: updatedSupplier, error: supplierError } = await supabase
+      .from('orders')
+      .update({ ...suppliedFields, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id, order_number, updated_at')
+      .single();
+    if (supplierError || !updatedSupplier) {
+      return NextResponse.json(
+        { success: false, error: 'Impossible d’enregistrer les informations fournisseur' },
+        { status: 500 }
+      );
+    }
+  }
+
+  if (!newStatus) {
+    return NextResponse.json({ success: true, data: { id, supplier_updated: true } });
   }
 
   const oldStatus = order.status as OrderStatus;

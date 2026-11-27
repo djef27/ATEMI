@@ -17,7 +17,7 @@ interface KKiaPayWidgetOptions {
   phone?: string;
   name?: string;
   email?: string;
-  paymentmethod: 'momo';
+  paymentmethod: 'momo'[];
   countries: string[];
   partnerId: string;
   position: 'center';
@@ -90,6 +90,10 @@ function PaiementForm() {
   const trackingToken = searchParams.get('token');
   const country = searchParams.get('country') || 'BJ';
   const paymentMethod = searchParams.get('payment_method') || 'mobile_money';
+  const retryUrl = orderNumber && trackingToken
+    ? `/paiement?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}` +
+      `&country=${encodeURIComponent(country)}&payment_method=${encodeURIComponent(paymentMethod)}`
+    : '/';
   const isProviderReturn = searchParams.get('return') === '1';
   const [paymentState, setPaymentState] = useState<PaymentState>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +102,7 @@ function PaiementForm() {
   const [mockAmount, setMockAmount] = useState<number | null>(null);
   const [kkiapayScriptReady, setKkiapayScriptReady] = useState(false);
   const initiatedRef = useRef(false);
+  const initiationIdempotencyKeyRef = useRef<string | null>(null);
   const successListenerRef = useRef(false);
   const verificationStartedRef = useRef(false);
   const supabase = useMemo(() => createClient(), []);
@@ -124,7 +129,12 @@ function PaiementForm() {
             console.error('[PAYMENT_CONFIRMATION_POLL_ERROR]', receiptError.message);
           }
           const receipt = data?.receipt;
-          if (data?.success && receipt && ['failed', 'cancelled', 'expired'].includes(receipt.status)) {
+          if (
+            data?.success &&
+            receipt &&
+            (['failed', 'cancelled', 'expired'].includes(receipt.status) ||
+              receipt.payment_status === 'failed')
+          ) {
             setPaymentState('failed');
             return;
           }
@@ -156,9 +166,13 @@ function PaiementForm() {
 
     const initiate = async () => {
       try {
+        initiationIdempotencyKeyRef.current ??= crypto.randomUUID();
         const response = await fetch('/api/payment/initiate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': `pay-initiate-${initiationIdempotencyKeyRef.current}`,
+          },
           body: JSON.stringify({
             order_number: orderNumber,
             tracking_token: trackingToken,
@@ -178,6 +192,11 @@ function PaiementForm() {
         if (result.already_paid) {
           clearCart();
           window.location.href = `/recu?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}`;
+          return;
+        }
+
+        if (result.pending_confirmation) {
+          setPaymentState('pending_confirmation');
           return;
         }
 
@@ -361,7 +380,7 @@ function PaiementForm() {
               phone: normalizeKKiaPayPhone(kkiapayInit.customer.phone, kkiapayInit.country),
               name: kkiapayInit.customer.name,
               email: kkiapayInit.customer.email || undefined,
-              paymentmethod: 'momo',
+              paymentmethod: ['momo'],
               countries: [kkiapayInit.country],
               partnerId: orderNumber || '',
               position: 'center',
@@ -431,6 +450,12 @@ function PaiementForm() {
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link
+            href={retryUrl}
+            className="px-6 py-3 rounded-lg border border-primary-200 text-gray-700 font-medium hover:bg-[#FAFAF8] transition-colors"
+          >
+            Reprendre le paiement
+          </Link>
+          <Link
             href={`/recu?order=${orderNumber}&token=${trackingToken}`}
             className="px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800 transition-colors"
           >
@@ -457,12 +482,12 @@ function PaiementForm() {
         <p className="text-gray-600 mb-8">
           Le paiement n&apos;a pas été confirmé. Vous pouvez réessayer sans créer une nouvelle commande.
         </p>
-        <button
-          onClick={() => window.location.reload()}
-          className="px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800 transition-colors"
+        <Link
+          href={retryUrl}
+          className="inline-block px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800 transition-colors"
         >
-          Réessayer
-        </button>
+          Réessayer le paiement
+        </Link>
       </div>
     );
   }

@@ -3,6 +3,7 @@ import {
   createFedaPayTransaction,
   getFedaPayBaseUrl,
   getFedaPayTransaction,
+  normalizeFedaPayPhone,
 } from '@/lib/payment/providers/fedapay-api';
 
 describe('FedaPay API helpers', () => {
@@ -31,6 +32,10 @@ describe('FedaPay API helpers', () => {
       reference: 'FDP-123',
       status: 'pending',
       paymentUrl: null,
+      amount: null,
+      currency: null,
+      currencyId: null,
+      customMetadata: null,
     });
     expect(globalWithFetch.fetch).toHaveBeenCalledWith(
       'https://sandbox-api.fedapay.com/v1/transactions',
@@ -42,6 +47,37 @@ describe('FedaPay API helpers', () => {
         },
       })
     );
+  });
+
+  it('rejects fractional or non-positive XOF transaction amounts before calling FedaPay', async () => {
+    const fetch = jest.fn();
+    globalWithFetch.fetch = fetch;
+
+    await expect(createFedaPayTransaction({
+      apiSecret: 'sk_test_secret',
+      baseUrl: 'https://sandbox-api.fedapay.com',
+      body: { amount: 5000.5, currency: { iso: 'XOF' } },
+    })).rejects.toThrow('nombre entier positif en XOF');
+    await expect(createFedaPayTransaction({
+      apiSecret: 'sk_test_secret',
+      baseUrl: 'https://sandbox-api.fedapay.com',
+      body: { amount: 0, currency: { iso: 'XOF' } },
+    })).rejects.toThrow('nombre entier positif en XOF');
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-XOF currency before creating a transaction', async () => {
+    const fetch = jest.fn();
+    globalWithFetch.fetch = fetch;
+
+    await expect(createFedaPayTransaction({
+      apiSecret: 'sk_test_secret',
+      baseUrl: 'https://sandbox-api.fedapay.com',
+      body: { amount: 5000, currency: { iso: 'EUR' } },
+    })).rejects.toThrow('devise de transaction FedaPay doit être XOF');
+
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('creates a hosted payment link through the official transaction token endpoint', async () => {
@@ -70,6 +106,10 @@ describe('FedaPay API helpers', () => {
           reference: 'FDP-123',
           status: 'approved',
           payment_url: 'https://checkout.fedapay.com/token-123',
+          amount: 5000,
+          currency: { iso: 'XOF' },
+          currency_id: 1,
+          custom_metadata: { payment_id: 'payment-1' },
         },
       }),
     });
@@ -81,6 +121,10 @@ describe('FedaPay API helpers', () => {
       reference: 'FDP-123',
       status: 'approved',
       paymentUrl: 'https://checkout.fedapay.com/token-123',
+      amount: 5000,
+      currency: 'XOF',
+      currencyId: 1,
+      customMetadata: { payment_id: 'payment-1' },
     });
   });
 
@@ -104,8 +148,34 @@ describe('FedaPay API helpers', () => {
     ).rejects.toThrow('HTTP 503');
   });
 
+  it('rejects payment links outside FedaPay domains', async () => {
+    globalWithFetch.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ url: 'https://checkout.fedapay.com.evil.example/token-123' }),
+    });
+
+    await expect(
+      createFedaPayPaymentUrl('123', 'sk_test_secret', 'https://sandbox-api.fedapay.com')
+    ).rejects.toThrow('non sécurisé ou non autorisé');
+  });
+
   it('selects the environment from the FedaPay secret key', () => {
     expect(getFedaPayBaseUrl('sk_test_example')).toBe('https://sandbox-api.fedapay.com');
     expect(getFedaPayBaseUrl('sk_live_example')).toBe('https://api.fedapay.com');
+    expect(() => getFedaPayBaseUrl('invalid')).toThrow('clé secrète FedaPay');
+  });
+
+  it.each([
+    ['+229 01 90 12 34 56', 'BJ', '90123456'],
+    ['+225 07 00 00 00 00', 'CI', '0700000000'],
+    ['+228 90 12 34 56', 'TG', '90123456'],
+  ])('normalizes %s for %s', (phone, country, expected) => {
+    expect(normalizeFedaPayPhone(phone, country)).toBe(expected);
+  });
+
+  it('rejects invalid numbers and unsupported country codes', () => {
+    expect(normalizeFedaPayPhone('123', 'BJ')).toBeNull();
+    expect(normalizeFedaPayPhone('+234 801 234 5678', 'NG')).toBeNull();
   });
 });

@@ -233,7 +233,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 </span>
               </div>
               <p className="mt-1 text-sm text-gray-500">
-                Acompte ({productDepositRate}%) : {formatPrice(productDepositAmount)} — Solde : {formatPrice(productRemainingAmount)}
+                Prix de vente définitif : {formatPrice(Number(product.selling_price))}
               </p>
             </div>
 
@@ -269,7 +269,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             </div>
 
             <div className="mt-6 p-4 bg-primary-50 rounded-lg text-sm text-gray-600">
-              <p>Acompte de {productDepositRate}&nbsp;% — modalités au checkout.</p>
+              <p>Prix final payable en totalité lors du paiement.</p>
             </div>
           </div>
         </div>

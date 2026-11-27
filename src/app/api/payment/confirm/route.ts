@@ -177,8 +177,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify payment type
-    if (payment.payment_type !== 'deposit') {
-      const response = { success: false, error: 'Ce paiement n\'est pas un acompte' };
+    if (payment.payment_type !== 'full_payment' && payment.payment_type !== 'deposit') {
+      const response = { success: false, error: 'Type de paiement non pris en charge' };
       await storeIdempotencyResponse(idempotencyKey!, 400, response);
       return NextResponse.json(response, { status: 400 });
     }
@@ -204,7 +204,10 @@ export async function POST(request: NextRequest) {
     }
 
     // CRITICAL: Verify amount matches what the server calculated
-    if (payment.amount !== order.deposit_amount) {
+    const expectedAmount = payment.payment_type === 'full_payment'
+      ? order.total_amount
+      : order.deposit_amount;
+    if (payment.amount !== expectedAmount) {
       const response = { success: false, error: 'Montant de paiement incohérent' };
       await storeIdempotencyResponse(idempotencyKey!, 400, response);
       return NextResponse.json(response, { status: 400 });
@@ -228,7 +231,10 @@ export async function POST(request: NextRequest) {
     // 8. Call server-side RPC (all financial logic lives in PostgreSQL)
     // ------------------------------------------------------------------
 
-    const { data: rpcData, error: rpcError } = await supabase.rpc('confirm_deposit_payment', {
+    const rpcName = payment.payment_type === 'full_payment'
+      ? 'confirm_full_payment'
+      : 'confirm_deposit_payment';
+    const { data: rpcData, error: rpcError } = await supabase.rpc(rpcName, {
       p_payment_id: payment_id,
       p_transaction_reference: transaction_reference?.trim() || null,
       p_payment_method: payment_method || null,

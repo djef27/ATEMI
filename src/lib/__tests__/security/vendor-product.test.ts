@@ -43,6 +43,9 @@ describe('Vendor Product CRUD', () => {
       const negPrice = productUpdateSchema.safeParse({ selling_price: -100 });
       expect(negPrice.success).toBe(false);
 
+      const fractionalXofPrice = productUpdateSchema.safeParse({ selling_price: 100.5 });
+      expect(fractionalXofPrice.success).toBe(false);
+
       const negStock = productUpdateSchema.safeParse({ stock: -1 });
       expect(negStock.success).toBe(false);
 

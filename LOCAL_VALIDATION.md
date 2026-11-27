@@ -57,7 +57,7 @@ l'authentification du rôle PostgreSQL temporaire; utiliser le dernier relevé
 réussi indiqué dans `PROGRESS.md`.
 
 Valide le parcours **commande → paiement → notifications WhatsApp → dispatch (cron)**
-en mode mock, sans paiement réel. Pour KKiaPay/CinetPay/FedaPay en Sandbox, voir
+en mode mock, sans paiement réel. Pour KKiaPay/FedaPay en Sandbox, voir
 `E2E_SANDBOX_TEST_PROCEDURE.md`.
 
 > Temps estimé : ~15 min. Aucun paiement réel n'est déclenché en mode `mock`.
@@ -80,6 +80,7 @@ Dans le **SQL Editor**, coller et exécuter **dans l'ordre** le contenu de :
 5. `supabase/migrations/20261002190000_unique_provider_payment_reference.sql` — empêche de réutiliser une transaction fournisseur sur plusieurs paiements
 6. `supabase/migrations/20261009190000_restrict_order_rpc_execution.sql` — limite le RPC de commande au service role; appliquer seulement après validation du checkout hors production et autorisation du changement de privilèges distant
 7. `supabase/migrations/20261011120000_restrict_order_email_recovery.sql` — retire l'accès `PUBLIC`, `anon` et `authenticated` à `get_order_by_email` et conserve `service_role` uniquement. Le suivi email+n° passe par `POST /api/order/recovery`. Migration **NON appliquée** : lecture seule du 2026-10-13 confirme que les deux rôles clients peuvent encore exécuter ce RPC en production. Ne pas appliquer avant autorisation explicite, vérification de sauvegarde et validation du parcours déployé.
+8. `supabase/migrations/20261119120000_round_deposits_to_xof_units.sql` — ajoute le RPC serveur sécurisé qui arrondit les acomptes à l'unité XOF et rejette les totaux fractionnaires.
 
 Sans (1)+(2) : le dispatch échoue (`claim_pending_whatsapp_notifications` introuvable).
 Sans (4) : l'autocomplétion des villes du checkout reste vide.
@@ -223,7 +224,7 @@ Deux dispatch simultanés ne doivent jamais envoyer deux fois la même notificat
    `KKIAPAY_SANDBOX=true`). L'authentification des clés a été vérifiée en live
    (`verify` sur id inexistant → « Transaction Not Found ») ; le débit sandbox réel
    se teste avec un numéro sandbox KKiaPay (voir `E2E_SANDBOX_TEST_PROCEDURE.md`).
-2. Pour CinetPay/FedaPay, déployer l'app sur une URL HTTPS et configurer
+2. Pour FedaPay, déployer l'app sur une URL HTTPS et configurer
    `NEXT_PUBLIC_APP_URL` avant les tests avec notifications.
 3. Suivre `E2E_SANDBOX_TEST_PROCEDURE.md` (nominal, rejouabilité, refus,
    vérification du montant et de la devise).

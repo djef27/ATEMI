@@ -47,5 +47,6 @@ describe('KKiaPay verify — amount checked before any write', () => {
   it('confirms via the atomic RPC and dispatches post-payment actions', () => {
     expect(route).toContain('confirm_deposit_payment');
     expect(route).toContain('dispatchPaymentActions');
+    expect(route).toContain('rpcData?.already_processed !== true');
   });
 });

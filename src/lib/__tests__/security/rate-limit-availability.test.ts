@@ -223,7 +223,7 @@ describe('Route + checkout wiring (source assertions)', () => {
   it('orders route checks the rate limit BEFORE creating an order (no dupes on 429)', () => {
     const route = read('src/app/api/orders/route.ts');
     const rlIndex = route.indexOf('checkRateLimit');
-    const createIndex = route.indexOf("rpc('create_order'");
+    const createIndex = route.indexOf("rpc('create_order_with_integer_xof_amounts'");
     expect(rlIndex).toBeGreaterThan(-1);
     expect(createIndex).toBeGreaterThan(rlIndex);
   });

@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LayoutDashboard, ShoppingCart, Users, Package, Tag, CreditCard, Truck, ArrowLeft, Zap, MoreHorizontal, X } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 
 const navItems = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
@@ -27,6 +28,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { profile } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [paidNotifications, setPaidNotifications] = useState(0);
+  const supabase = createClient();
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      const { count } = await supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('notification_type', 'new_order_admin')
+        .eq('is_processed', false);
+      if (active) setPaidNotifications(count || 0);
+    };
+    refresh();
+    const interval = window.setInterval(refresh, 30000);
+    const channel = supabase
+      .channel('admin-paid-order-notifications')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, refresh)
+      .subscribe();
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
+  }, [supabase]);
 
   return (
     <div className="min-h-screen bg-[#FAFAF8] pb-safe lg:pb-0">
@@ -59,7 +85,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   }`}
                 >
                   <item.icon className="w-5 h-5" aria-hidden="true" />
-                  {item.label}
+                  <span className="flex-1">{item.label}</span>
+                  {item.href === '/admin/commandes' && paidNotifications > 0 && (
+                  <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+                    {paidNotifications}
+                  </span>
+                  )}
                 </Link>
               );
             })}
@@ -82,7 +113,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   }`}
                   aria-current={isActive ? 'page' : undefined}
                 >
-                  <item.icon className="w-5 h-5" aria-hidden="true" />
+                  <span className="relative">
+                    <item.icon className="w-5 h-5" aria-hidden="true" />
+                    {item.href === '/admin/commandes' && paidNotifications > 0 && (
+                      <span className="absolute -right-3 -top-2 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {paidNotifications}
+                      </span>
+                    )}
+                  </span>
                   <span>{item.label}</span>
                 </Link>
               );

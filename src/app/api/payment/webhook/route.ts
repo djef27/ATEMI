@@ -3,7 +3,7 @@ import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { checkRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/api-rate-limit';
 import { checkIdempotencyKey, storeIdempotencyResponse, generateRequestHash, getIdempotencyKey, IdempotencyContext } from '@/lib/idempotency';
-import { PROVIDER_EVENT_MAP, type PaymentProvider } from '@/lib/payment/types';
+import { PROVIDER_EVENT_MAP } from '@/lib/payment/types';
 import { getPaymentProvider } from '@/lib/payment/providers';
 import { getPaymentConfig, validateServiceRoleKey } from '@/lib/payment/config';
 import { dispatchPaymentActions } from '@/lib/payment/dispatch';
@@ -11,10 +11,15 @@ import { getClientIp } from '@/lib/request';
 import {
   parseEvent,
   extractTransactionId,
+  extractFedaPayTransactionId,
   extractAmountCurrency,
+  resolveFedaPayCurrency,
   extractPaymentMethod,
-  shouldDeferConfirmation,
 } from '@/lib/payment/webhook-events';
+import {
+  getFedaPayBaseUrl,
+  getFedaPayTransaction,
+} from '@/lib/payment/providers/fedapay-api';
 
 /**
  * POST /api/payment/webhook
@@ -34,13 +39,6 @@ import {
  *   9. Order state verification
  *   10. Atomic SQL state change (confirm_deposit_payment RPC)
  *   11. Idempotency response storage
- *
- * CINETPAY NOTE: CinetPay notifications are not signed and only carry the
- * declared outcome (cpm_result). Their status is NEVER trusted: the action is
- * computed exclusively from the provider payment-check API (source of truth).
- * A forged 'payment.failed' event cannot therefore downgrade a payment whose
- * server-side status is 'succeeded'. Refund transitions require a
- * provider-verified API result and are refused otherwise.
  *
  * PROVIDER CONFIGURATION REQUIRED:
  *   - Set PAYMENT_WEBHOOK_SECRET in .env.local
@@ -97,11 +95,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (config.isMock || (config.provider !== 'cinetpay' && !config.webhookSecret)) {
+    if (config.isMock || !config.webhookSecret) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Webhook non configuré — fournisseur de paiement requis (PAYMENT_PROVIDER + PAYMENT_WEBHOOK_SECRET)',
+          error: 'Webhook FedaPay non configuré (PAYMENT_WEBHOOK_SECRET manquant)',
         },
         { status: 501 }
       );
@@ -114,20 +112,8 @@ export async function POST(request: NextRequest) {
     const provider = getPaymentProvider();
 
     // Extract signature from provider-specific headers
-    const signature = request.headers.get('x-fedapay-signature') ||
-                      request.headers.get('stripe-signature') ||
-                      request.headers.get('x-paystack-signature') ||
-                      request.headers.get('x-webhook-signature');
-
-    // SasPay-specific: timestamp is required for HMAC verification
-    // Other providers verify their own signature mechanisms; timestamp
-    // is handled internally by the provider adapter.
-    let timestampHeader: string | null = null;
-    if (config.provider === 'saspay') {
-      timestampHeader = request.headers.get('x-webhook-timestamp');
-    }
-
-    const verification = await provider.verifyWebhook(body, signature, timestampHeader);
+    const signature = request.headers.get('x-fedapay-signature');
+    const verification = await provider.verifyWebhook(body, signature, null);
 
     if (!verification.valid) {
       console.warn('[WEBHOOK_SIGNATURE_INVALID]', {
@@ -166,7 +152,9 @@ export async function POST(request: NextRequest) {
     // Use event ID for proper per-event idempotency, not URL-based key
     // ------------------------------------------------------------------
 
-    idempotencyKey = eventId ? `pay:evt:${eventId}` : getIdempotencyKey(request, 'pay:webhook', body);
+    idempotencyKey = eventId
+      ? `pay:evt:${eventId}:${eventType}`
+      : getIdempotencyKey(request, 'pay:webhook', body);
     const requestHash = generateRequestHash(body);
 
     const idempotencyContext: IdempotencyContext = {
@@ -182,6 +170,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Clé d\'idempotence réutilisée avec un payload différent' },
         { status: 409 }
+      );
+    }
+    if (idempotencyResult.error) {
+      console.error('[WEBHOOK_IDEMPOTENCY_CHECK_FAILED]', idempotencyResult.error);
+      return NextResponse.json(
+        { success: false, error: 'Vérification du webhook temporairement indisponible' },
+        { status: 503 }
       );
     }
 
@@ -204,16 +199,18 @@ export async function POST(request: NextRequest) {
     // 8. Extract provider transaction ID
     // ------------------------------------------------------------------
 
-    const providerTransactionId = extractTransactionId(eventData, config.provider);
+    const providerTransactionReference = extractTransactionId(eventData, config.provider);
+    const eventTransactionId = extractFedaPayTransactionId(eventData);
     console.info('[WEBHOOK_TRANSACTION_FOUND]', {
       eventId,
-      transactionReference: providerTransactionId,
+      transactionReference: providerTransactionReference,
+      providerTransactionId: eventTransactionId,
     });
 
-    if (!providerTransactionId) {
+    if (!providerTransactionReference && !eventTransactionId) {
       const response = { success: false, error: 'ID de transaction manquant dans l\'événement' };
-      await storeIdempotencyResponse(idempotencyKey!, 400, response);
-      return NextResponse.json(response, { status: 400 });
+      await storeIdempotencyResponse(idempotencyKey!, 200, response);
+      return NextResponse.json(response);
     }
 
     // ------------------------------------------------------------------
@@ -222,95 +219,192 @@ export async function POST(request: NextRequest) {
 
     const supabase = createAdminSupabaseClient();
 
-    const { data: payment, error: paymentError } = await supabase
-      .from('payments')
-      .select('id, order_id, payment_type, amount, currency, status, transaction_reference')
-      .eq('transaction_reference', providerTransactionId)
-      .single();
+    let payment: {
+      id: string;
+      order_id: string;
+      payment_type: string;
+      amount: number;
+      currency: string;
+      status: string;
+      transaction_reference: string | null;
+      provider_transaction_id: string | null;
+    } | null = null;
+    let paymentError: { code?: string; message: string } | null = null;
+
+    if (providerTransactionReference) {
+      const lookup = await supabase
+        .from('payments')
+        .select('id, order_id, payment_type, amount, currency, status, transaction_reference, provider_transaction_id')
+        .eq('provider', 'fedapay')
+        .eq('transaction_reference', providerTransactionReference)
+        .maybeSingle();
+      payment = lookup.data;
+      paymentError = lookup.error;
+    }
+
+    if (!payment && !paymentError && eventTransactionId) {
+      const lookup = await supabase
+        .from('payments')
+        .select('id, order_id, payment_type, amount, currency, status, transaction_reference, provider_transaction_id')
+        .eq('provider', 'fedapay')
+        .eq('provider_transaction_id', eventTransactionId)
+        .maybeSingle();
+      payment = lookup.data;
+      paymentError = lookup.error;
+    }
 
     if (paymentError || !payment) {
-      const response = { success: false, error: 'Paiement introuvable pour cette référence' };
-      await storeIdempotencyResponse(idempotencyKey!, 404, response);
-      return NextResponse.json(response, { status: 404 });
+      console.warn('[WEBHOOK_PAYMENT_NOT_READY]', {
+        eventId,
+        errorCode: paymentError?.code || null,
+      });
+      return NextResponse.json(
+        { success: false, error: 'Paiement introuvable pour cette référence' },
+        { status: 503 }
+      );
     }
 
-    // CinetPay notifications are only hints. Always query the provider API
-    // and use its response as the source of truth for status and amount.
-    const providerConfirmation = config.provider === 'cinetpay'
-      ? await provider.getPaymentStatus(providerTransactionId)
-      : null;
-
-    // The event's declared outcome is NOT trusted for CinetPay (unsigned
-    // notification): the action is derived only from the provider API.
-    // For other providers (signature-verified, e.g. FedaPay) the event map
-    // stands. Refund transitions are additionally refused further down.
-    if (config.provider === 'cinetpay') {
-      if (providerConfirmation?.status === 'succeeded') {
-        action = 'payment_confirmed';
-      } else if (providerConfirmation?.status === 'failed') {
-        action = 'payment_failed';
-      } else {
-        action = null;
-      }
-    }
-
-    await supabase
-      .from('payments')
-      .update({
-        provider_transaction_id: providerTransactionId,
-        webhook_received_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', payment.id);
     console.info('[PAYMENT_STATUS]', {
       paymentId: payment.id,
       status: payment.status,
-      providerTransactionId,
+      providerTransactionId: eventTransactionId,
     });
 
     // ------------------------------------------------------------------
     // 10. Verify amount + currency from provider event
     // ------------------------------------------------------------------
 
-    const { amount: eventAmount, currency: eventCurrency } = extractAmountCurrency(eventData, config.provider);
-    const providerAmount = providerConfirmation?.amount ?? eventAmount;
-    const providerCurrency = providerConfirmation?.currency ?? eventCurrency;
+    if (payment.payment_type !== 'full_payment' && payment.payment_type !== 'deposit') {
+      console.error('[WEBHOOK_PAYMENT_TYPE_MISMATCH]', { eventId, paymentId: payment.id });
+      return NextResponse.json(
+        { success: false, error: 'Le type de paiement associé n’est pas pris en charge' },
+        { status: 400 }
+      );
+    }
 
-    if (providerAmount === null) {
+    const providerTransactionId = eventTransactionId || payment.provider_transaction_id;
+    if (!providerTransactionId) {
+      console.error('[WEBHOOK_TRANSACTION_ID_MISSING]', { eventId, paymentId: payment.id });
+      return NextResponse.json(
+        { success: false, error: 'Identifiant FedaPay manquant pour vérifier la transaction' },
+        { status: 503 }
+      );
+    }
+
+    let verifiedTransaction;
+    try {
+      verifiedTransaction = await getFedaPayTransaction(
+        providerTransactionId,
+        config.apiSecret,
+        getFedaPayBaseUrl(config.apiSecret)
+      );
+    } catch (error) {
+      console.error('[WEBHOOK_PROVIDER_VERIFICATION_FAILED]', {
+        eventId,
+        providerTransactionId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return NextResponse.json(
+        { success: false, error: 'Vérification FedaPay temporairement indisponible' },
+        { status: 503 }
+      );
+    }
+
+    if (
+      verifiedTransaction.id !== providerTransactionId ||
+      (payment.provider_transaction_id && payment.provider_transaction_id !== verifiedTransaction.id) ||
+      (payment.transaction_reference && payment.transaction_reference !== verifiedTransaction.reference) ||
+      (providerTransactionReference && providerTransactionReference !== verifiedTransaction.reference)
+    ) {
+      console.error('[WEBHOOK_TRANSACTION_LINK_MISMATCH]', {
+        eventId,
+        paymentId: payment.id,
+        providerTransactionId,
+      });
+      const response = { success: false, error: 'Transaction non associée au paiement attendu' };
+      await storeIdempotencyResponse(idempotencyKey!, 200, response);
+      return NextResponse.json(response);
+    }
+
+    const metadata = verifiedTransaction.customMetadata;
+    if (
+      metadata &&
+      ((metadata.payment_id !== undefined && String(metadata.payment_id) !== payment.id) ||
+        (metadata.order_id !== undefined && String(metadata.order_id) !== payment.order_id))
+    ) {
+      console.error('[WEBHOOK_TRANSACTION_METADATA_MISMATCH]', {
+        eventId,
+        paymentId: payment.id,
+        providerTransactionId,
+      });
+      const response = { success: false, error: 'Métadonnées de transaction incohérentes' };
+      await storeIdempotencyResponse(idempotencyKey!, 200, response);
+      return NextResponse.json(response);
+    }
+
+    const { amount: eventAmount } = extractAmountCurrency(eventData, config.provider);
+    const providerAmount = verifiedTransaction.amount;
+    const providerCurrency = resolveFedaPayCurrency(
+      eventData,
+      verifiedTransaction,
+      payment.currency
+    );
+
+    if (providerAmount === null || eventAmount === null) {
+      console.error('[WEBHOOK_AMOUNT_MISSING]', { eventId, providerTransactionId });
       const response = { success: false, error: 'Montant manquant dans l\'événement du fournisseur' };
-      await storeIdempotencyResponse(idempotencyKey!, 400, response);
-      return NextResponse.json(response, { status: 400 });
-    }
-
-    if (providerConfirmation?.status === 'failed') {
-      if (payment.status === 'pending') {
-        await supabase.from('payments').update({
-          status: 'failed',
-          failure_reason: 'Transaction refusée par le fournisseur',
-          updated_at: new Date().toISOString(),
-        }).eq('id', payment.id);
-      }
-      const response = { success: true, message: 'Paiement CinetPay refusé' };
       await storeIdempotencyResponse(idempotencyKey!, 200, response);
       return NextResponse.json(response);
     }
 
-    if (shouldDeferConfirmation(providerConfirmation)) {
-      const response = { success: true, message: 'Paiement CinetPay en attente' };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
-      return NextResponse.json(response);
-    }
-
-    if (providerAmount !== payment.amount) {
+    if (providerAmount !== payment.amount || eventAmount !== providerAmount) {
+      console.error('[WEBHOOK_AMOUNT_MISMATCH]', {
+        eventId,
+        providerTransactionId,
+        expectedAmount: payment.amount,
+        receivedAmount: eventAmount,
+        verifiedAmount: providerAmount,
+      });
       const response = { success: false, error: 'Montant divergent entre fournisseur et système' };
-      await storeIdempotencyResponse(idempotencyKey!, 400, response);
-      return NextResponse.json(response, { status: 400 });
+      await storeIdempotencyResponse(idempotencyKey!, 200, response);
+      return NextResponse.json(response);
     }
 
-    if (providerCurrency && providerCurrency !== payment.currency) {
+    if (!providerCurrency) {
+      console.error('[WEBHOOK_CURRENCY_MISSING_OR_UNKNOWN]', { eventId, providerTransactionId });
+      const response = { success: false, error: 'Devise manquante ou inconnue dans l’événement du fournisseur' };
+      await storeIdempotencyResponse(idempotencyKey!, 200, response);
+      return NextResponse.json(response);
+    }
+
+    if (providerCurrency !== payment.currency) {
+      console.error('[WEBHOOK_CURRENCY_MISMATCH]', {
+        eventId,
+        providerTransactionId,
+        expectedCurrency: payment.currency,
+        receivedCurrency: providerCurrency,
+      });
       const response = { success: false, error: 'Devise divergente entre fournisseur et système' };
-      await storeIdempotencyResponse(idempotencyKey!, 400, response);
-      return NextResponse.json(response, { status: 400 });
+      await storeIdempotencyResponse(idempotencyKey!, 200, response);
+      return NextResponse.json(response);
+    }
+
+    const providerStatus = (verifiedTransaction.status || '').toLowerCase();
+    const isVerifiedSuccess = action === 'payment_confirmed' && providerStatus === 'approved';
+    const isVerifiedFailure = action === 'payment_failed' &&
+      ((eventType === 'transaction.declined' && providerStatus === 'declined') ||
+        (eventType === 'transaction.canceled' && ['canceled', 'cancelled'].includes(providerStatus)));
+    if (!isVerifiedSuccess && !isVerifiedFailure) {
+      console.warn('[WEBHOOK_PROVIDER_STATUS_MISMATCH]', {
+        eventId,
+        eventType,
+        providerTransactionId,
+        providerStatus,
+      });
+      return NextResponse.json(
+        { success: false, error: 'Le statut de la transaction FedaPay ne confirme pas cet événement' },
+        { status: 503 }
+      );
     }
 
     // ------------------------------------------------------------------
@@ -324,15 +418,40 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (orderError || !order) {
-      const response = { success: false, error: 'Commande introuvable' };
-      await storeIdempotencyResponse(idempotencyKey!, 404, response);
-      return NextResponse.json(response, { status: 404 });
+      console.error('[WEBHOOK_ORDER_LOOKUP_FAILED]', {
+        paymentId: payment.id,
+        errorCode: orderError?.code || null,
+      });
+      return NextResponse.json(
+        { success: false, error: 'Commande temporairement indisponible' },
+        { status: 503 }
+      );
     }
     console.info('[ORDER_FOUND]', {
       orderId: order.id,
       orderNumber: order.order_number,
       status: order.status,
     });
+
+    const { error: paymentUpdateError } = await supabase
+      .from('payments')
+      .update({
+        provider_transaction_id: providerTransactionId,
+        transaction_reference: verifiedTransaction.reference,
+        webhook_received_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', payment.id);
+    if (paymentUpdateError) {
+      console.error('[WEBHOOK_PAYMENT_METADATA_FAILED]', {
+        paymentId: payment.id,
+        error: paymentUpdateError.message,
+      });
+      return NextResponse.json(
+        { success: false, error: 'Impossible d’enregistrer la transaction vérifiée' },
+        { status: 500 }
+      );
+    }
 
     // ------------------------------------------------------------------
     // 12. Apply state change in atomic SQL transaction
@@ -344,9 +463,12 @@ export async function POST(request: NextRequest) {
       if (payment.status === 'paid') {
         response = { success: true, already_processed: true, message: 'Paiement déjà confirmé' };
       } else {
-        const { data: rpcData, error: rpcError } = await supabase.rpc('confirm_deposit_payment', {
+        const rpcName = payment.payment_type === 'full_payment'
+          ? 'confirm_full_payment'
+          : 'confirm_deposit_payment';
+        const { data: rpcData, error: rpcError } = await supabase.rpc(rpcName, {
           p_payment_id: payment.id,
-          p_transaction_reference: providerTransactionId,
+          p_transaction_reference: verifiedTransaction.reference,
           p_payment_method: extractPaymentMethod(eventData, config.provider),
         });
 
@@ -354,10 +476,13 @@ export async function POST(request: NextRequest) {
           console.error('[WEBHOOK_CONFIRMATION_FAILED]', {
             paymentId: payment.id,
             orderId: order.id,
-            transactionReference: providerTransactionId,
+            transactionReference: verifiedTransaction.reference,
             error: rpcError.message,
           });
-          response = { success: false, error: 'Erreur lors de la confirmation du paiement' };
+          return NextResponse.json(
+            { success: false, error: 'Erreur lors de la confirmation du paiement' },
+            { status: 503 }
+          );
         } else {
           await supabase
             .from('payments')
@@ -390,35 +515,73 @@ export async function POST(request: NextRequest) {
             status: rpcData?.order_status,
           });
 
-          // Dispatch all post-payment automations (fire-and-forget)
-          console.info('[POST_PAYMENT_AUTOMATIONS_STARTED]', {
-            orderId: order.id,
-            orderNumber: order.order_number,
-          });
-          dispatchPaymentActions(order.id, order.order_number).catch((error: unknown) => {
-            console.error('[POST_PAYMENT_AUTOMATIONS_FAILED]', {
+          if (rpcData?.already_processed !== true) {
+            // Dispatch only for the request that performed the state transition.
+            console.info('[POST_PAYMENT_AUTOMATIONS_STARTED]', {
               orderId: order.id,
               orderNumber: order.order_number,
-              error: error instanceof Error ? error.message : String(error),
             });
-          });
+            dispatchPaymentActions(order.id, order.order_number).catch((error: unknown) => {
+              console.error('[POST_PAYMENT_AUTOMATIONS_FAILED]', {
+                orderId: order.id,
+                orderNumber: order.order_number,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            });
+          }
         }
       }
     } else if (action === 'payment_failed') {
       if (payment.status === 'pending') {
-        await supabase
+        const { error: failureUpdateError } = await supabase
           .from('payments')
-          .update({ status: 'failed', updated_at: new Date().toISOString() })
-          .eq('id', payment.id);
+          .update({
+            status: 'failed',
+            failure_reason: 'Transaction refusée par FedaPay',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', payment.id)
+          .eq('status', 'pending');
+        if (failureUpdateError) {
+          console.error('[WEBHOOK_FAILURE_UPDATE_FAILED]', {
+            paymentId: payment.id,
+            error: failureUpdateError.message,
+          });
+          return NextResponse.json(
+            { success: false, error: 'Impossible d’enregistrer le refus du paiement' },
+            { status: 503 }
+          );
+        }
       }
       response = { success: true, message: 'Paiement marqué comme échoué' };
     } else if (action === 'payment_refunded') {
       // A refund transition must never be triggered by a mere notification.
       // It requires a provider-verified API result, which none of the current
       // adapters expose. Refuse the transition and require manual reconciliation.
+      console.warn('[WEBHOOK_REFUND_REQUIRES_RECONCILIATION]', {
+        orderNumber: order.order_number,
+        transactionReference: providerTransactionId,
+      });
+      const { error: refundNoteError } = await supabase
+        .from('payments')
+        .update({
+          failure_reason: 'Remboursement FedaPay à rapprocher manuellement',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', payment.id);
+      if (refundNoteError) {
+        console.error('[WEBHOOK_REFUND_NOTE_FAILED]', {
+          paymentId: payment.id,
+          error: refundNoteError.message,
+        });
+        return NextResponse.json(
+          { success: false, error: 'Impossible d’enregistrer le rapprochement du remboursement' },
+          { status: 503 }
+        );
+      }
       response = {
-        success: false,
-        error: 'Remboursement refusé — transition non confirmée par le prestataire, traitement manuel requis',
+        success: true,
+        message: 'Remboursement reçu et signalé pour rapprochement manuel',
       };
     } else {
       response = { success: true, message: `Action ${action} reçue` };
@@ -428,8 +591,7 @@ export async function POST(request: NextRequest) {
     // 13. Store idempotency response
     // ------------------------------------------------------------------
 
-    const statusCode = response.success ? 200 : 400;
-    await storeIdempotencyResponse(idempotencyKey!, statusCode, response);
+    await storeIdempotencyResponse(idempotencyKey!, 200, response);
 
     // ------------------------------------------------------------------
     // 14. Respond to provider

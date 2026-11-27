@@ -37,6 +37,12 @@ export function getOrderCreationError(error: OrderRpcError): { message: string; 
   if (message.includes('zone de livraison indisponible')) {
     return { message: 'Cette zone de livraison n’est plus disponible. Sélectionnez une autre zone puis réessayez.', status: 409 };
   }
+  if (message.includes('montant entier en xof')) {
+    return { message: 'Les prix, frais et montants de commande doivent être des montants entiers en XOF.', status: 400 };
+  }
+  if (message.includes('montant de l’acompte doit être positif')) {
+    return { message: 'Le montant de l’acompte doit être positif et inférieur au total de la commande.', status: 400 };
+  }
   if (message.includes('le nom du client est obligatoire')) {
     return { message: 'Le nom est requis.', status: 400 };
   }

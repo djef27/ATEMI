@@ -50,11 +50,6 @@ export default function ProductGrid({ tagline, title, products, viewAllHref }: P
                     categorySlug={product.category_slug}
                     className="group-hover:scale-105 transition-transform duration-700 ease-out"
                   />
-                  <div className="absolute top-3 left-3">
-                    <span className="px-3 py-1 rounded-full bg-white/90 text-[#1A1919] text-xs font-medium backdrop-blur-sm">
-                      Acompte {product.deposit_rate}%
-                    </span>
-                  </div>
                 </div>
 
                 <div>

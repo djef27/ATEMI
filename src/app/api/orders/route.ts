@@ -29,7 +29,7 @@ import { getClientIp } from '@/lib/request';
  *   2. Rate limiting (per-user/IP)
  *   3. Authentication (optional for guest checkout)
  *   4. Input validation (Zod)
- *   5. Server-side RPC (create_order)
+ *   5. Server-side RPC (create_order_with_integer_xof_amounts)
  */
 
 const orderItemSchema = z.object({
@@ -212,7 +212,7 @@ export async function POST(request: NextRequest) {
     // 5. Call server-side RPC via admin client
     const supabase = createAdminSupabaseClient();
 
-    const { data: rpcData, error: rpcError } = await supabase.rpc('create_order', {
+    const { data: rpcData, error: rpcError } = await supabase.rpc('create_order_with_integer_xof_amounts', {
       p_customer_name: data.customer_name.trim(),
       p_customer_phone: data.customer_phone.trim(),
       p_delivery_address: data.delivery_address?.trim() || null,
@@ -256,9 +256,7 @@ export async function POST(request: NextRequest) {
         delivery_balance: number;
       };
 
-      // Amounts come from create_order, never from a client-side recomputation:
-      // the database is the single source of truth (and it includes the
-      // delivery fee, which the previous client-side math silently dropped).
+      // Amounts come from the database, never from a client-side recomputation.
       const { data: orderItems } = await supabase
         .from('order_items')
         .select('product_name, quantity, unit_price')

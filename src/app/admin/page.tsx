@@ -13,6 +13,7 @@ interface AdminStats {
   totalProducts: number;
   activeVendors: number;
   totalRevenue: number;
+  unpaidPaidNotifications: number;
 }
 
 const statusColors: Record<string, string> = {
@@ -36,8 +37,8 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     const fetchStats = async () => {
-      const [ordersResult, productsResult, vendorsResult, recentResult] = await Promise.all([
-        supabase.from('orders').select('id, status, deposit_amount', { count: 'exact' }),
+      const [ordersResult, productsResult, vendorsResult, recentResult, notificationResult] = await Promise.all([
+        supabase.from('orders').select('id, status, total_amount, payment_model', { count: 'exact' }),
         supabase.from('products').select('id', { count: 'exact' }),
         supabase.from('vendors').select('id', { count: 'exact' }).eq('status', 'active'),
         supabase
@@ -45,6 +46,11 @@ export default function AdminDashboardPage() {
           .select('id, order_number, customer_name, status, total_amount, created_at')
           .order('created_at', { ascending: false })
           .limit(5),
+        supabase
+          .from('notifications')
+          .select('id', { count: 'exact', head: true })
+          .eq('notification_type', 'new_order_admin')
+          .eq('is_processed', false),
       ]);
 
       const orders = ordersResult.data || [];
@@ -56,7 +62,8 @@ export default function AdminDashboardPage() {
         activeVendors: vendorsResult.count || 0,
         totalRevenue: orders
           .filter((o) => o.status !== 'cancelled')
-          .reduce((sum, o) => sum + (Number(o.deposit_amount) || 0), 0),
+          .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0),
+        unpaidPaidNotifications: notificationResult.count || 0,
       });
       setRecentOrders((recentResult.data as Order[]) || []);
       setLoading(false);
@@ -76,6 +83,21 @@ export default function AdminDashboardPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold text-gray-900 mb-6">Administration</h1>
+
+      {(stats?.unpaidPaidNotifications || 0) > 0 && (
+        <Link
+          href="/admin/commandes"
+          className="mb-6 flex items-center justify-between rounded-2xl border-2 border-red-600 bg-red-600 px-5 py-4 text-white shadow-lg"
+        >
+          <div>
+            <p className="font-bold">Commandes payées non traitées</p>
+            <p className="text-sm text-red-100">Une ou plusieurs nouvelles commandes attendent votre prise en charge.</p>
+          </div>
+          <span className="flex h-10 min-w-10 items-center justify-center rounded-full bg-white px-3 text-lg font-bold text-red-700">
+            {stats?.unpaidPaidNotifications || 0}
+          </span>
+        </Link>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <div className="bg-white rounded-2xl border border-primary-100 shadow-sm p-5">
@@ -114,7 +136,7 @@ export default function AdminDashboardPage() {
             <div className="w-10 h-10 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center">
               <TrendingUp className="w-5 h-5" />
             </div>
-            <span className="text-sm text-gray-500">Acomptes reçus</span>
+            <span className="text-sm text-gray-500">Montant payé confirmé</span>
           </div>
           <p className="text-2xl font-bold text-gray-900">{formatPrice(stats?.totalRevenue || 0)}</p>
         </div>

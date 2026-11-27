@@ -1,12 +1,11 @@
 /**
  * Payment configuration — environment validation and startup checks.
  *
- * CRITICAL: This module validates all payment-related env vars at import time.
- * In production, missing/invalid config causes an explicit error instead of
- * silent failure.
+ * Configuration is loaded lazily so tests and non-payment routes can import
+ * payment helpers without requiring provider credentials.
  */
 
-export type PaymentProviderName = 'mock' | 'cinetpay' | 'fedapay' | 'kkiapay' | 'saspay';
+export type PaymentProviderName = 'mock' | 'fedapay' | 'kkiapay';
 
 export interface PaymentConfig {
   provider: PaymentProviderName;
@@ -15,12 +14,9 @@ export interface PaymentConfig {
   privateKey: string;
   secretKey: string;
   webhookSecret: string;
-  siteId: string;
   sandbox: boolean;
   isProduction: boolean;
   isMock: boolean;
-  baseUrl: string;
-  environment: 'sandbox' | 'live';
 }
 
 function requireEnv(name: string, fallback?: string): string {
@@ -36,7 +32,7 @@ function requireEnv(name: string, fallback?: string): string {
 
 function getProviderName(): PaymentProviderName {
   const raw = process.env.PAYMENT_PROVIDER?.toLowerCase().trim();
-  if (raw === 'cinetpay' || raw === 'fedapay' || raw === 'kkiapay' || raw === 'saspay') return raw;
+  if (raw === 'fedapay' || raw === 'kkiapay') return raw;
   if (process.env.NODE_ENV === 'production' && (!raw || raw === 'mock')) {
     throw new Error(
       '[PAYMENT CONFIG] PAYMENT_PROVIDER doit être configuré avec un prestataire réel en production. ' +
@@ -46,7 +42,7 @@ function getProviderName(): PaymentProviderName {
   if (raw === 'mock' || !raw) return 'mock';
   throw new Error(
     `[PAYMENT CONFIG] PAYMENT_PROVIDER inconnu: "${raw}". ` +
-    `Fournisseurs valides: cinetpay, fedapay, kkiapay, saspay`
+    `Fournisseurs valides: fedapay, kkiapay`
   );
 }
 
@@ -60,20 +56,27 @@ export function getPaymentConfig(): PaymentConfig {
   if (_config) return _config;
 
   const isProduction = process.env.NODE_ENV === 'production';
+  const vercelEnvironment = process.env.VERCEL_ENV?.trim().toLowerCase();
+  const isProductionDeployment = isProduction && vercelEnvironment === 'production';
   const provider = getProviderName();
   const isMock = provider === 'mock';
-  const sandbox = provider === 'kkiapay'
-    ? process.env.KKIAPAY_SANDBOX?.trim().toLowerCase() === 'true'
-    : false;
+  const isPreviewDeployment =
+    process.env.VERCEL_ENV === 'preview' ||
+    process.env.CONTEXT === 'deploy-preview' ||
+    process.env.CONTEXT === 'branch-deploy';
+  const sandboxSetting = process.env.KKIAPAY_SANDBOX?.trim().toLowerCase();
+  if (sandboxSetting && sandboxSetting !== 'true' && sandboxSetting !== 'false') {
+    throw new Error('[PAYMENT CONFIG] KKIAPAY_SANDBOX doit être défini à true ou false.');
+  }
+  const sandbox = provider === 'fedapay'
+    ? Boolean(process.env.PAYMENT_API_SECRET?.startsWith('sk_test_'))
+    : provider === 'kkiapay' &&
+      (sandboxSetting === 'true' || (!sandboxSetting && isPreviewDeployment));
 
   // In production, all secrets are required for real providers
   if (isProduction && !isMock) {
     const sandboxProductionAllowed =
       process.env.KKIAPAY_ALLOW_SANDBOX_PRODUCTION?.trim().toLowerCase() === 'true';
-    const isPreviewDeployment =
-      process.env.VERCEL_ENV === 'preview' ||
-      process.env.CONTEXT === 'deploy-preview' ||
-      process.env.CONTEXT === 'branch-deploy';
     if (
       provider === 'kkiapay' &&
       sandbox &&
@@ -86,68 +89,58 @@ export function getPaymentConfig(): PaymentConfig {
       );
     }
 
-    const apiKey = provider === 'cinetpay'
-      ? requireEnv('CINETPAY_API_KEY', process.env.PAYMENT_API_KEY)
-      : provider === 'kkiapay'
-        ? requireEnv('KKIAPAY_PUBLIC_KEY')
-        : provider === 'saspay'
-          ? requireEnv('SASPay_API_KEY')
-          : provider === 'fedapay'
-            ? process.env.PAYMENT_API_KEY || ''
-          : requireEnv('PAYMENT_API_KEY');
-    const apiSecret = provider === 'cinetpay'
-      ? requireEnv('CINETPAY_SECRET_KEY', process.env.PAYMENT_API_SECRET)
-      : provider === 'kkiapay'
-        ? requireEnv('KKIAPAY_PRIVATE_KEY')
-        : provider === 'saspay'
-          ? ''
-          : requireEnv('PAYMENT_API_SECRET');
+    const apiKey = provider === 'kkiapay'
+      ? requireEnv('KKIAPAY_PUBLIC_KEY')
+      : process.env.PAYMENT_API_KEY || '';
+    const apiSecret = provider === 'kkiapay'
+      ? requireEnv('KKIAPAY_PRIVATE_KEY')
+      : requireEnv('PAYMENT_API_SECRET');
     const privateKey = provider === 'kkiapay' ? apiSecret : '';
     const secretKey = provider === 'kkiapay' ? requireEnv('KKIAPAY_SECRET_KEY') : '';
     const webhookSecret = provider === 'fedapay'
       ? requireEnv('PAYMENT_WEBHOOK_SECRET')
-      : process.env.PAYMENT_WEBHOOK_SECRET || '';
-    const siteId = provider === 'cinetpay' ? requireEnv('CINETPAY_SITE_ID') : '';
-    const baseUrl = provider === 'saspay'
-      ? process.env.SASPay_BASE_URL || 'https://api.saspay.me/api/v1'
       : '';
-    const environment: 'sandbox' | 'live' = provider === 'saspay'
-      ? (process.env.SASPay_ENVIRONMENT?.trim().toLowerCase() === 'live' ? 'live' : 'sandbox')
-      : 'sandbox';
 
-    _config = { provider, apiKey, apiSecret, privateKey, secretKey, webhookSecret, siteId, sandbox, baseUrl, environment, isProduction, isMock };
+    _config = { provider, apiKey, apiSecret, privateKey, secretKey, webhookSecret, sandbox, isProduction, isMock };
   } else {
     // Development/test: allow missing secrets for mock
     _config = {
       provider,
-      apiKey: 'cinetpay' === provider
-        ? process.env.CINETPAY_API_KEY || process.env.PAYMENT_API_KEY || ''
-        : provider === 'kkiapay'
-          ? process.env.KKIAPAY_PUBLIC_KEY || ''
-          : provider === 'saspay'
-            ? process.env.SASPay_API_KEY || ''
-            : process.env.PAYMENT_API_KEY || '',
-      apiSecret: provider === 'cinetpay'
-        ? process.env.CINETPAY_SECRET_KEY || process.env.PAYMENT_API_SECRET || ''
-        : provider === 'kkiapay'
-          ? process.env.KKIAPAY_PRIVATE_KEY || ''
-          : provider === 'saspay'
-            ? ''
-            : process.env.PAYMENT_API_SECRET || '',
+      apiKey: provider === 'kkiapay'
+        ? process.env.KKIAPAY_PUBLIC_KEY || ''
+        : process.env.PAYMENT_API_KEY || '',
+      apiSecret: provider === 'kkiapay'
+        ? process.env.KKIAPAY_PRIVATE_KEY || ''
+        : process.env.PAYMENT_API_SECRET || '',
       privateKey: process.env.KKIAPAY_PRIVATE_KEY || '',
       secretKey: process.env.KKIAPAY_SECRET_KEY || '',
       webhookSecret: process.env.PAYMENT_WEBHOOK_SECRET || '',
-      siteId: process.env.CINETPAY_SITE_ID || '',
       sandbox,
-      baseUrl: provider === 'saspay'
-        ? process.env.SASPay_BASE_URL || 'https://api.saspay.me/api/v1'
-        : '',
-      environment: provider === 'saspay'
-        ? (process.env.SASPay_ENVIRONMENT?.trim().toLowerCase() === 'live' ? 'live' : 'sandbox')
-        : 'sandbox',
       isProduction,
       isMock,
     };
+  }
+
+  if (provider === 'fedapay') {
+    const liveSetting = process.env.PAYMENT_FEDAPAY_LIVE_ENABLED?.trim().toLowerCase();
+    if (liveSetting && liveSetting !== 'true' && liveSetting !== 'false') {
+      throw new Error('[PAYMENT CONFIG] PAYMENT_FEDAPAY_LIVE_ENABLED doit être true ou false.');
+    }
+    const fedapayLiveEnabled = liveSetting === 'true';
+    if (
+      _config.apiSecret.startsWith('sk_live_') &&
+      (!fedapayLiveEnabled || !isProductionDeployment)
+    ) {
+      throw new Error(
+        '[PAYMENT CONFIG] Les paiements FedaPay live sont désactivés hors de Vercel Production ' +
+        'et nécessitent PAYMENT_FEDAPAY_LIVE_ENABLED=true après approbation du compte marchand.'
+      );
+    }
+    if (fedapayLiveEnabled && !_config.apiSecret.startsWith('sk_live_')) {
+      throw new Error(
+        '[PAYMENT CONFIG] PAYMENT_FEDAPAY_LIVE_ENABLED=true nécessite une clé secrète FedaPay live.'
+      );
+    }
   }
 
   return _config;

@@ -31,7 +31,7 @@ export default function AdminPaiementsPage() {
           *,
           orders ( order_number, customer_name, customer_phone )
         `)
-        .eq('payment_type', 'deposit')
+        .eq('payment_type', 'full_payment')
         .eq('status', 'pending')
         .order('created_at', { ascending: false });
 

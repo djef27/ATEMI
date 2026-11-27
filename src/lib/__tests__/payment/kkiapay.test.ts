@@ -19,12 +19,9 @@ describe('KKiaPay payment provider', () => {
     delete process.env.PAYMENT_PROVIDER;
   });
 
-  it('exposes KKiaPay mobile money for supported XOF countries', () => {
+  it('does not expose the retained KKiaPay adapter in public checkout', () => {
     process.env.PAYMENT_PROVIDER = 'kkiapay';
-    expect(getPaymentMethods('BJ')).toMatchObject({
-      provider: 'kkiapay',
-      paymentMethods: [{ id: 'mobile_money', enabled: true }],
-    });
+    expect(getPaymentMethods('BJ')).toBeNull();
   });
 
   it('verifies the transaction with the server SDK and normalizes its result', async () => {

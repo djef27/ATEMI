@@ -23,7 +23,7 @@ export type PaymentStatus =
   | 'refunded'
   | 'partially_refunded';
 
-export type PaymentType = 'deposit' | 'delivery_balance' | 'refund';
+export type PaymentType = 'deposit' | 'delivery_balance' | 'full_payment' | 'supplier_payment' | 'refund';
 
 export type DeliveryMethod = 'delivery' | 'pickup';
 
@@ -108,6 +108,9 @@ export interface Product {
   description: string | null;
   supplier_price: number;
   selling_price: number;
+  logistics_fee?: number;
+  additional_fees?: number;
+  commercial_margin?: number;
   deposit_rate: number;
   deposit_amount: number;
   remaining_amount: number;
@@ -148,6 +151,20 @@ export interface Order {
   total_amount: number;
   deposit_amount: number;
   delivery_balance: number;
+  payment_model: 'deposit' | 'full_payment';
+  supplier_status: string;
+  supplier_paid_amount: number | null;
+  supplier_paid_at: string | null;
+  supplier_payment_method: string | null;
+  supplier_payment_reference: string | null;
+  supplier_payment_proof_url: string | null;
+  supplier_payment_declared: boolean;
+  supplier_transmitted_at: string | null;
+  supplier_preparation_status: string | null;
+  shipped_at: string | null;
+  carrier: string | null;
+  tracking_number: string | null;
+  delivered_at: string | null;
   receipt_number: string | null;
   status: OrderStatus;
   customer_notes: string | null;
@@ -296,6 +313,35 @@ export interface Database {
       is_vendor: { Args: never; Returns: boolean };
       is_driver: { Args: never; Returns: boolean };
       get_my_vendor_id: { Args: never; Returns: string | null };
+      create_order_with_integer_xof_amounts: {
+        Args: {
+          p_customer_id?: string | null;
+          p_customer_name?: string | null;
+          p_customer_phone?: string | null;
+          p_customer_whatsapp?: string | null;
+          p_delivery_address?: string | null;
+          p_delivery_city?: string | null;
+          p_delivery_zone_id?: string | null;
+          p_delivery_required?: boolean;
+          p_customer_notes?: string | null;
+          p_items?: Array<{ product_id: string; quantity: number }>;
+          p_customer_email?: string | null;
+          p_provider?: string | null;
+        };
+        Returns: {
+          success: boolean;
+          order_id: string;
+          order_number: string;
+          tracking_token: string;
+          subtotal: number;
+          delivery_fee: number;
+          total_amount: number;
+          deposit_amount: number;
+          delivery_balance: number;
+          payment_status: string;
+          order_status: string;
+        };
+      };
       get_my_driver_id: { Args: never; Returns: string | null };
       create_order: {
         Args: {

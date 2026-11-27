@@ -36,22 +36,14 @@ cp .env.example .env.local
 | `WHATSAPP_API_URL` | URL API WhatsApp (ex: graph.facebook.com) | Serveur |
 | `WHATSAPP_APP_SECRET` | App secret Meta (validation webhook) | Serveur |
 | `WHATSAPP_VERIFY_TOKEN` | Token de vérification webhook WhatsApp | Serveur |
-| `PAYMENT_PROVIDER` | Provider paiement (défaut: mock) | Serveur |
+| `PAYMENT_PROVIDER` | `mock` en développement, sinon `kkiapay` ou `fedapay` | Serveur |
 | `PAYMENT_API_KEY` | Clé API paiement | Serveur |
 | `PAYMENT_API_SECRET` | Secret API paiement | Serveur |
 | `PAYMENT_WEBHOOK_SECRET` | Secret webhook paiement | Serveur |
-| `CINETPAY_API_KEY` | Clé API CinetPay | Serveur |
-| `CINETPAY_SITE_ID` | Identifiant du site CinetPay | Serveur |
-| `CINETPAY_SECRET_KEY` | Clé secrète CinetPay | Serveur |
-| `CINETPAY_ENABLED_METHODS_BJ/CI/TG` | Méthodes activées dans le compte marchand, séparées par des virgules | Serveur |
 | `KKIAPAY_PUBLIC_KEY` | Clé publique KKiaPay transmise au widget web (non secrète) | Serveur |
 | `KKIAPAY_PRIVATE_KEY` | Clé privée KKiaPay (vérification serveur) | Serveur |
 | `KKIAPAY_SECRET_KEY` | Clé secrète KKiaPay (vérification serveur) | Serveur |
 | `KKIAPAY_SANDBOX` | `true` avec les clés Sandbox, `false` avec les clés Live | Serveur |
-| `SASPay_API_KEY` | Clé API SasPay | Serveur |
-| `SASPay_WEBHOOK_SECRET` | Secret de vérification des webhooks SasPay | Serveur |
-| `SASPay_BASE_URL` | URL de l'API SasPay (facultatif) | Serveur |
-| `SASPay_ENVIRONMENT` | `sandbox` ou `live` | Serveur |
 | `UPSTASH_REDIS_REST_URL` | URL Upstash Redis (rate limiting production) | Serveur |
 | `UPSTASH_REDIS_REST_TOKEN` | Token Upstash Redis | Serveur |
 | `BREVO_API_KEY` | Clé API Brevo (emails transactionnels) | Serveur |
@@ -101,7 +93,7 @@ Renseigner `WHATSAPP_API_TOKEN` et `WHATSAPP_PROVIDER` dans `.env.local` pour ac
 
 ## Configuration paiement
 
-Pour KKiaPay, renseigner `PAYMENT_PROVIDER=kkiapay`, les trois clés `KKIAPAY_*` et `KKIAPAY_SANDBOX=true` pour le Sandbox. Le widget est chargé après création de la commande, puis chaque transaction est vérifiée côté serveur avec le SDK officiel avant confirmation. Pour CinetPay, renseigner `PAYMENT_PROVIDER=cinetpay`, `CINETPAY_API_KEY`, `CINETPAY_SITE_ID` et `CINETPAY_SECRET_KEY` ; le webhook `/api/payment/webhook` vérifie chaque transaction avec l'API CinetPay. SasPay est disponible via `PAYMENT_PROVIDER=saspay`, `SASPay_API_KEY` et `SASPay_WEBHOOK_SECRET`. Les moyens disponibles par pays sont exposés par `GET /api/payment/methods`. FedaPay reste disponible via `PAYMENT_PROVIDER=fedapay`.
+Pour KKiaPay, renseigner `PAYMENT_PROVIDER=kkiapay` et les trois clés `KKIAPAY_*`. Configurer `KKIAPAY_SANDBOX=true` avec les clés Sandbox ou `false` avec les clés Live ; dans un déploiement Vercel Preview, le mode Sandbox est utilisé par défaut si cette variable est absente. Le widget est chargé après création de la commande, puis chaque transaction est vérifiée côté serveur avec le SDK officiel avant confirmation. Pour FedaPay, renseigner `PAYMENT_PROVIDER=fedapay`, `PAYMENT_API_SECRET` et `PAYMENT_WEBHOOK_SECRET` ; les webhooks signés sont vérifiés avant confirmation. Seuls KKiaPay et FedaPay sont proposés en production. Les moyens disponibles par pays sont exposés par `GET /api/payment/methods`.
 
 ## Architecture
 

@@ -10,9 +10,7 @@ import type { PaymentProvider } from '../types';
 import { getPaymentConfig } from '../config';
 import { MockPaymentProvider } from './mock';
 import { FedaPayPaymentProvider } from './fedapay';
-import { CinetPayPaymentProvider } from './cinetpay';
 import { KKiaPayPaymentProvider } from './kkiapay';
-import { SasPayPaymentProvider } from './saspay';
 
 let _realProvider: PaymentProvider | null = null;
 
@@ -32,13 +30,6 @@ export function getPaymentProvider(): PaymentProvider {
   if (_realProvider) return _realProvider;
 
   switch (config.provider) {
-    case 'cinetpay':
-      _realProvider = new CinetPayPaymentProvider({
-        apiKey: config.apiKey,
-        secretKey: config.apiSecret,
-        siteId: config.siteId,
-      });
-      break;
     case 'fedapay':
       _realProvider = new FedaPayPaymentProvider({
         apiKey: config.apiKey,
@@ -54,19 +45,10 @@ export function getPaymentProvider(): PaymentProvider {
         sandbox: config.sandbox,
       });
       break;
-    case 'saspay':
-      _realProvider = new SasPayPaymentProvider({
-        apiKey: config.apiKey,
-        webhookSecret: config.webhookSecret,
-        baseUrl: config.baseUrl,
-        environment: config.environment,
-      });
-      break;
-
     default:
       throw new Error(
         `[PAYMENT] Provider non supporté: ${config.provider}. ` +
-        `Fournisseurs disponibles: mock, cinetpay, fedapay, kkiapay.`
+        `Fournisseurs disponibles: mock, fedapay, kkiapay.`
       );
   }
 
@@ -82,6 +64,4 @@ export function resetPaymentProvider(): void {
 
 export { MockPaymentProvider } from './mock';
 export { FedaPayPaymentProvider } from './fedapay';
-export { CinetPayPaymentProvider } from './cinetpay';
 export { KKiaPayPaymentProvider } from './kkiapay';
-export { SasPayPaymentProvider } from './saspay';

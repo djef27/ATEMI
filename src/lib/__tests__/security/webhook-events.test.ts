@@ -1,165 +1,121 @@
-/**
- * Webhook event decoding helpers — unit tests.
- *
- * Covers parsing (JSON / form-encoded / FedaPay envelope), transaction id
- * extraction, and amount/currency decoding rules per provider. These rules
- * feed the "amount divergent", "devise divergente" and "en attente" guards
- * in the webhook route.
- */
-
 import {
   parseEvent,
   extractTransactionId,
+  extractFedaPayTransactionId,
   extractAmountCurrency,
+  resolveFedaPayCurrency,
   extractPaymentMethod,
-  shouldDeferConfirmation,
 } from '@/lib/payment/webhook-events';
 
-describe('parseEvent', () => {
-  it('parses a CinetPay JSON success notification', () => {
-    const event = parseEvent(
-      JSON.stringify({ cpm_trans_id: 'ATEMI-100', cpm_result: '00', cpm_amount: 2500 }),
-      'cinetpay'
-    );
-    expect(event).toMatchObject({ id: 'ATEMI-100', type: 'payment.confirmed' });
-  });
-
-  it('parses a CinetPay form-encoded success notification', () => {
-    const event = parseEvent('cpm_trans_id=ATEMI-200&cpm_result=00', 'cinetpay');
-    expect(event).toMatchObject({ id: 'ATEMI-200', type: 'payment.confirmed' });
-  });
-
-  it('maps a refused / failed CinetPay result to payment.failed', () => {
-    const event = parseEvent(
-      JSON.stringify({ transaction_id: 'ATEMI-300', cpm_result: 'REFUSED' }),
-      'cinetpay'
-    );
-    expect(event).toMatchObject({ id: 'ATEMI-300', type: 'payment.failed' });
-    expect(event?.data).not.toBeNull();
-  });
-
-  it('rejects CinetPay notifications without a transaction reference', () => {
-    expect(parseEvent(JSON.stringify({ cpm_result: '00' }), 'cinetpay')).toBeNull();
-    expect(parseEvent('not-json', 'cinetpay')).toBeNull();
-  });
-
+describe('FedaPay webhook event decoding', () => {
   it('parses a FedaPay envelope and unwraps its entity', () => {
-    const event = parseEvent(
+    expect(parseEvent(
       JSON.stringify({
         id: 'evt_1',
-        type: 'transaction.created',
+        type: 'transaction.approved',
         entity: JSON.stringify({ reference: 'FDP-1', amount: 5000, currency_id: 1 }),
       }),
       'fedapay'
-    );
-    expect(event).toMatchObject({ id: 'evt_1', type: 'transaction.created', data: { reference: 'FDP-1' } });
+    )).toMatchObject({
+      id: 'evt_1',
+      type: 'transaction.approved',
+      data: { reference: 'FDP-1', amount: 5000 },
+    });
   });
 
-  it('parses the official FedaPay object-shaped entity', () => {
-    const event = parseEvent(
+  it('accepts an object-shaped transaction entity', () => {
+    expect(parseEvent(
       JSON.stringify({
         id: 123,
         type: 'transaction.approved',
         entity: { id: 456, reference: 'FDP-456', amount: 5000, currency_id: 1 },
       }),
       'fedapay'
-    );
-    expect(event).toMatchObject({
+    )).toMatchObject({
       id: '123',
       type: 'transaction.approved',
       data: { id: 456, reference: 'FDP-456', amount: 5000 },
     });
   });
 
-  it('rejects a FedaPay envelope with non-JSON entity', () => {
-    expect(
-      parseEvent(JSON.stringify({ id: 'evt_1', type: 'x', entity: 'not-json' }), 'fedapay')
-    ).toBeNull();
-    expect(parseEvent(JSON.stringify({ id: 'evt_1', type: 'x', entity: [] }), 'fedapay')).toBeNull();
+  it('parses the official FedaPay event name and extracts the provider transaction ID', () => {
+    const body = JSON.stringify({
+      id: 987,
+      name: 'transaction.approved',
+      entity: { id: 456, reference: 'FDP-456', amount: 5000, currency_id: 1 },
+    });
+
+    expect(parseEvent(body, 'fedapay')).toMatchObject({
+      id: '987',
+      type: 'transaction.approved',
+    });
+    expect(extractFedaPayTransactionId({ id: 456 })).toBe('456');
+  });
+
+  it('rejects malformed or unsupported provider events', () => {
+    expect(parseEvent('not-json', 'fedapay')).toBeNull();
+    expect(parseEvent(JSON.stringify({ id: 'evt_1', type: 'transaction.approved', entity: 'invalid' }), 'fedapay')).toBeNull();
+    expect(parseEvent(JSON.stringify({ id: 'evt_1', type: 'transaction.approved', entity: [] }), 'fedapay')).toBeNull();
+    expect(parseEvent(JSON.stringify({ id: 'evt_1', type: 'transaction.approved', entity: {} }), 'saspay')).toBeNull();
     expect(parseEvent('null', 'fedapay')).toBeNull();
   });
 
-  it('parses a generic Stripe/Paystack envelope (data.object)', () => {
-    const event = parseEvent(
-      JSON.stringify({ id: 'evt_9', type: 'charge.succeeded', data: { object: { id: 'ch_1', amount: 500 } } }),
-      'stripe'
-    );
-    expect(event).toMatchObject({ id: 'evt_9', type: 'charge.succeeded', data: { id: 'ch_1' } });
-    expect(parseEvent(JSON.stringify({ id: 'evt_x', type: 'no-data' }), 'stripe')).toBeNull();
-  });
-});
+  it('extracts FedaPay reference, amount and payment method', () => {
+    const data = { reference: 'FDP-1', id: 42, amount: 5000, currency_id: 1, mode: 'mtn' };
 
-describe('extractTransactionId', () => {
-  it('falls back to the provider transaction id for CinetPay', () => {
-    expect(extractTransactionId({ cpm_trans_id: 'CP-1' }, 'cinetpay')).toBe('CP-1');
-    expect(extractTransactionId({ transaction_id: 'CP-2' }, 'cinetpay')).toBe('CP-2');
-    expect(extractTransactionId({}, 'cinetpay')).toBeNull();
+    expect(extractTransactionId(data, 'fedapay')).toBe('FDP-1');
+    expect(extractAmountCurrency(data, 'fedapay')).toEqual({ amount: 5000, currency: null });
+    expect(extractPaymentMethod(data, 'fedapay')).toBe('mtn');
   });
 
-  it('falls back to entity id for FedaPay', () => {
-    expect(extractTransactionId({ reference: 'FDP-1' }, 'fedapay')).toBe('FDP-1');
-    expect(extractTransactionId({ id: 'FDP-2' }, 'fedapay')).toBe('FDP-2');
+  it('accepts explicit XOF currency data and rejects non-string event types', () => {
+    expect(extractAmountCurrency(
+      { amount: 5000, currency: { iso: 'xof' } },
+      'fedapay'
+    )).toEqual({ amount: 5000, currency: 'XOF' });
+    expect(extractAmountCurrency(
+      { amount: 5000, currency: { iso: 'EUR' }, currency_id: 1 },
+      'fedapay'
+    )).toEqual({ amount: 5000, currency: null });
+    expect(parseEvent(
+      JSON.stringify({ id: 'evt-1', type: 42, entity: {} }),
+      'fedapay'
+    )).toBeNull();
   });
-});
 
-describe('extractAmountCurrency', () => {
-  it('keeps FedaPay XOF amounts as-is (no division)', () => {
+  it('rejects an unknown currency and ignores retired providers', () => {
     expect(extractAmountCurrency({ amount: 5000, currency_id: 1 }, 'fedapay')).toEqual({
-      amount: 5000,
-      currency: 'XOF',
-    });
-    expect(extractAmountCurrency({ amount: 5000, currency_id: 99 }, 'fedapay')).toEqual({
       amount: 5000,
       currency: null,
     });
-  });
-
-  it('divides Stripe/Paystack minor units by 100', () => {
-    expect(extractAmountCurrency({ amount: 250000, currency: 'xof' }, 'stripe')).toEqual({
-      amount: 2500,
-      currency: 'XOF',
-    });
-    expect(extractAmountCurrency({ amount: 250000, currency: 'ngn' }, 'paystack')).toEqual({
-      amount: 2500,
-      currency: 'NGN',
-    });
-  });
-
-  it('reads CinetPay amounts/currency from the notification fields', () => {
-    expect(extractAmountCurrency({ cpm_amount: '7500', cpm_currency: 'XOF' }, 'cinetpay')).toEqual({
-      amount: 7500,
-      currency: 'XOF',
-    });
-    expect(extractAmountCurrency({ cpm_amount: 'abc' }, 'cinetpay')).toEqual({
+    expect(extractTransactionId({ reference: 'CP-1' }, 'cinetpay')).toBeNull();
+    expect(extractAmountCurrency({ cpm_amount: 7500 }, 'cinetpay')).toEqual({
       amount: null,
-      currency: 'XOF',
+      currency: null,
     });
+    expect(extractPaymentMethod({}, 'saspay')).toBe('webhook');
   });
 
-  it('returns nulls for an unknown provider', () => {
-    expect(extractAmountCurrency({ amount: 100 }, 'unknown')).toEqual({ amount: null, currency: null });
-  });
-});
-
-describe('extractPaymentMethod', () => {
-  it('reads CinetPay and FedaPay method fields with a fallback', () => {
-    expect(extractPaymentMethod({ cpm_payment_method: 'MTN_MONEY' }, 'cinetpay')).toBe('MTN_MONEY');
-    expect(extractPaymentMethod({ mode: 'cmr' }, 'fedapay')).toBe('cmr');
-    expect(extractPaymentMethod({}, 'cinetpay')).toBe('cinetpay');
-  });
-});
-
-describe('shouldDeferConfirmation', () => {
-  it('defers a CinetPay transaction that is not confirmed yet', () => {
-    expect(shouldDeferConfirmation({ status: 'pending' })).toBe(true);
-    expect(shouldDeferConfirmation({ status: 'failed' })).toBe(true);
-  });
-
-  it('confirms immediately when the provider check reports succeeded', () => {
-    expect(shouldDeferConfirmation({ status: 'succeeded' })).toBe(false);
-  });
-
-  it('does not defer providers without a server-side check (FedaPay signed event)', () => {
-    expect(shouldDeferConfirmation(null)).toBe(false);
+  it('resolves XOF without assuming a universal FedaPay currency ID', () => {
+    expect(resolveFedaPayCurrency(
+      { currency_id: 73 },
+      { currency: null, currencyId: 73 },
+      'XOF'
+    )).toBe('XOF');
+    expect(resolveFedaPayCurrency(
+      { currency_id: 74, currency: { iso: 'XOF' } },
+      { currency: null, currencyId: 73 },
+      'XOF'
+    )).toBeNull();
+    expect(resolveFedaPayCurrency(
+      { currency: { iso: 'EUR' }, currency_id: 73 },
+      { currency: null, currencyId: 73 },
+      'XOF'
+    )).toBeNull();
+    expect(resolveFedaPayCurrency(
+      { currency_id: 73 },
+      { currency: null, currencyId: null },
+      'XOF'
+    )).toBeNull();
   });
 });

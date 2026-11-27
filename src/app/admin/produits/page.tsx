@@ -21,7 +21,9 @@ interface EditForm {
   category_id: string;
   supplier_price: number;
   selling_price: number;
-  deposit_rate: number;
+  logistics_fee: number;
+  additional_fees: number;
+  commercial_margin: number;
   stock: number;
   status: Product['status'];
 }
@@ -40,7 +42,10 @@ const emptyForm: ProductCreateInput = {
   description: null,
   supplier_price: 0,
   selling_price: 0,
-  deposit_rate: 50,
+  deposit_rate: 0,
+  logistics_fee: 0,
+  additional_fees: 0,
+  commercial_margin: 0,
   stock: 0,
   status: 'draft',
 };
@@ -190,7 +195,9 @@ export default function AdminProduitsPage() {
       category_id: product.category_id,
       supplier_price: product.supplier_price,
       selling_price: product.selling_price,
-      deposit_rate: product.deposit_rate,
+      logistics_fee: Number(product.logistics_fee || 0),
+      additional_fees: Number(product.additional_fees || 0),
+      commercial_margin: Number(product.commercial_margin || 0),
       stock: product.stock,
       status: product.status,
     });
@@ -271,10 +278,6 @@ export default function AdminProduitsPage() {
       setTaskLoading(null);
     }
   };
-
-  const remaining = editForm
-    ? editForm.selling_price - Math.round(editForm.selling_price * editForm.deposit_rate / 100)
-    : 0;
 
   if (loading) {
     return (
@@ -483,26 +486,40 @@ export default function AdminProduitsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Acompte (%) *</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Logistique / transport (FCFA)</label>
                     <input
                       type="number"
-                      required
                       min="0"
-                      max="100"
                       step="1"
-                      value={form.deposit_rate ?? 50}
-                      onChange={(e) => setForm({ ...form, deposit_rate: Number(e.target.value) })}
-                      className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent"
+                      value={form.logistics_fee ?? 0}
+                      onChange={(e) => setForm({ ...form, logistics_fee: Number(e.target.value) })}
+                      className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Solde à la livraison</label>
-                    <div className="px-4 py-2.5 rounded-lg border border-gray-200 bg-primary-50 text-sm text-gray-600">
-                      {remaining >= 0 ? formatPrice(remaining) : '—'}
-                    </div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Frais divers (FCFA)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={form.additional_fees ?? 0}
+                      onChange={(e) => setForm({ ...form, additional_fees: Number(e.target.value) })}
+                      className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Marge ATEMI (FCFA)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={form.commercial_margin ?? 0}
+                      onChange={(e) => setForm({ ...form, commercial_margin: Number(e.target.value) })}
+                      className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm"
+                    />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Stock *</label>
@@ -677,26 +694,40 @@ export default function AdminProduitsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Acompte (%) *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Logistique (FCFA)</label>
                   <input
                     type="number"
-                    required
                     min="0"
-                    max="100"
                     step="1"
-                    value={editForm.deposit_rate}
-                    onChange={(e) => setEditForm({ ...editForm, deposit_rate: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent"
+                    value={editForm.logistics_fee}
+                    onChange={(e) => setEditForm({ ...editForm, logistics_fee: Number(e.target.value) })}
+                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Solde à la livraison</label>
-                  <div className="px-4 py-2.5 rounded-lg border border-gray-200 bg-primary-50 text-sm text-gray-600">
-                    {remaining >= 0 ? formatPrice(remaining) : '—'}
-                  </div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Frais divers (FCFA)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={editForm.additional_fees}
+                    onChange={(e) => setEditForm({ ...editForm, additional_fees: Number(e.target.value) })}
+                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Marge ATEMI (FCFA)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={editForm.commercial_margin}
+                    onChange={(e) => setEditForm({ ...editForm, commercial_margin: Number(e.target.value) })}
+                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Stock *</label>

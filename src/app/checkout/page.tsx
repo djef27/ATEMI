@@ -61,7 +61,7 @@ function generateIdempotencyToken(): string {
 }
 
 export default function CheckoutPage() {
-  const { items, getSubtotal, getDeposit, getRemaining, getVendorId } = useCart();
+  const { items, getSubtotal, getVendorId } = useCart();
   const { user, profile } = useAuth();
   const router = useRouter();
   const countryCatalog = useGeographyCountries();
@@ -154,8 +154,6 @@ export default function CheckoutPage() {
   }, [orderSignature]);
 
   const subtotal = getSubtotal();
-  const deposit = getDeposit();
-  const remaining = getRemaining();
   const vendorId = getVendorId();
   const countryGroups = useMemo(
     () => groupCountriesByContinent(countryCatalog.data.filter((item) => {
@@ -384,7 +382,7 @@ export default function CheckoutPage() {
 
   const selectedZone = currentDeliveryZones.find((z) => z.id === deliveryZoneId);
   const deliveryFee = selectedZone?.fee || 0;
-  const totalDeposit = deposit + (deliveryRequired ? deliveryFee : 0);
+  const totalToPay = subtotal + (deliveryRequired ? deliveryFee : 0);
 
   useEffect(() => {
     if (!error) return;
@@ -1073,13 +1071,9 @@ export default function CheckoutPage() {
                     <span>{formatPrice(deliveryFee)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-primary-700">
-                  <span className="font-medium">Acompte à payer maintenant</span>
-                  <span className="font-bold">{formatPrice(totalDeposit)}</span>
-                </div>
-                <div className="flex justify-between text-gray-500">
-                  <span>Solde à la livraison</span>
-                  <span>{formatPrice(remaining + (deliveryRequired ? deliveryFee : 0))}</span>
+                <div className="flex justify-between text-primary-700 border-t border-primary-100 pt-3">
+                  <span className="font-semibold">Total à payer intégralement</span>
+                  <span className="font-bold text-lg">{formatPrice(totalToPay)}</span>
                 </div>
               </div>
 
@@ -1088,7 +1082,7 @@ export default function CheckoutPage() {
                 {loading ? (
                   <span role="status" aria-live="polite" className="flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />Redirection vers le paiement…</span>
                 ) : (
-                  `Confirmer — Acompte ${formatPrice(totalDeposit)}`
+                  `Payer intégralement ${formatPrice(totalToPay)}`
                 )}
               </button>
 

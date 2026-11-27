@@ -89,17 +89,51 @@ describe('Payment Provider Abstraction', () => {
       delete process.env.KKIAPAY_SANDBOX;
     });
 
-    it('rejects an unsupported provider instead of silently using mock', async () => {
-      process.env.PAYMENT_PROVIDER = 'unsupported';
+    it('returns the FedaPay adapter when PAYMENT_PROVIDER=fedapay', async () => {
+      const originalEnv = {
+        PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
+        PAYMENT_API_SECRET: process.env.PAYMENT_API_SECRET,
+        PAYMENT_WEBHOOK_SECRET: process.env.PAYMENT_WEBHOOK_SECRET,
+      };
+      process.env.PAYMENT_PROVIDER = 'fedapay';
+      process.env.PAYMENT_API_SECRET = 'fedapay-secret';
+      process.env.PAYMENT_WEBHOOK_SECRET = 'fedapay-webhook';
+
       const { getPaymentProvider, resetPaymentProvider } = await import('@/lib/payment/providers');
       const { resetPaymentConfig } = await import('@/lib/payment/config');
-
       resetPaymentConfig();
       resetPaymentProvider();
 
-      expect(() => getPaymentProvider()).toThrow('PAYMENT_PROVIDER inconnu');
+      try {
+        expect(getPaymentProvider().name).toBe('fedapay');
+      } finally {
+        resetPaymentConfig();
+        resetPaymentProvider();
+        for (const [name, value] of Object.entries(originalEnv)) {
+          if (value === undefined) delete process.env[name];
+          else process.env[name] = value;
+        }
+      }
+    });
 
-      resetPaymentConfig();
+    it('rejects an unsupported provider instead of silently using mock', async () => {
+      const { getPaymentProvider, resetPaymentProvider } = await import('@/lib/payment/providers');
+      const { resetPaymentConfig } = await import('@/lib/payment/config');
+      const originalProvider = process.env.PAYMENT_PROVIDER;
+
+      try {
+        for (const provider of ['unsupported', 'cinetpay', 'saspay']) {
+          process.env.PAYMENT_PROVIDER = provider;
+          resetPaymentConfig();
+          resetPaymentProvider();
+          expect(() => getPaymentProvider()).toThrow('PAYMENT_PROVIDER inconnu');
+        }
+      } finally {
+        if (originalProvider === undefined) delete process.env.PAYMENT_PROVIDER;
+        else process.env.PAYMENT_PROVIDER = originalProvider;
+        resetPaymentConfig();
+        resetPaymentProvider();
+      }
     });
   });
 
@@ -130,6 +164,7 @@ describe('Payment Provider Abstraction', () => {
 
       expect(config.provider).toBe('fedapay');
       expect(config.isMock).toBe(false);
+      expect(config.sandbox).toBe(true);
       expect(config.apiKey).toBe('pk_test_xxx');
 
       resetPaymentConfig();
@@ -138,22 +173,30 @@ describe('Payment Provider Abstraction', () => {
     it('requires the FedaPay webhook secret in production but not its unused public key', async () => {
       const originalEnv = {
         NODE_ENV: process.env.NODE_ENV,
+        VERCEL_ENV: process.env.VERCEL_ENV,
         PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
         PAYMENT_API_KEY: process.env.PAYMENT_API_KEY,
         PAYMENT_API_SECRET: process.env.PAYMENT_API_SECRET,
         PAYMENT_WEBHOOK_SECRET: process.env.PAYMENT_WEBHOOK_SECRET,
+        PAYMENT_FEDAPAY_LIVE_ENABLED: process.env.PAYMENT_FEDAPAY_LIVE_ENABLED,
       };
       const { getPaymentConfig, resetPaymentConfig } = await import('@/lib/payment/config');
       const nodeEnvKey: string = 'NODE_ENV';
 
       try {
         process.env[nodeEnvKey] = 'production';
+        process.env.VERCEL_ENV = 'production';
         process.env.PAYMENT_PROVIDER = 'fedapay';
         delete process.env.PAYMENT_API_KEY;
         process.env.PAYMENT_API_SECRET = 'sk_live_test';
         process.env.PAYMENT_WEBHOOK_SECRET = 'whsec_test';
+        delete process.env.PAYMENT_FEDAPAY_LIVE_ENABLED;
         resetPaymentConfig();
 
+        expect(() => getPaymentConfig()).toThrow('paiements FedaPay live sont désactivés');
+
+        process.env.PAYMENT_FEDAPAY_LIVE_ENABLED = 'true';
+        resetPaymentConfig();
         expect(getPaymentConfig()).toMatchObject({
           provider: 'fedapay',
           apiKey: '',
@@ -168,6 +211,41 @@ describe('Payment Provider Abstraction', () => {
         for (const [key, value] of Object.entries(originalEnv)) {
           if (value === undefined) delete process.env[key];
           else process.env[key] = value;
+        }
+        resetPaymentConfig();
+      }
+    });
+
+    it('rejects FedaPay Live credentials outside Vercel Production', async () => {
+      const originalEnv = {
+        NODE_ENV: process.env.NODE_ENV,
+        VERCEL_ENV: process.env.VERCEL_ENV,
+        PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
+        PAYMENT_API_SECRET: process.env.PAYMENT_API_SECRET,
+        PAYMENT_WEBHOOK_SECRET: process.env.PAYMENT_WEBHOOK_SECRET,
+        PAYMENT_FEDAPAY_LIVE_ENABLED: process.env.PAYMENT_FEDAPAY_LIVE_ENABLED,
+      };
+      const { getPaymentConfig, resetPaymentConfig } = await import('@/lib/payment/config');
+
+      try {
+        const nodeEnvKey: string = 'NODE_ENV';
+        process.env[nodeEnvKey] = 'production';
+        process.env.VERCEL_ENV = 'preview';
+        process.env.PAYMENT_PROVIDER = 'fedapay';
+        process.env.PAYMENT_API_SECRET = 'sk_live_test';
+        process.env.PAYMENT_WEBHOOK_SECRET = 'wh_test';
+        process.env.PAYMENT_FEDAPAY_LIVE_ENABLED = 'true';
+        resetPaymentConfig();
+
+        expect(() => getPaymentConfig()).toThrow('hors de Vercel Production');
+
+        delete process.env.VERCEL_ENV;
+        resetPaymentConfig();
+        expect(() => getPaymentConfig()).toThrow('hors de Vercel Production');
+      } finally {
+        for (const [name, value] of Object.entries(originalEnv)) {
+          if (value === undefined) delete process.env[name];
+          else process.env[name] = value;
         }
         resetPaymentConfig();
       }
@@ -269,6 +347,43 @@ describe('Payment Provider Abstraction', () => {
       }
     });
 
+    it('defaults KKiaPay Preview deployments to Sandbox when the mode is unset', async () => {
+      const originalEnv = {
+        NODE_ENV: process.env.NODE_ENV,
+        VERCEL_ENV: process.env.VERCEL_ENV,
+        PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
+        KKIAPAY_PUBLIC_KEY: process.env.KKIAPAY_PUBLIC_KEY,
+        KKIAPAY_PRIVATE_KEY: process.env.KKIAPAY_PRIVATE_KEY,
+        KKIAPAY_SECRET_KEY: process.env.KKIAPAY_SECRET_KEY,
+        KKIAPAY_SANDBOX: process.env.KKIAPAY_SANDBOX,
+      };
+      const nodeEnvKey: string = 'NODE_ENV';
+      process.env[nodeEnvKey] = 'production';
+      process.env.VERCEL_ENV = 'preview';
+      process.env.PAYMENT_PROVIDER = 'kkiapay';
+      process.env.KKIAPAY_PUBLIC_KEY = 'public-test';
+      process.env.KKIAPAY_PRIVATE_KEY = 'private-test';
+      process.env.KKIAPAY_SECRET_KEY = 'secret-test';
+      delete process.env.KKIAPAY_SANDBOX;
+
+      const { getPaymentConfig, resetPaymentConfig } = await import('@/lib/payment/config');
+      resetPaymentConfig();
+
+      try {
+        expect(getPaymentConfig()).toMatchObject({
+          provider: 'kkiapay',
+          sandbox: true,
+          isProduction: true,
+        });
+      } finally {
+        resetPaymentConfig();
+        for (const [name, value] of Object.entries(originalEnv)) {
+          if (value === undefined) delete process.env[name];
+          else process.env[name] = value;
+        }
+      }
+    });
+
     it('allows KKiaPay Sandbox in production when explicitly opted in', async () => {
       const originalEnv = {
         NODE_ENV: process.env.NODE_ENV,
@@ -329,22 +444,6 @@ describe('Payment Provider Abstraction', () => {
   });
 
   describe('PROVIDER_EVENT_MAP', () => {
-    it('maps Stripe events correctly', async () => {
-      const { PROVIDER_EVENT_MAP } = await import('@/lib/payment/types');
-
-      expect(PROVIDER_EVENT_MAP['payment_intent.succeeded']).toBe('payment_confirmed');
-      expect(PROVIDER_EVENT_MAP['payment_intent.payment_failed']).toBe('payment_failed');
-      expect(PROVIDER_EVENT_MAP['payment_intent.refunded']).toBe('payment_refunded');
-    });
-
-    it('maps Paystack events correctly', async () => {
-      const { PROVIDER_EVENT_MAP } = await import('@/lib/payment/types');
-
-      expect(PROVIDER_EVENT_MAP['charge.success']).toBe('payment_confirmed');
-      expect(PROVIDER_EVENT_MAP['charge.failed']).toBe('payment_failed');
-      expect(PROVIDER_EVENT_MAP['charge.refunded']).toBe('payment_refunded');
-    });
-
     it('maps FedaPay events correctly', async () => {
       const { PROVIDER_EVENT_MAP } = await import('@/lib/payment/types');
 
@@ -353,12 +452,12 @@ describe('Payment Provider Abstraction', () => {
       expect(PROVIDER_EVENT_MAP['transaction.canceled']).toBe('payment_failed');
     });
 
-    it('maps generic events correctly', async () => {
+    it('does not trust events from providers that are not configured', async () => {
       const { PROVIDER_EVENT_MAP } = await import('@/lib/payment/types');
 
-      expect(PROVIDER_EVENT_MAP['payment.confirmed']).toBe('payment_confirmed');
-      expect(PROVIDER_EVENT_MAP['payment.failed']).toBe('payment_failed');
-      expect(PROVIDER_EVENT_MAP['payment.refunded']).toBe('payment_refunded');
+      expect(PROVIDER_EVENT_MAP['payment_intent.succeeded']).toBeUndefined();
+      expect(PROVIDER_EVENT_MAP['charge.success']).toBeUndefined();
+      expect(PROVIDER_EVENT_MAP['transaction.success']).toBeUndefined();
     });
   });
 });

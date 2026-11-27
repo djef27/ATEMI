@@ -66,7 +66,7 @@ export default function RecuPage() {
       // SECURITY: Only show receipt for paid orders
       const receipt = data.receipt as Receipt;
       if (receipt.status !== 'paid' && receipt.status !== 'confirmed') {
-        setError('Acompte non payé. Le reçu est généré uniquement après confirmation du paiement de l\'acompte.');
+        setError('Paiement non confirmé. Le reçu est disponible après vérification du paiement intégral.');
         setPaymentLink(`/paiement?order=${lookupOrderNumber.trim()}&token=${lookupTrackingToken.trim()}`);
         setLoading(false);
         return;
@@ -74,7 +74,7 @@ export default function RecuPage() {
 
       // Additional security: verify paid amount > 0
       if (receipt.amounts.paid <= 0) {
-        setError('Aucun paiement enregistré. Le reçu est disponible uniquement après le paiement de l\'acompte.');
+        setError('Aucun paiement confirmé. Le reçu est disponible après vérification du paiement.');
         setPaymentLink(`/paiement?order=${lookupOrderNumber.trim()}&token=${lookupTrackingToken.trim()}`);
         setLoading(false);
         return;
@@ -188,7 +188,7 @@ export default function RecuPage() {
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-900 text-white text-sm font-medium hover:bg-primary-800 transition-colors"
                   >
                     <CreditCard className="w-4 h-4" />
-                    Payer l&apos;acompte maintenant
+                    Payer intégralement maintenant
                   </Link>
                 )}
               </div>
@@ -274,12 +274,8 @@ export default function RecuPage() {
                 <span className="text-gray-900">{formatPrice(receipt.amounts.total)}</span>
               </div>
               <div className="flex justify-between text-primary-600">
-                <span className="font-medium">Acompte payé</span>
+                <span className="font-medium">Montant payé intégralement</span>
                 <span className="font-semibold">{formatPrice(receipt.amounts.paid)}</span>
-              </div>
-              <div className="flex justify-between text-gray-500">
-                <span>Solde restant</span>
-                <span className="font-medium">{formatPrice(receipt.amounts.remaining)}</span>
               </div>
             </div>
 

@@ -82,6 +82,10 @@ export const PATCH = withAdminAuth(async (request, { supabase, params }) => {
   if (updates.description !== undefined) updateData.description = updates.description;
   if (updates.stock !== undefined) updateData.stock = updates.stock;
   if (updates.status !== undefined) updateData.status = updates.status;
+  if (updates.supplier_price !== undefined) updateData.supplier_price = updates.supplier_price;
+  if (updates.logistics_fee !== undefined) updateData.logistics_fee = updates.logistics_fee;
+  if (updates.additional_fees !== undefined) updateData.additional_fees = updates.additional_fees;
+  if (updates.commercial_margin !== undefined) updateData.commercial_margin = updates.commercial_margin;
 
   if (updates.category_id !== undefined) {
     const { data: category } = await supabase
