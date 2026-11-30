@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useAuth } from '@/contexts/auth-context';
 import { useCart } from '@/hooks/use-cart';
-import { useState, useCallback, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { ShoppingBag, User, Menu, X, LogOut, ChevronDown, Package, FileText, ChevronRight, Search } from 'lucide-react';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { ShoppingBag, User, Menu, X, LogOut, ChevronDown, Package, FileText, Search } from 'lucide-react';
 import type { HomeCategory } from '@/lib/supabase/queries';
 
 interface HeaderInnerProps {
@@ -18,12 +18,21 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
   // Select the items themselves, not `getItemCount` — a selector returning a
   // stable function never changes identity, so the badge would never re-render.
   const cartItems = useCart((state) => state.items);
+  const routePathname = usePathname() || pathname;
+  const isCheckout = routePathname === '/checkout';
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
+  const shopRef = useRef<HTMLDivElement>(null);
+  const shopTriggerRef = useRef<HTMLButtonElement>(null);
+  const shopOpenedByClickRef = useRef(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const userTriggerRef = useRef<HTMLButtonElement>(null);
   const itemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   // Lock body scroll when mobile menu is open (html + body: iOS Safari
@@ -47,9 +56,14 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
     };
   }, [menuOpen]);
 
-  // Close the mobile menu on Escape and when the viewport crosses to desktop
+  // Close the mobile menu on Escape and when the viewport crosses to desktop.
+  // While it is open it behaves as a modal dialog: focus starts inside and is
+  // returned to the trigger on close.
   useEffect(() => {
     if (!menuOpen) return;
+    const panel = menuPanelRef.current;
+    const trigger = menuTriggerRef.current;
+    panel?.querySelector<HTMLElement>('[data-menu-initial-focus]')?.focus() ?? panel?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMenuOpen(false);
     };
@@ -62,8 +76,78 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       desktopQuery.removeEventListener('change', onViewportChange);
+      trigger?.focus();
     };
   }, [menuOpen]);
+
+  // Keep keyboard navigation inside the open mobile panel.
+  const trapMenuFocus = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return;
+    const panel = menuPanelRef.current;
+    if (!panel) return;
+    const focusable = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    if (focusable.length === 0) {
+      event.preventDefault();
+      panel.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!panel.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }, []);
+
+  // Desktop dropdowns: Escape returns focus to their trigger, clicks outside
+  // dismiss them, and keyboard/opened-by-click interactions start inside.
+  const closeDesktopMenus = useCallback(() => {
+    setShopOpen(false);
+    setUserMenuOpen(false);
+  }, []);
+
+  const handleDesktopEscape = useCallback(() => {
+    if (shopOpen && shopOpenedByClickRef.current) shopTriggerRef.current?.focus();
+    if (userMenuOpen) userTriggerRef.current?.focus();
+    closeDesktopMenus();
+  }, [shopOpen, userMenuOpen, closeDesktopMenus]);
+
+  useEffect(() => {
+    if (!shopOpen && !userMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleDesktopEscape();
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (shopOpen && !shopRef.current?.contains(target)) setShopOpen(false);
+      if (userMenuOpen && !userMenuRef.current?.contains(target)) setUserMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [shopOpen, userMenuOpen, handleDesktopEscape]);
+
+  useEffect(() => {
+    if (shopOpen && shopOpenedByClickRef.current) {
+      shopRef.current?.querySelector<HTMLElement>('a[href]')?.focus();
+    }
+    if (userMenuOpen) {
+      userMenuRef.current?.querySelector<HTMLElement>('a[href]')?.focus();
+    }
+  }, [shopOpen, userMenuOpen]);
 
   const handleSearch = useCallback((e: React.FormEvent) => {
     e.preventDefault();
@@ -81,389 +165,395 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
 
   return (
     <>
-    <header className="sticky top-0 z-50 bg-[#1A1919]/95 backdrop-blur-sm" suppressHydrationWarning>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16 sm:h-20">
-          {/* Logo - fixed width */}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
-            <span className="text-2xl sm:text-3xl font-serif font-bold text-white tracking-tight italic">
-              Atémi
-            </span>
-          </Link>
+      <header
+        className="sticky top-0 z-50 border-b border-atemi-sand bg-atemi-ivory/95 backdrop-blur-sm"
+        suppressHydrationWarning
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className={`flex items-center justify-between ${isCheckout ? 'h-14 sm:h-16' : 'h-16 sm:h-20'}`}>
+            <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Atémi — accueil">
+              <span className="font-atemiDisplay text-2xl font-bold tracking-tight text-atemi-charcoal sm:text-3xl">
+                Atémi
+              </span>
+              <span aria-hidden="true" className="mt-1 size-1.5 rounded-full bg-atemi-terracotta" />
+            </Link>
 
-          {/* Center nav - desktop */}
-          <nav className="hidden lg:flex items-center justify-center gap-6 xl:gap-8 flex-1 mx-4">
-            {/* Shop dropdown */}
-            <div
-              className="relative"
-              onMouseEnter={() => setShopOpen(true)}
-              onMouseLeave={() => setShopOpen(false)}
-            >
-              <button
-                className="flex items-center gap-1.5 text-sm font-medium text-gray-300 hover:text-white transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                onClick={() => setShopOpen(!shopOpen)}
-                aria-expanded={shopOpen}
-                aria-haspopup="true"
+            <nav className="mx-4 hidden flex-1 items-center justify-center gap-6 lg:flex xl:gap-8" aria-label="Navigation principale">
+              <div
+                ref={shopRef}
+                className="relative"
+                onMouseEnter={() => { shopOpenedByClickRef.current = false; setShopOpen(true); }}
+                onMouseLeave={() => setShopOpen(false)}
               >
-                Boutique
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${shopOpen ? 'rotate-180' : ''} motion-reduce:transition-none`} aria-hidden="true" />
-              </button>
-
-              {shopOpen && (
-                <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3">
-                  <div className="bg-white rounded-xl shadow-xl border border-primary-100 py-3 min-w-[220px]">
-                    <Link
-                      href="/products"
-                      className="block px-5 py-2.5 text-sm text-[#1A1919] hover:bg-primary-50 font-medium"
-                    >
-                      Tous les produits
-                    </Link>
-                    {categories.map((cat) => {
-                      const isActive = pathname.includes(`category=${cat.slug}`);
-                      return (
-                        <Link
-                          key={cat.id}
-                          href={`/products?category=${cat.slug}`}
-                          className={`block px-5 py-2.5 text-sm hover:bg-primary-50 ${
-                            isActive ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-700'
-                          }`}
-                        >
-                          {cat.name}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <Link href="/products?sort=new" className="text-sm font-medium text-gray-300 hover:text-white transition-colors">
-              Nouveautés
-            </Link>
-            <Link href="/products?sort=best" className="text-sm font-medium text-gray-300 hover:text-white transition-colors">
-              Meilleures ventes
-            </Link>
-            <Link href="/comment-ca-marche" className="text-sm font-medium text-gray-300 hover:text-white transition-colors">
-              Comment ça marche
-            </Link>
-          </nav>
-
-          {/* Right actions */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            {/* Desktop search */}
-            <form onSubmit={handleSearch} className="hidden lg:flex items-center">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
-                <label htmlFor="desktop-product-search" className="sr-only">Rechercher un produit</label>
-                <input
-                  id="desktop-product-search"
-                  name="q"
-                  type="search"
-                  autoComplete="off"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher…"
-                  className="w-40 lg:w-48 pl-9 pr-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white text-sm placeholder-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:border-transparent focus-visible:w-56 lg:focus-visible:w-64 transition-[width] motion-reduce:transition-none"
-                />
-              </div>
-            </form>
-
-            {/* Mobile search icon */}
-            <button
-              onClick={() => setSearchOpen(!searchOpen)}
-              className="lg:hidden p-2.5 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              aria-label="Rechercher"
-            >
-              <Search className="w-5 h-5" aria-hidden="true" />
-            </button>
-
-            <Link
-              href="/cart"
-              className="relative p-2.5 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              aria-label={`Panier (${itemCount} article${itemCount !== 1 ? 's' : ''})`}
-            >
-              <ShoppingBag className="w-5 h-5" aria-hidden="true" />
-              {itemCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                  {itemCount > 9 ? '9+' : itemCount}
-                </span>
-              )}
-            </Link>
-
-            {loading ? (
-              <div className="w-9 h-9 rounded-full bg-white/10 animate-pulse" />
-            ) : user ? (
-              <div className="relative">
                 <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                  aria-expanded={userMenuOpen}
+                  ref={shopTriggerRef}
+                  type="button"
+                  className="flex items-center gap-1.5 rounded-md text-sm font-medium text-atemi-muted transition-colors hover:text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+                  onClick={() => { shopOpenedByClickRef.current = true; setShopOpen(!shopOpen); }}
+                  aria-expanded={shopOpen}
                   aria-haspopup="true"
                 >
-                  <div className="w-7 h-7 rounded-full bg-white/20 text-white flex items-center justify-center">
-                    <User className="w-3.5 h-3.5" aria-hidden="true" />
-                  </div>
-                  <span className="hidden sm:inline truncate max-w-[100px]">
-                    {profile?.full_name || user.email?.split('@')[0]}
-                  </span>
-                  <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                  Boutique
+                  <ChevronDown className={`size-3.5 transition-transform ${shopOpen ? 'rotate-180' : ''} motion-reduce:transition-none`} aria-hidden="true" />
                 </button>
 
-                {userMenuOpen && (
-                  <>
-                    <button
-                      type="button"
-                      className="fixed inset-0 z-40 cursor-default"
-                      onClick={() => setUserMenuOpen(false)}
-                      aria-label="Fermer le menu"
-                      tabIndex={-1}
-                    />
-                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-primary-100 py-2 z-50">
-                      <div className="px-4 py-3 border-b border-primary-100">
-                        <p className="text-sm font-medium text-[#1A1919] truncate">
-                          {profile?.full_name}
-                        </p>
-                        <p className="text-xs text-gray-500 truncate">{user.email}</p>
-                      </div>
-
+                {shopOpen && (
+                  <div className="absolute left-1/2 top-full -translate-x-1/2 pt-3">
+                    <div className="min-w-[220px] rounded-atemi-lg border border-atemi-sand bg-white py-3 shadow-atemi-overlay">
                       <Link
-                        href="/mon-compte"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50"
+                        href="/products"
+                        className="block px-5 py-2.5 text-sm font-medium text-atemi-charcoal transition-colors hover:bg-atemi-ivory"
                       >
-                        <User className="w-4 h-4" aria-hidden="true" />
-                        Mon compte
+                        Tous les produits
                       </Link>
-
-                      <Link
-                        href="/mes-commandes"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50"
-                      >
-                        <Package className="w-4 h-4" aria-hidden="true" />
-                        Mes commandes
-                      </Link>
-
-                      <Link
-                        href="/recu"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50"
-                      >
-                        <FileText className="w-4 h-4" aria-hidden="true" />
-                        Mes reçus
-                      </Link>
-
-                      {profile?.role === 'vendor' && (
-                        <Link
-                          href="/vendor"
-                          onClick={() => setUserMenuOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50"
-                        >
-                          Espace vendeur
-                        </Link>
-                      )}
-
-                      {profile?.role === 'admin' && (
-                        <Link
-                          href="/admin"
-                          onClick={() => setUserMenuOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50"
-                        >
-                          Administration
-                        </Link>
-                      )}
-
-                      <div className="border-t border-primary-100 mt-1 pt-1">
-                        <button
-                          onClick={handleSignOut}
-                          className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
-                        >
-                          <LogOut className="w-4 h-4" aria-hidden="true" />
-                          Déconnexion
-                        </button>
-                      </div>
+                      {categories.map((cat) => {
+                        const isActive = routePathname.includes(`category=${cat.slug}`);
+                        return (
+                          <Link
+                            key={cat.id}
+                            href={`/products?category=${cat.slug}`}
+                            className={`block px-5 py-2.5 text-sm transition-colors hover:bg-atemi-ivory ${
+                              isActive ? 'bg-atemi-sand/50 font-medium text-atemi-terracotta-text' : 'text-atemi-muted'
+                            }`}
+                          >
+                            {cat.name}
+                          </Link>
+                        );
+                      })}
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/login"
-                  className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors hidden sm:block"
-                >
-                  Connexion
-                </Link>
-                <Link
-                  href="/products"
-                  className="px-5 py-2.5 text-sm font-medium text-[#1A1919] bg-white rounded-lg hover:bg-gray-100 transition-colors"
-                >
-                  Boutique
-                </Link>
-              </div>
-            )}
 
-            {/* Mobile hamburger */}
-            <button
-              type="button"
-              onClick={() => setMenuOpen(!menuOpen)}
-              className="lg:hidden p-3 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 touch-manipulation"
-              aria-label="Menu"
-              aria-expanded={menuOpen}
-            >
-              {menuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
-            </button>
-          </div>
-        </div>
+              <Link href="/products?sort=new" className="text-sm font-medium text-atemi-muted transition-colors hover:text-atemi-charcoal">
+                Nouveautés
+              </Link>
+              <Link href="/products?sort=best" className="text-sm font-medium text-atemi-muted transition-colors hover:text-atemi-charcoal">
+                Meilleures ventes
+              </Link>
+              <Link href="/comment-ca-marche" className="text-sm font-medium text-atemi-muted transition-colors hover:text-atemi-charcoal">
+                Comment ça marche
+              </Link>
+            </nav>
 
-        {/* Mobile search overlay */}
-        {searchOpen && (
-          <div className="lg:hidden border-t border-white/10 py-4">
-            <form onSubmit={handleSearch} className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
-                <label htmlFor="mobile-product-search" className="sr-only">Rechercher un produit</label>
-                <input
-                  id="mobile-product-search"
-                  name="q"
-                  type="search"
-                  autoComplete="off"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher un produit…"
-                  autoFocus
-                  className="w-full pl-9 pr-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white text-sm placeholder-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                />
-              </div>
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <form onSubmit={handleSearch} className="hidden items-center lg:flex">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-atemi-muted" aria-hidden="true" />
+                  <label htmlFor="desktop-product-search" className="sr-only">Rechercher un produit</label>
+                  <input
+                    id="desktop-product-search"
+                    name="q"
+                    type="search"
+                    autoComplete="off"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Rechercher…"
+                    className="w-40 rounded-atemi-md border border-atemi-sand bg-white py-2 pl-9 pr-3 text-sm text-atemi-charcoal placeholder:text-atemi-muted transition-[width] focus-visible:w-56 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 motion-reduce:transition-none lg:w-48 lg:focus-visible:w-64"
+                  />
+                </div>
+              </form>
+
               <button
                 type="button"
-                onClick={() => { setSearchOpen(false); setSearchQuery(''); }}
-                className="p-3 text-gray-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                aria-label="Fermer la recherche"
+                onClick={() => setSearchOpen(!searchOpen)}
+                className="rounded-atemi-md p-2.5 text-atemi-muted transition-colors hover:bg-atemi-sand/50 hover:text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 lg:hidden"
+                aria-label="Rechercher"
               >
-                <X className="w-5 h-5" aria-hidden="true" />
+                <Search className="size-5" aria-hidden="true" />
               </button>
-            </form>
-          </div>
-        )}
-      </div>
-    </header>
 
-    {/* Mobile menu — rendered OUTSIDE <header> on purpose:
-        backdrop-filter on the header creates a containing block for
-        position:fixed descendants, which collapsed the panel to the
-        header height on mobile (only the "Menu" bar was visible). */}
-    {menuOpen && (
-      <>
-        {/* Backdrop - blocks scroll on background */}
-        <div
-          className="fixed inset-0 z-40 bg-black/30 lg:hidden"
-          onClick={() => setMenuOpen(false)}
-          aria-hidden="true"
-        />
-        {/* Mobile menu panel - fixed to the viewport, scrollable, safe-area aware */}
-        <div
-          data-testid="mobile-menu-panel"
-          className="fixed inset-y-0 right-0 z-[60] lg:hidden w-full max-w-sm bg-[#1A1919] border-l border-white/10 flex flex-col"
-        >
-          {/* Sticky header with close button */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-0 bg-[#1A1919] z-10">
-            <h2 className="text-sm font-semibold text-white">Menu</h2>
-            <button
-              type="button"
-              onClick={() => setMenuOpen(false)}
-              className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 touch-manipulation"
-              aria-label="Fermer le menu"
-            >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </div>
-
-          {/* Scrollable links - min-h-0 lets flex-1 shrink so overflow-y-auto scrolls */}
-          <nav
-            data-testid="mobile-menu-nav"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 space-y-1 pb-safe"
-            style={{ WebkitOverflowScrolling: 'touch' }}
-          >
-            <Link
-              href="/"
-              onClick={() => setMenuOpen(false)}
-              className="block px-4 py-3 text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 rounded-lg mx-3"
-            >
-              Accueil
-            </Link>
-
-            {/* Mobile categories */}
-            <div className="px-4 py-2">
-              <p className="text-xs font-medium tracking-wider uppercase text-gray-500 mb-2">Boutique</p>
               <Link
-                href="/products"
-                onClick={() => setMenuOpen(false)}
-                className="block py-2 text-sm text-gray-300 hover:text-white"
+                href="/cart"
+                className="relative rounded-atemi-md p-2.5 text-atemi-charcoal transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+                aria-label={`Panier (${itemCount} article${itemCount !== 1 ? 's' : ''})`}
               >
-                Tous les produits
+                <ShoppingBag className="size-5" aria-hidden="true" />
+                {itemCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-atemi-terracotta text-[10px] font-bold text-atemi-charcoal">
+                    {itemCount > 9 ? '9+' : itemCount}
+                  </span>
+                )}
               </Link>
-              {categories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  href={`/products?category=${cat.slug}`}
-                  onClick={() => setMenuOpen(false)}
-                  className="block py-2 text-sm text-gray-300 hover:text-white"
-                >
-                  {cat.name}
-                </Link>
-              ))}
-            </div>
 
-            <Link
-              href="/products?sort=new"
-              onClick={() => setMenuOpen(false)}
-              className="block px-4 py-3 text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 rounded-lg mx-3"
-            >
-              Nouveautés
-            </Link>
-            <Link
-              href="/products?sort=best"
-              onClick={() => setMenuOpen(false)}
-              className="block px-4 py-3 text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 rounded-lg mx-3"
-            >
-              Meilleures ventes
-            </Link>
-            <Link
-              href="/comment-ca-marche"
-              onClick={() => setMenuOpen(false)}
-              className="block px-4 py-3 text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 rounded-lg mx-3"
-            >
-              Comment ça marche
-            </Link>
+              {loading ? (
+                <div className="size-9 animate-pulse rounded-full bg-atemi-sand" />
+              ) : user ? (
+                <div ref={userMenuRef} className="relative">
+                  <button
+                    ref={userTriggerRef}
+                    type="button"
+                    onClick={() => setUserMenuOpen(!userMenuOpen)}
+                    className="flex items-center gap-1.5 rounded-atemi-md px-3 py-2 text-sm font-medium text-atemi-charcoal transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+                    aria-expanded={userMenuOpen}
+                    aria-haspopup="true"
+                  >
+                    <span className="flex size-7 items-center justify-center rounded-full bg-atemi-sand text-atemi-charcoal">
+                      <User className="size-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="hidden max-w-[100px] truncate sm:inline">
+                      {profile?.full_name || user.email?.split('@')[0]}
+                    </span>
+                    <ChevronDown className="size-3" aria-hidden="true" />
+                  </button>
 
-            <div className="border-t border-white/10 mt-2 pt-2 px-4 space-y-2">
-              {!user && (
-                <>
+                  {userMenuOpen && (
+                    <>
+                      <button
+                        type="button"
+                        className="fixed inset-0 z-40 cursor-default"
+                        onClick={() => setUserMenuOpen(false)}
+                        aria-label="Fermer le menu"
+                        tabIndex={-1}
+                      />
+                      <div className="absolute right-0 z-50 mt-2 w-56 rounded-atemi-lg border border-atemi-sand bg-white py-2 shadow-atemi-overlay">
+                        <div className="border-b border-atemi-sand px-4 py-3">
+                          <p className="truncate text-sm font-medium text-atemi-charcoal">
+                            {profile?.full_name}
+                          </p>
+                          <p className="truncate text-xs text-atemi-muted">{user.email}</p>
+                        </div>
+
+                        <Link
+                          href="/mon-compte"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-atemi-muted transition-colors hover:bg-atemi-ivory hover:text-atemi-charcoal"
+                        >
+                          <User className="size-4" aria-hidden="true" />
+                          Mon compte
+                        </Link>
+
+                        <Link
+                          href="/mes-commandes"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-atemi-muted transition-colors hover:bg-atemi-ivory hover:text-atemi-charcoal"
+                        >
+                          <Package className="size-4" aria-hidden="true" />
+                          Mes commandes
+                        </Link>
+
+                        <Link
+                          href="/recu"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-atemi-muted transition-colors hover:bg-atemi-ivory hover:text-atemi-charcoal"
+                        >
+                          <FileText className="size-4" aria-hidden="true" />
+                          Mes reçus
+                        </Link>
+
+                        {profile?.role === 'vendor' && (
+                          <Link
+                            href="/vendor"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2.5 text-sm text-atemi-muted transition-colors hover:bg-atemi-ivory hover:text-atemi-charcoal"
+                          >
+                            Espace vendeur
+                          </Link>
+                        )}
+
+                        {profile?.role === 'admin' && (
+                          <Link
+                            href="/admin"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2.5 text-sm text-atemi-muted transition-colors hover:bg-atemi-ivory hover:text-atemi-charcoal"
+                          >
+                            Administration
+                          </Link>
+                        )}
+
+                        <div className="mt-1 border-t border-atemi-sand pt-1">
+                          <button
+                            type="button"
+                            onClick={handleSignOut}
+                            className="flex w-full items-center gap-2 rounded-atemi-md px-4 py-2.5 text-sm text-atemi-terracotta-text transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+                          >
+                            <LogOut className="size-4" aria-hidden="true" />
+                            Déconnexion
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
                   <Link
                     href="/login"
-                    onClick={() => setMenuOpen(false)}
-                    className="block w-full text-center px-4 py-3 text-sm font-medium text-gray-300 border border-white/20 rounded-lg hover:bg-white/10 mx-3"
+                    className="hidden px-4 py-2 text-sm font-medium text-atemi-muted transition-colors hover:text-atemi-charcoal sm:block"
                   >
                     Connexion
                   </Link>
                   <Link
-                    href="/register"
-                    onClick={() => setMenuOpen(false)}
-                    className="block w-full text-center px-4 py-3 text-sm font-medium text-[#1A1A19] bg-white rounded-lg hover:bg-gray-100 mx-3"
+                    href="/products"
+                    className="rounded-atemi-pill bg-atemi-charcoal px-5 py-2.5 text-sm font-medium text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
                   >
-                    Inscription
+                    Boutique
                   </Link>
-                </>
+                </div>
               )}
-            </div>
-          </nav>
 
-          {/* Safe area bottom padding for iOS home indicator */}
-          <div className="pb-safe h-4" aria-hidden="true" />
+              <button
+                ref={menuTriggerRef}
+                type="button"
+                onClick={() => setMenuOpen(!menuOpen)}
+                className="rounded-atemi-md p-3 text-atemi-charcoal transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 lg:hidden touch-manipulation"
+                aria-label="Menu"
+                aria-expanded={menuOpen}
+                aria-controls="mobile-menu-panel"
+              >
+                {menuOpen ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+
+          {searchOpen && (
+            <div className="border-t border-atemi-sand bg-atemi-ivory py-4 lg:hidden">
+              <form onSubmit={handleSearch} className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-atemi-muted" aria-hidden="true" />
+                  <label htmlFor="mobile-product-search" className="sr-only">Rechercher un produit</label>
+                  <input
+                    id="mobile-product-search"
+                    name="q"
+                    type="search"
+                    autoComplete="off"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Rechercher un produit…"
+                    autoFocus
+                    className="w-full rounded-atemi-md border border-atemi-sand bg-white py-3 pl-9 pr-4 text-sm text-atemi-charcoal placeholder:text-atemi-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setSearchOpen(false); setSearchQuery(''); }}
+                  className="p-3 text-atemi-muted transition-colors hover:text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+                  aria-label="Fermer la recherche"
+                >
+                  <X className="size-5" aria-hidden="true" />
+                </button>
+              </form>
+            </div>
+          )}
         </div>
-      </>
-    )}
+      </header>
+
+      {/* Rendered outside <header> on purpose: backdrop-filter creates a
+          containing block for fixed descendants on mobile. */}
+      {menuOpen && (
+        <>
+          <div
+            data-testid="mobile-menu-backdrop"
+            className="fixed inset-0 z-40 bg-atemi-charcoal/30 lg:hidden"
+            onClick={() => setMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            ref={menuPanelRef}
+            id="mobile-menu-panel"
+            data-testid="mobile-menu-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-menu-title"
+            tabIndex={-1}
+            onKeyDown={trapMenuFocus}
+            className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-sm flex-col border-l border-atemi-sand bg-atemi-ivory lg:hidden"
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-atemi-sand bg-atemi-ivory px-4 py-3">
+              <h2 id="mobile-menu-title" className="text-sm font-semibold text-atemi-charcoal">Menu</h2>
+              <button
+                type="button"
+                data-menu-initial-focus
+                onClick={() => setMenuOpen(false)}
+                className="rounded-atemi-md p-2 text-atemi-muted transition-colors hover:bg-atemi-sand hover:text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 touch-manipulation"
+                aria-label="Fermer le menu"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <nav
+              data-testid="mobile-menu-nav"
+              className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-4 pb-safe"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
+              <Link
+                href="/"
+                onClick={() => setMenuOpen(false)}
+                className="mx-3 block rounded-atemi-md px-4 py-3 text-sm font-medium text-atemi-charcoal transition-colors hover:bg-atemi-sand/50"
+              >
+                Accueil
+              </Link>
+
+              <div className="px-4 py-2">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-atemi-terracotta-text">Boutique</p>
+                <Link
+                  href="/products"
+                  onClick={() => setMenuOpen(false)}
+                  className="block py-2 text-sm text-atemi-muted transition-colors hover:text-atemi-charcoal"
+                >
+                  Tous les produits
+                </Link>
+                {categories.map((cat) => (
+                  <Link
+                    key={cat.id}
+                    href={`/products?category=${cat.slug}`}
+                    onClick={() => setMenuOpen(false)}
+                    className="block py-2 text-sm text-atemi-muted transition-colors hover:text-atemi-charcoal"
+                  >
+                    {cat.name}
+                  </Link>
+                ))}
+              </div>
+
+              <Link
+                href="/products?sort=new"
+                onClick={() => setMenuOpen(false)}
+                className="mx-3 block rounded-atemi-md px-4 py-3 text-sm font-medium text-atemi-charcoal transition-colors hover:bg-atemi-sand/50"
+              >
+                Nouveautés
+              </Link>
+              <Link
+                href="/products?sort=best"
+                onClick={() => setMenuOpen(false)}
+                className="mx-3 block rounded-atemi-md px-4 py-3 text-sm font-medium text-atemi-charcoal transition-colors hover:bg-atemi-sand/50"
+              >
+                Meilleures ventes
+              </Link>
+              <Link
+                href="/comment-ca-marche"
+                onClick={() => setMenuOpen(false)}
+                className="mx-3 block rounded-atemi-md px-4 py-3 text-sm font-medium text-atemi-charcoal transition-colors hover:bg-atemi-sand/50"
+              >
+                Comment ça marche
+              </Link>
+
+              <div className="mt-2 space-y-2 border-t border-atemi-sand px-4 pt-2">
+                {!user && (
+                  <>
+                    <Link
+                      href="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="mx-3 block w-full rounded-atemi-md border border-atemi-sand px-4 py-3 text-center text-sm font-medium text-atemi-charcoal transition-colors hover:bg-atemi-sand/50"
+                    >
+                      Connexion
+                    </Link>
+                    <Link
+                      href="/register"
+                      onClick={() => setMenuOpen(false)}
+                      className="mx-3 block w-full rounded-atemi-md bg-atemi-charcoal px-4 py-3 text-center text-sm font-medium text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90"
+                    >
+                      Inscription
+                    </Link>
+                  </>
+                )}
+              </div>
+            </nav>
+
+            <div className="h-4 pb-safe" aria-hidden="true" />
+          </div>
+        </>
+      )}
     </>
   );
 }

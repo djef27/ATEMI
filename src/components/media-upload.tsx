@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
+import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import { Upload, X, Image as ImageIcon, Video, Loader2, Check, AlertCircle } from 'lucide-react';
 
@@ -325,8 +326,15 @@ const MediaUpload = forwardRef<MediaUploadHandle, MediaUploadProps>(
             {existingMedia.map((media, idx) => (
               <div key={idx} className="relative group rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
                 {media.media_type === 'image' ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={media.url} alt={media.alt_text || 'Image produit'} className="w-full aspect-square object-cover" />
+                  <div className="relative aspect-square w-full">
+                    <Image
+                      src={media.url}
+                      alt={media.alt_text || 'Image produit'}
+                      fill
+                      sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 160px"
+                      className="object-cover"
+                    />
+                  </div>
                 ) : (
                   <div className="w-full aspect-square flex items-center justify-center bg-gray-100">
                     <Video className="w-8 h-8 text-gray-400" />
@@ -365,8 +373,16 @@ const MediaUpload = forwardRef<MediaUploadHandle, MediaUploadProps>(
             {pendingFiles.map((pending, idx) => (
               <div key={idx} className="relative group rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
                 {pending.media_type === 'image' ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={pending.preview} alt="Aperçu" className="w-full aspect-square object-cover" />
+                  <div className="relative aspect-square w-full">
+                    <Image
+                      src={pending.preview}
+                      alt="Aperçu"
+                      fill
+                      sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 160px"
+                      className="object-cover"
+                      unoptimized={pending.preview.startsWith('blob:')}
+                    />
+                  </div>
                 ) : (
                   <div className="w-full aspect-square flex items-center justify-center bg-gray-100">
                     <Video className="w-8 h-8 text-gray-400" />

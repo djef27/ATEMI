@@ -200,7 +200,7 @@ export default function ProductGallery({ images, videos, productName }: ProductG
 
                 {/* Indicators */}
                 {allMedia.length > 1 && (
-                  <div className="absolute bottom-4 flex gap-2" role="tablist" aria-label="Choisir un média">
+                  <div className="absolute bottom-4 flex gap-2" role="group" aria-label="Choisir un média">
                     {allMedia.map((_, idx) => (
                       <button
                         key={idx}

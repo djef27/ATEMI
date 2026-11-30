@@ -33,7 +33,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     let active = true;
+    const isVisible = () =>
+      typeof document === 'undefined' ||
+      (!document.hidden && (typeof document.hasFocus !== 'function' || document.hasFocus()));
+
     const refresh = async () => {
+      if (!isVisible()) return;
       const { count } = await supabase
         .from('notifications')
         .select('id', { count: 'exact', head: true })
@@ -41,15 +46,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         .eq('is_processed', false);
       if (active) setPaidNotifications(count || 0);
     };
-    refresh();
-    const interval = window.setInterval(refresh, 30000);
+
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 30000);
+    const onVisible = () => {
+      if (isVisible()) void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+
+    // Realtime is best-effort; ignore it while the tab is hidden to avoid
+    // double refresh combined with polling.
     const channel = supabase
       .channel('admin-paid-order-notifications')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => void refresh())
       .subscribe();
+
     return () => {
       active = false;
       window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
       supabase.removeChannel(channel);
     };
   }, [supabase]);

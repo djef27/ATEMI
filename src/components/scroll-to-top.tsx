@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { ArrowUp } from 'lucide-react';
 
 export default function ScrollToTop() {
+  const pathname = usePathname() || '';
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -12,7 +14,10 @@ export default function ScrollToTop() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  if (!visible) return null;
+  // Admin and vendor shells already own the bottom of the viewport with their
+  // mobile navigation bar; a second fixed button would compete for z-index.
+  const inDashboardShell = pathname.startsWith('/admin') || pathname.startsWith('/vendor');
+  if (!visible || inDashboardShell) return null;
 
   return (
     <button

@@ -14,20 +14,18 @@ interface ProductGridProps {
 
 export default function ProductGrid({ tagline, title, products, viewAllHref }: ProductGridProps) {
   return (
-    <section aria-labelledby={`product-grid-${title}`} className="relative bg-[#1A1919] py-16 sm:py-20 overflow-hidden texture-noise">
-      {/* Subtle top border glow */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary-700/30 to-transparent" />
-
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 z-10">
+    <section aria-labelledby={`product-grid-${title}`} className="relative overflow-hidden bg-atemi-ivory py-14 sm:py-20">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-atemi-sand" />
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
         <ScrollReveal>
           <div className="flex items-end justify-between mb-8 sm:mb-12">
             <div id={`product-grid-${title}`}>
-              <SectionHeader tagline={tagline} title={title} light />
+              <SectionHeader tagline={tagline} title={title} />
             </div>
             {viewAllHref && (
               <Link
                 href={viewAllHref}
-                className="hidden sm:inline-block text-sm text-primary-400 hover:text-primary-300 transition-colors font-medium pb-1"
+                className="hidden pb-1 text-sm font-semibold text-atemi-forest transition-colors hover:text-atemi-terracotta-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest sm:inline-block"
               >
                 Tout voir →
               </Link>
@@ -43,26 +41,31 @@ export default function ProductGrid({ tagline, title, products, viewAllHref }: P
                   href={`/products/${product.slug}`}
                   className="group block snap-start shrink-0 w-[260px] sm:w-auto"
                 >
-                <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-primary-100 mb-3 shadow-lg shadow-black/20">
+                <div className="relative mb-3 aspect-[3/4] overflow-hidden rounded-atemi-lg border border-atemi-sand bg-atemi-sand shadow-atemi-card">
                   <ProductImage
                     src={product.image_url}
                     alt={product.name}
-                    categorySlug={product.category_slug}
-                    className="group-hover:scale-105 transition-transform duration-700 ease-out"
+                    sizes="(max-width: 639px) 260px, (max-width: 1023px) 50vw, 25vw"
+                    className="transition-transform duration-atemi-base group-hover:scale-[1.03] motion-reduce:transition-none"
                   />
+                  {product.stock <= 0 && (
+                    <span className="absolute left-3 top-3 rounded-atemi-pill bg-atemi-status-error-surface px-2.5 py-1 text-xs font-semibold text-atemi-status-error">
+                      Épuisé
+                    </span>
+                  )}
                 </div>
 
-                <div>
+                <div className="px-1">
                   {product.vendor_name && (
-                    <p className="text-[10px] font-medium tracking-wider uppercase text-primary-400 mb-1">
+                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-atemi-muted">
                       {product.vendor_name}
                       {product.vendor_city && ` · ${product.vendor_city}`}
                     </p>
                   )}
-                  <h3 className="font-serif font-semibold text-white text-sm sm:text-base line-clamp-2 group-hover:text-primary-300 transition-colors">
+                  <h3 className="line-clamp-2 font-atemiDisplay text-sm font-semibold text-atemi-charcoal transition-colors group-hover:text-atemi-terracotta-text sm:text-base">
                     {product.name}
                   </h3>
-                  <p className="mt-1 text-sm text-white font-medium">
+                  <p className="mt-1 text-sm font-semibold text-atemi-charcoal">
                     {formatPrice(product.selling_price)}
                   </p>
                 </div>
@@ -71,13 +74,13 @@ export default function ProductGrid({ tagline, title, products, viewAllHref }: P
             ))}
           </div>
         ) : (
-          <div role="status" className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center text-gray-300">
-            <p className="font-medium text-white">Notre sélection est momentanément indisponible.</p>
-            <p className="mt-2 text-sm">Vous pouvez consulter le catalogue complet ou revenir dans quelques instants.</p>
+          <div role="status" className="rounded-atemi-lg border border-atemi-sand bg-white px-6 py-10 text-center text-atemi-muted">
+            <p className="font-medium text-atemi-charcoal">Cette sélection est momentanément indisponible.</p>
+            <p className="mt-2 text-sm">Consultez le catalogue complet pour parcourir les produits disponibles.</p>
             {viewAllHref && (
               <Link
                 href={viewAllHref}
-                className="mt-5 inline-flex rounded-xl border border-white/20 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                className="mt-5 inline-flex rounded-atemi-pill border border-atemi-forest px-5 py-3 text-sm font-semibold text-atemi-forest transition-colors hover:bg-atemi-forest hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest focus-visible:ring-offset-2"
               >
                 Consulter le catalogue
               </Link>
@@ -89,7 +92,7 @@ export default function ProductGrid({ tagline, title, products, viewAllHref }: P
           <div className="mt-8 text-center sm:hidden">
             <Link
               href={viewAllHref}
-              className="inline-block px-6 py-3 rounded-xl border border-white/20 text-white text-sm font-medium hover:bg-white/10 transition-colors"
+              className="inline-flex min-h-11 items-center rounded-atemi-pill border border-atemi-forest px-6 py-3 text-sm font-semibold text-atemi-forest transition-colors hover:bg-atemi-forest hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest focus-visible:ring-offset-2"
             >
               Tout voir →
             </Link>

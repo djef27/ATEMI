@@ -16,7 +16,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   const { profile } = useAuth();
 
   return (
-    <div className="min-h-screen bg-[#FAFAF8]">
+    <div className="min-h-screen bg-[#FAFAF8] pb-safe lg:pb-0">
       <div className="flex">
         <aside className="hidden lg:block w-64 bg-white border-r border-primary-100 min-h-screen p-4">
           <div className="mb-6">
@@ -52,7 +52,34 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
           </nav>
         </aside>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        {/* Mobile bottom navigation, mirroring the admin shell. */}
+        <nav
+          aria-label="Navigation vendeur mobile"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-primary-100 pb-safe"
+        >
+          <div className="flex items-center justify-around h-14">
+            {navItems.map((item) => {
+              const isActive = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex flex-col items-center gap-1 px-3 py-1.5 text-xs font-medium transition-colors ${
+                    isActive
+                      ? 'text-primary-700'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  <item.icon className="w-5 h-5" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-20 lg:pb-0">
           {children}
         </main>
       </div>

@@ -1,24 +1,24 @@
 import Image from 'next/image';
-import { getCategoryImage } from '@/lib/category-imagery';
-
-const GENERIC_FALLBACK = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=900&q=80';
+import { GENERIC_PRODUCT_IMAGE } from '@/lib/category-imagery';
 
 interface ProductImageProps {
   src: string | null;
   alt: string;
-  categorySlug?: string | null;
+  sizes?: string;
   className?: string;
 }
 
-export default function ProductImage({ src, alt, categorySlug, className = '' }: ProductImageProps) {
-  const resolvedSrc = src || getCategoryImage(categorySlug, GENERIC_FALLBACK);
+const DEFAULT_SIZES = '(max-width: 639px) 260px, (max-width: 1023px) 50vw, 25vw';
+
+export default function ProductImage({ src, alt, sizes = DEFAULT_SIZES, className = '' }: ProductImageProps) {
+  const resolvedSrc = src || GENERIC_PRODUCT_IMAGE;
 
   return (
     <Image
       src={resolvedSrc}
       alt={alt}
       fill
-      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+      sizes={sizes}
       className={`object-cover ${className}`}
     />
   );
