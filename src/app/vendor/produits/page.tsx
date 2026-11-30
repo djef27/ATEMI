@@ -55,7 +55,7 @@ export default function VendorProduitsPage() {
     description: null,
     supplier_price: 0,
     selling_price: 0,
-    deposit_rate: 50,
+    deposit_rate: 100,
     stock: 0,
     status: 'draft',
   });
@@ -293,7 +293,7 @@ export default function VendorProduitsPage() {
       description: null,
       supplier_price: 0,
       selling_price: 0,
-      deposit_rate: 50,
+      deposit_rate: 100,
       stock: 0,
       status: 'draft',
     });
@@ -333,7 +333,8 @@ export default function VendorProduitsPage() {
         category_id: product.category_id || '',
         supplier_price: product.supplier_price || 0,
         selling_price: product.selling_price || 0,
-        deposit_rate: product.deposit_rate ?? 50,
+        // BIZ-001: les produits historiques à 50 % sont affichés en paiement intégral.
+        deposit_rate: 100,
         stock: product.stock || 0,
         status: product.status || 'draft',
       });
@@ -513,13 +514,14 @@ export default function VendorProduitsPage() {
   // RENDER
   // ---------------------
 
-  const remaining = form.selling_price - Math.round(form.selling_price * form.deposit_rate / 100);
-  const editRemaining = (editForm.selling_price as number || 0) - Math.round((editForm.selling_price as number || 0) * (editForm.deposit_rate as number || 50) / 100);
+  // BIZ-001: le solde est toujours nul (paiement intégral à 100 %).
+  const remaining = 0;
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
+      <div role="status" aria-live="polite" className="flex items-center justify-center py-20">
+        <Loader2 aria-hidden="true" className="w-8 h-8 text-primary-600 animate-spin" />
+        <span className="sr-only">Chargement des produits…</span>
       </div>
     );
   }
@@ -796,18 +798,18 @@ export default function VendorProduitsPage() {
                     className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Acompte (%) *</label>
-                  <input type="number" required min="0" max="100" step="1" value={form.deposit_rate ?? 50}
-                    onChange={(e) => setForm({ ...form, deposit_rate: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent" />
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Paiement intégral</label>
+                  <div className="px-4 py-2.5 rounded-lg border border-primary-100 bg-[#FAFAF8] text-sm text-gray-600">
+                    100 % — aucun acompte
+                  </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Solde à la livraison</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Reste à régler à la livraison</label>
                   <div className="px-4 py-2.5 rounded-lg border border-primary-100 bg-[#FAFAF8] text-sm text-gray-600">
-                    {remaining >= 0 ? formatPrice(remaining) : '—'}
+                    {formatPrice(remaining)} — paiement intégral
                   </div>
                 </div>
                 <div>
@@ -865,8 +867,9 @@ export default function VendorProduitsPage() {
             </div>
 
             {editLoading && !editForm.name ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-6 h-6 text-primary-600 animate-spin" />
+              <div role="status" aria-live="polite" className="flex items-center justify-center py-12">
+                <Loader2 aria-hidden="true" className="w-6 h-6 text-primary-600 animate-spin" />
+                <span className="sr-only">Chargement du produit…</span>
               </div>
             ) : (
               <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
@@ -910,18 +913,18 @@ export default function VendorProduitsPage() {
                       className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent" />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Acompte (%)</label>
-                    <input type="number" min="0" max="100" step="1" value={editForm.deposit_rate as number ?? 50}
-                      onChange={(e) => setEditForm({ ...editForm, deposit_rate: Number(e.target.value) })}
-                      className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent" />
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Paiement intégral</label>
+                    <div className="px-4 py-2.5 rounded-lg border border-primary-100 bg-[#FAFAF8] text-sm text-gray-600">
+                      100 % — aucun acompte
+                    </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Solde à la livraison</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Reste à régler à la livraison</label>
                     <div className="px-4 py-2.5 rounded-lg border border-primary-100 bg-[#FAFAF8] text-sm text-gray-600">
-                      {editRemaining >= 0 ? formatPrice(editRemaining) : '—'}
+                      {formatPrice(remaining)} — paiement intégral
                     </div>
                   </div>
                   <div>

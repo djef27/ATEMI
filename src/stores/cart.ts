@@ -4,6 +4,21 @@ import { useEffect, useState } from 'react';
 import { computeDepositAmounts } from '@/lib/utils';
 import type { CartItem } from '@/types';
 
+/**
+ * BIZ-001: les paniers persistés avant le passage au paiement intégral
+ * contiennent encore des articles à 50 %. On les normalise à la réhydratation
+ * pour aligner le snapshot local sur le modèle `full_payment` (100 %, solde 0).
+ * Les montants unitaires sont conservés : le store multiplie déjà par quantity.
+ */
+export function normalizeCartItemsForFullPayment(items: CartItem[]): CartItem[] {
+  return items.map((item) => ({
+    ...item,
+    deposit_rate: 100,
+    deposit_amount: item.selling_price,
+    remaining_amount: 0,
+  }));
+}
+
 interface CartStore {
   items: CartItem[];
   addItem: (item: CartItem) => void;
@@ -95,7 +110,10 @@ export const useCart = create<CartStore>()(
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => {
         return () => {
-          useCart.setState({ _hasHydrated: true });
+          useCart.setState((state) => ({
+            items: normalizeCartItemsForFullPayment(state.items),
+            _hasHydrated: true,
+          }));
         };
       },
     }

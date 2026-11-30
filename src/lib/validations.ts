@@ -257,11 +257,14 @@ export const productCreateSchema = z.object({
     .int('Le prix de vente doit être un montant entier en XOF')
     .positive('prix de vente invalide'),
 
+  // BIZ-001: le modèle est désormais intégralement en full_payment.
+  // Le champ DB est conservé, mais toute valeur valide est normalisée à 100 %.
   deposit_rate: z
     .number()
     .min(0, 'taux d\'acompte minimum: 0%')
     .max(100, 'taux d\'acompte maximum: 100%')
-    .default(50),
+    .default(100 as number)
+    .transform((): number => 100),
 
   stock: z
     .number()
@@ -315,11 +318,13 @@ export const productUpdateSchema = z.object({
     .positive('prix de vente invalide')
     .optional(),
 
+  // BIZ-001: aucune mise à jour ne peut réintroduire un acompte partiel.
   deposit_rate: z
     .number()
     .min(0, 'taux d\'acompte minimum: 0%')
     .max(100, 'taux d\'acompte maximum: 100%')
-    .optional(),
+    .optional()
+    .transform((): number => 100),
 
   stock: z
     .number()

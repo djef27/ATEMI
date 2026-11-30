@@ -448,7 +448,8 @@ async function handlePost(request: NextRequest, state: IdempotencyReservationSta
         apiSecret: config.apiSecret,
         baseUrl,
         body: {
-          description: `Acompte commande ${order.order_number}`,
+          // BIZ-015: le modèle est intégralement en full_payment.
+          description: `Paiement intégral commande ${order.order_number}`,
           amount: payment.amount,
           currency: { iso: 'XOF' },
           callback_url: callbackUrl.toString(),

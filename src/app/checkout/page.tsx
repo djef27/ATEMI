@@ -4,11 +4,13 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/hooks/use-cart';
 import { useAuth } from '@/contexts/auth-context';
+import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Loader2, AlertTriangle, ShoppingBag } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
 import { normalizeCity } from '@/lib/delivery-zones';
 import { checkoutCustomerFieldsSchema } from '@/lib/validations';
+import { readApiJson } from '@/lib/api-response';
 import PhoneInput, { PhoneCountry, getFullPhoneNumber, AFRICAN_COUNTRIES } from '@/components/PhoneInput';
 import { groupCountriesByContinent } from '@/lib/geography';
 import type { GeographyCountry, GeographyCity, GeographySubdivision } from '@/lib/geography';
@@ -47,12 +49,48 @@ interface StockIssue {
   available: number;
 }
 
+interface CartQuoteLine {
+  product_id: string;
+  name: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+  available_stock: number;
+}
+
+interface CartQuoteData {
+  items: CartQuoteLine[];
+  subtotal: number;
+  delivery: {
+    required: boolean;
+    zone_id: string | null;
+    zone_name: string | null;
+    city: string | null;
+    country: string | null;
+    fee: number;
+  };
+  delivery_fee: number;
+  total: number;
+  currency: string;
+  payment_model: 'full_payment';
+  deposit_rate: number;
+  deposit_amount: number;
+  remaining_amount: number;
+  stock_changed: boolean;
+  stock_issues: Array<StockIssue & { reason?: string }>;
+  warnings: string[];
+  quoted_at: string;
+}
+
 interface PaymentMethod {
   id: string;
   displayName: string;
 }
 
 const OTHER_DELIVERY_CITIES_REGION = '__other_configured_cities__';
+const CHECKOUT_LABEL_CLASS = 'mb-1 block text-sm font-medium text-atemi-charcoal';
+const CHECKOUT_INPUT_CLASS = 'w-full rounded-atemi-md border border-atemi-sand bg-white px-4 py-3 text-atemi-charcoal shadow-sm transition-colors placeholder:text-atemi-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 disabled:cursor-not-allowed disabled:bg-atemi-ivory';
+const CHECKOUT_SEARCH_CLASS = `${CHECKOUT_INPUT_CLASS} mb-2 py-2.5`;
 
 function generateIdempotencyToken(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID
@@ -111,6 +149,13 @@ export default function CheckoutPage() {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<CheckoutCustomerField, string>>>({});
   const [loading, setLoading] = useState(false);
   const [stockIssues, setStockIssues] = useState<StockIssue[]>([]);
+  const [stockCheckLoading, setStockCheckLoading] = useState(items.length > 0);
+  const [stockCheckError, setStockCheckError] = useState<string | null>(null);
+  const [stockCheckRetry, setStockCheckRetry] = useState(0);
+  // BIZ-002: devis serveur autoritatif. Le panier n'est qu'une photographie ;
+  // les prix affichés et le montant à payer viennent de /api/cart/quote.
+  const [quote, setQuote] = useState<CartQuoteData | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
 
   // Idempotency: reuse the SAME key for a given order payload so that a
@@ -153,7 +198,7 @@ export default function CheckoutPage() {
     idempotencyTokenRef.current = generateIdempotencyToken();
   }, [orderSignature]);
 
-  const subtotal = getSubtotal();
+  const localSubtotal = getSubtotal();
   const vendorId = getVendorId();
   const countryGroups = useMemo(
     () => groupCountriesByContinent(countryCatalog.data.filter((item) => {
@@ -271,11 +316,14 @@ export default function CheckoutPage() {
       signal: controller.signal,
     })
       .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok || !result.success || !Array.isArray(result.data)) {
-          throw new Error(result.error || 'Impossible de charger les villes desservies.');
+        const result = await readApiJson<{ success: boolean; data: CityInfo[] }>(
+          response,
+          'Impossible de charger les villes desservies.'
+        );
+        if (!Array.isArray(result.data)) {
+          throw new Error('La réponse des villes desservies est invalide.');
         }
-        return result.data as CityInfo[];
+        return result.data;
       })
       .then(setDeliveryCities)
       .catch((fetchError: unknown) => {
@@ -314,18 +362,21 @@ export default function CheckoutPage() {
           `/api/delivery-zones?city=${encodeURIComponent(city.trim())}&country=${encodeURIComponent(country)}`,
           { signal: controller.signal }
         );
-        const data = await response.json();
-        if (!response.ok || !data.success || !Array.isArray(data.data)) {
-          throw new Error(data.error || 'Impossible de vérifier la zone de livraison.');
+        const result = await readApiJson<{ success: boolean; data: DeliveryZone[] }>(
+          response,
+          'Impossible de vérifier la zone de livraison.'
+        );
+        if (!Array.isArray(result.data)) {
+          throw new Error('La réponse des zones de livraison est invalide.');
         }
 
         setDeliveryZonesKey(requestKey);
-        setDeliveryZones(data.data);
+        setDeliveryZones(result.data);
         setDeliveryZoneId((prev) => {
-          if (prev && !data.data.some((z: DeliveryZone) => z.id === prev)) {
-            return data.data.length === 1 ? data.data[0].id : null;
+          if (prev && !result.data.some((z) => z.id === prev)) {
+            return result.data.length === 1 ? result.data[0].id : null;
           }
-          return prev || (data.data.length === 1 ? data.data[0].id : null);
+          return prev || (result.data.length === 1 ? result.data[0].id : null);
         });
       } catch (fetchError) {
         if ((fetchError as { name?: string }).name !== 'AbortError') {
@@ -358,31 +409,115 @@ export default function CheckoutPage() {
 
   // Validate stock on mount
   useEffect(() => {
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      setStockIssues([]);
+      setStockCheckError(null);
+      setStockCheckLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
+    setStockCheckLoading(true);
+    setStockCheckError(null);
     fetch('/api/products/stock', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })) }),
       signal: controller.signal,
     })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.issues)) {
-          setStockIssues(data.issues);
-        } else if (data.issues) {
-          setStockIssues(data.issues);
+      .then(async (response) => {
+        const result = await readApiJson<{ success: boolean; issues: StockIssue[] }>(
+          response,
+          'Impossible de vérifier le stock.'
+        );
+        if (!Array.isArray(result.issues)) {
+          throw new Error('La réponse de vérification du stock est invalide.');
+        }
+        return result.issues;
+      })
+      .then(setStockIssues)
+      .catch((fetchError: unknown) => {
+        if ((fetchError as { name?: string }).name !== 'AbortError') {
+          setStockIssues([]);
+          setStockCheckError(
+            fetchError instanceof Error ? fetchError.message : 'Impossible de vérifier le stock.'
+          );
         }
       })
-      .catch(() => {
-        setStockIssues([]);
+      .finally(() => {
+        if (!controller.signal.aborted) setStockCheckLoading(false);
       });
     return () => controller.abort();
-  }, [items]);
+  }, [items, stockCheckRetry]);
+
+  // BIZ-002 / PAY-007 : on ne fait jamais confiance aux prix du panier client.
+  // Seuls les identifiants et les quantités sont envoyés ; le serveur relit
+  // les prix produits et les frais de livraison dans la base.
+  useEffect(() => {
+    if (items.length === 0) {
+      setQuote(null);
+      setQuoteError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setQuote(null);
+    setQuoteError(null);
+    const requestBody = {
+      items: items.map((item) => ({ product_id: item.product_id, quantity: item.quantity })),
+      delivery_required: deliveryRequired,
+      delivery_zone_id: deliveryZoneId,
+      country,
+      city: city.trim() || null,
+    };
+
+    void (async () => {
+      try {
+        const response = await fetch('/api/cart/quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody),
+          signal: controller.signal,
+        });
+        const result = await readApiJson<{ success: boolean; data: CartQuoteData }>(
+          response,
+          'Impossible de calculer le devis.'
+        );
+        if (!result.data || typeof result.data.total !== 'number' || !Array.isArray(result.data.items)) {
+          throw new Error('La réponse du devis est invalide.');
+        }
+        if (!controller.signal.aborted) setQuote(result.data);
+      } catch (quoteFetchError) {
+        if ((quoteFetchError as { name?: string }).name !== 'AbortError' && !controller.signal.aborted) {
+          // Couche de rafraîchissement : la création de commande recalcule déjà
+          // les prix côté serveur. Un devis indisponible n'empêche donc pas la
+          // commande, mais il est signalé et le résumé reste local.
+          setQuoteError(
+            quoteFetchError instanceof Error ? quoteFetchError.message : 'Devis indisponible.'
+          );
+        }
+      }
+    })();
+
+    return () => controller.abort();
+  }, [items, deliveryRequired, deliveryZoneId, country, city]);
 
   const selectedZone = currentDeliveryZones.find((z) => z.id === deliveryZoneId);
-  const deliveryFee = selectedZone?.fee || 0;
-  const totalToPay = subtotal + (deliveryRequired ? deliveryFee : 0);
+  const subtotal = quote?.subtotal ?? localSubtotal;
+  const deliveryFee = quote
+    ? quote.delivery_fee
+    : deliveryRequired
+      ? selectedZone?.fee || 0
+      : 0;
+  const totalToPay = quote ? quote.total : subtotal + deliveryFee;
+  const deliveryLabel = quote?.delivery?.zone_name || selectedZone?.name;
+  const quoteLineByProductId = new Map(
+    (quote?.items || []).map((line) => [line.product_id, line])
+  );
+  const priceChanged = Boolean(quote && quote.items.some((line) => {
+    const localItem = items.find((item) => item.product_id === line.product_id);
+    return localItem && localItem.selling_price !== line.unit_price;
+  }));
 
   useEffect(() => {
     if (!error) return;
@@ -396,14 +531,14 @@ export default function CheckoutPage() {
     setPaymentMethodsError(null);
     fetch(`/api/payment/methods?country=${country}`, { signal: controller.signal })
       .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok || !result.success) {
-          throw new Error(result.error || 'Moyens de paiement indisponibles');
-        }
+        const result = await readApiJson<{
+          success: boolean;
+          data?: { paymentMethods?: PaymentMethod[] };
+        }>(response, 'Moyens de paiement indisponibles.');
         if (!Array.isArray(result.data?.paymentMethods)) {
           throw new Error('La réponse des moyens de paiement est invalide.');
         }
-        return result.data.paymentMethods as PaymentMethod[];
+        return result.data.paymentMethods;
       })
       .then((methods) => {
         setPaymentMethods(methods);
@@ -428,11 +563,14 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <main className="min-h-screen bg-[#FAFAF8]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center">
-          <h1 className="font-serif text-2xl font-bold text-[#1A1919] mb-4">Panier vide</h1>
-          <p className="text-gray-600 mb-6">Ajoutez des produits avant de passer commande.</p>
-          <Link href="/products" className="inline-block px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800">
+      <main className="flex min-h-[60vh] items-center justify-center bg-atemi-ivory px-4 py-16">
+        <div className="w-full max-w-xl rounded-atemi-xl border border-atemi-sand/70 bg-white p-8 text-center shadow-atemi-card sm:p-12">
+          <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-full bg-atemi-sand/50 text-atemi-terracotta-text">
+            <ShoppingBag className="size-6" aria-hidden="true" />
+          </div>
+          <h1 className="font-atemiDisplay text-2xl font-semibold text-atemi-charcoal">Panier vide</h1>
+          <p className="mb-6 mt-2 text-sm leading-6 text-atemi-muted">Ajoutez des produits avant de passer commande.</p>
+          <Link href="/products" className="inline-flex items-center justify-center rounded-atemi-pill bg-atemi-charcoal px-6 py-3 font-semibold text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90">
             Voir le catalogue
           </Link>
         </div>
@@ -442,10 +580,10 @@ export default function CheckoutPage() {
 
   if (!vendorId) {
     return (
-      <main className="min-h-screen bg-[#FAFAF8]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center">
-          <h1 className="font-serif text-2xl font-bold text-[#1A1919] mb-4">Erreur</h1>
-          <p className="text-gray-600">Impossible d&apos;identifier le vendeur.</p>
+      <main className="flex min-h-[60vh] items-center justify-center bg-atemi-ivory px-4 py-16">
+        <div className="w-full max-w-xl rounded-atemi-xl border border-atemi-sand/70 bg-white p-8 text-center shadow-atemi-card sm:p-12">
+          <h1 className="font-atemiDisplay text-2xl font-semibold text-atemi-charcoal">Erreur</h1>
+          <p className="mt-2 text-sm leading-6 text-atemi-muted">Impossible d&apos;identifier le vendeur.</p>
         </div>
       </main>
     );
@@ -530,7 +668,12 @@ export default function CheckoutPage() {
     if (deliveryRequired && currentDeliveryZonesError) { setError(currentDeliveryZonesError); return; }
     if (deliveryRequired && currentDeliveryZones.length > 0 && !deliveryZoneId) { setError('Veuillez sélectionner une zone de livraison'); return; }
     if (deliveryRequired && city.trim() && currentDeliveryZones.length === 0 && !deliveryZoneId) { setError('Aucune zone de livraison disponible pour cette ville. Modifiez la ville ou choisissez le retrait.'); return; }
-    if (stockIssues.length > 0) { setError('Certains articles ne sont plus disponibles en quantité suffisante. Modifiez votre panier.'); return; }
+    if (stockCheckLoading) { setError('Vérification du stock en cours. Veuillez patienter.'); return; }
+    if (stockCheckError) { setError(stockCheckError); return; }
+    if (quote?.stock_changed || stockIssues.length > 0) {
+      setError('Les stocks ont changé. Modifiez votre panier avant de poursuivre.');
+      return;
+    }
     if (paymentMethodsLoading) { setError('Chargement du moyen de paiement en cours. Veuillez patienter.'); return; }
     if (paymentMethodsError) { setError(paymentMethodsError); return; }
     if (!paymentMethod) { setError('Aucun moyen de paiement disponible pour ce pays.'); return; }
@@ -606,41 +749,70 @@ export default function CheckoutPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#FAFAF8]">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-        <Link href="/cart" className="inline-flex items-center gap-1 text-sm text-gray-600 hover:text-[#1A1919] mb-6">
-          <ArrowLeft className="w-4 h-4" />
-          Retour au panier
-        </Link>
-
-        <h1 className="font-serif text-2xl font-bold text-[#1A1919] mb-2">Passer la commande</h1>
-        <p className="text-sm text-gray-500 mb-6">
-          Aucun compte n&apos;est requis. Complétez vos informations pour finaliser votre commande.
-        </p>
-
-        {/* Step indicator */}
-        <div className="flex items-center gap-2 mb-8 text-sm">
-          <span className="flex items-center gap-1.5 text-primary-700 font-medium">
-            <span className="w-6 h-6 rounded-full bg-primary-900 text-white text-xs flex items-center justify-center">1</span>
-            Panier
-          </span>
-          <span className="w-8 h-px bg-primary-200" />
-          <span className="flex items-center gap-1.5 text-primary-900 font-semibold">
-            <span className="w-6 h-6 rounded-full bg-primary-900 text-white text-xs flex items-center justify-center">2</span>
-            Commande
-          </span>
-          <span className="w-8 h-px bg-primary-200" />
-          <span className="flex items-center gap-1.5 text-gray-400">
-            <span className="w-6 h-6 rounded-full bg-gray-200 text-gray-500 text-xs flex items-center justify-center">3</span>
-            Paiement
-          </span>
+    <main className="min-h-screen bg-atemi-ivory font-atemiBody">
+      <section className="relative isolate overflow-hidden border-b border-atemi-sand/70 bg-atemi-sand/45">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden w-[26rem] lg:block xl:w-[32rem]">
+          <Image
+            src="/images/editorial/checkout-motif.svg"
+            alt=""
+            fill
+            priority
+            sizes="(min-width: 1280px) 512px, 416px"
+            className="object-contain object-center opacity-80"
+          />
         </div>
+        <div className="relative mx-auto max-w-7xl px-4 pb-6 pt-4 sm:px-6 sm:pb-7 sm:pt-5">
+          <Link href="/cart" className="inline-flex min-h-10 items-center gap-2 text-sm text-atemi-muted transition-colors hover:text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Retour au panier
+          </Link>
 
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-atemi-terracotta-text">
+                Une dernière étape
+              </p>
+              <h1 className="font-atemiDisplay text-2xl font-semibold tracking-tight text-atemi-charcoal sm:text-3xl">
+                Passer la commande
+              </h1>
+              <p className="mt-1.5 max-w-xl text-sm leading-6 text-atemi-muted">
+                Confirmez vos informations pour finaliser votre commande.
+              </p>
+            </div>
+            <div className="hidden items-center gap-2 rounded-atemi-pill border border-atemi-sand bg-atemi-ivory/80 px-4 py-2.5 text-sm text-atemi-charcoal sm:flex">
+              <span aria-hidden="true" className="size-2 rounded-full bg-atemi-terracotta" />
+              Aucun compte requis
+            </div>
+          </div>
+
+          <ol aria-label="Progression de la commande" className="mt-5 grid grid-cols-3 gap-2 rounded-atemi-xl border border-atemi-sand bg-atemi-ivory/80 p-2.5 sm:gap-4 sm:p-3">
+            <li className="flex items-center gap-2.5 text-atemi-muted sm:gap-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-atemi-sand text-xs font-semibold">01</span>
+              <span className="text-xs font-medium sm:text-sm">Panier</span>
+            </li>
+            <li aria-current="step" className="flex items-center gap-2.5 text-atemi-charcoal sm:gap-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-atemi-charcoal text-xs font-semibold text-atemi-ivory">02</span>
+              <span className="text-xs font-semibold sm:text-sm">Commande</span>
+            </li>
+            <li className="flex items-center gap-2.5 text-atemi-muted sm:gap-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-atemi-sand text-xs font-semibold">03</span>
+              <span className="text-xs font-medium sm:text-sm">Paiement</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <div className="relative mx-auto max-w-7xl px-4 py-8 pb-16 sm:px-6 lg:py-10">
         {/* Stock warnings */}
+        {stockCheckLoading && (
+          <p role="status" aria-live="polite" className="mb-4 rounded-atemi-lg border border-atemi-sand bg-white p-4 text-sm text-atemi-muted shadow-atemi-card">
+            Vérification du stock…
+          </p>
+        )}
         {stockIssues.length > 0 && (
-          <div role="alert" className="mb-6 p-4 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-700">
+          <div role="alert" className="mb-4 rounded-atemi-lg border border-atemi-sand bg-atemi-sand/45 p-4 text-sm text-atemi-terracotta-text">
             <div className="flex items-center gap-2 font-medium mb-2">
-              <AlertTriangle className="w-4 h-4" />
+              <AlertTriangle className="size-4" aria-hidden="true" />
               Problème de stock
             </div>
             {stockIssues.map((issue) => (
@@ -650,6 +822,61 @@ export default function CheckoutPage() {
             ))}
           </div>
         )}
+        {stockCheckError && (
+          <div role="alert" className="mb-4 rounded-atemi-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            <p>{stockCheckError}</p>
+            <button type="button" onClick={() => setStockCheckRetry((attempt) => attempt + 1)} className="mt-2 font-medium underline">
+              Réessayer
+            </button>
+          </div>
+        )}
+
+        {/* BIZ-003: le devis serveur compare le stock réel au snapshot du panier. */}
+        {quote?.stock_changed && (
+          <div role="alert" className="mb-4 rounded-atemi-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            <div className="mb-2 flex items-center gap-2 font-medium">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+              Les stocks ont changé depuis l’ajout au panier
+            </div>
+            {quote.stock_issues.map((issue) => (
+              <p key={issue.product_id}>
+                {issue.name} — demandé: {issue.requested}, disponible: {issue.available}
+              </p>
+            ))}
+            {quote.warnings.map((warning, index) => (
+              <p key={`${warning}-${index}`}>{warning}</p>
+            ))}
+            <p className="mt-2">Modifiez votre panier avant de poursuivre.</p>
+          </div>
+        )}
+
+        {/* BIZ-002: prix produits mis à jour depuis la photographie du panier. */}
+        {priceChanged && (
+          <div role="alert" className="mb-4 rounded-atemi-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <div className="mb-2 flex items-center gap-2 font-medium">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+              Écart de prix détecté
+            </div>
+            <p>Le prix de vos articles a changé. Le résumé et le montant à payer ont été recalculés à partir du devis serveur.</p>
+            <ul className="mt-2 space-y-1">
+              {quote?.items.map((line) => {
+                const localItem = items.find((item) => item.product_id === line.product_id);
+                if (!localItem || localItem.selling_price === line.unit_price) return null;
+                return (
+                  <li key={line.product_id}>
+                    {line.name} : {formatPrice(localItem.selling_price)} → {formatPrice(line.unit_price)} (mis à jour)
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {quoteError && (
+          <p role="status" className="mb-4 rounded-atemi-lg border border-atemi-sand bg-white p-4 text-sm text-atemi-muted">
+            {quoteError}
+          </p>
+        )}
 
         {error && (
           <div
@@ -657,44 +884,49 @@ export default function CheckoutPage() {
             role="alert"
             aria-live="assertive"
             tabIndex={-1}
-            className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            className="mb-4 rounded-atemi-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
           >
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} noValidate>
-          <div className="space-y-8">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.8fr)] lg:gap-8">
+            <div className="space-y-6">
             {/* Personal info */}
-            <div className="bg-white rounded-2xl border border-primary-100 p-6 shadow-sm">
-              <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-4">Informations personnelles</h2>
+            <div className="rounded-atemi-xl border border-atemi-sand/70 bg-white p-5 shadow-atemi-card sm:p-7">
+              <div className="mb-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-atemi-terracotta-text">Vos coordonnées</p>
+                <h2 className="mt-1 font-atemiDisplay text-xl font-semibold text-atemi-charcoal">Informations personnelles</h2>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-1">Nom complet *</label>
+                  <label htmlFor="fullName" className={CHECKOUT_LABEL_CLASS}>Nom complet *</label>
                   <input id="fullName" name="name" type="text" autoComplete="name" required value={fullName} onChange={(e) => {
                     setFullName(e.target.value);
                     setFieldErrors((current) => ({ ...current, customer_name: undefined }));
                   }}
                     aria-invalid={Boolean(fieldErrors.customer_name)}
                     aria-describedby={fieldErrors.customer_name ? 'fullName-error' : undefined}
-                    className={`w-full px-4 py-3 rounded-lg border text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${fieldErrors.customer_name ? 'border-rose-300' : 'border-primary-200'}`}
+                    className={`${CHECKOUT_INPUT_CLASS} ${fieldErrors.customer_name ? 'border-rose-300 focus-visible:ring-rose-400' : ''}`}
                     placeholder="Prénom et Nom" />
                   {fieldErrors.customer_name && <p id="fullName-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.customer_name}</p>}
                 </div>
                 <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                  <label htmlFor="email" className={CHECKOUT_LABEL_CLASS}>Email</label>
                   <input id="email" name="email" type="email" autoComplete="email" spellCheck={false} value={email} onChange={(e) => {
                     setEmail(e.target.value);
                     setFieldErrors((current) => ({ ...current, customer_email: undefined }));
                   }}
                     aria-invalid={Boolean(fieldErrors.customer_email)}
                     aria-describedby={fieldErrors.customer_email ? 'email-error' : undefined}
-                    className={`w-full px-4 py-3 rounded-lg border text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${fieldErrors.customer_email ? 'border-rose-300' : 'border-primary-200'}`}
+                    className={`${CHECKOUT_INPUT_CLASS} ${fieldErrors.customer_email ? 'border-rose-300 focus-visible:ring-rose-400' : ''}`}
                     placeholder="email@exemple.com" />
                   {fieldErrors.customer_email && <p id="email-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.customer_email}</p>}
                 </div>
                 <div>
                   <PhoneInput
+                    className="atemi-phone-input"
                     id="phone"
                     name="tel"
                     label="Téléphone"
@@ -718,6 +950,7 @@ export default function CheckoutPage() {
                 </div>
                 <div className="sm:col-span-2">
                   <PhoneInput
+                    className="atemi-phone-input"
                     id="whatsapp"
                     name="whatsapp"
                     label="WhatsApp"
@@ -742,23 +975,26 @@ export default function CheckoutPage() {
             </div>
 
             {/* Delivery */}
-            <div className="bg-white rounded-2xl border border-primary-100 p-6 shadow-sm">
-              <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-4">Livraison</h2>
+            <div className="rounded-atemi-xl border border-atemi-sand/70 bg-white p-5 shadow-atemi-card sm:p-7">
+              <div className="mb-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-atemi-terracotta-text">Options de commande</p>
+                <h2 className="mt-1 font-atemiDisplay text-xl font-semibold text-atemi-charcoal">Livraison et paiement</h2>
+              </div>
               <div className="flex items-center gap-4 mb-4">
                 <label className="flex items-center gap-2">
-                  <input type="radio" name="deliveryMethod" value="delivery" checked={deliveryRequired} onChange={() => setDeliveryRequired(true)} className="text-primary-800 focus-visible:ring-primary-300" />
-                  <span className="text-sm text-gray-700">Livraison à domicile</span>
+                  <input type="radio" name="deliveryMethod" value="delivery" checked={deliveryRequired} onChange={() => setDeliveryRequired(true)} className="accent-atemi-charcoal focus-visible:ring-atemi-terracotta/40" />
+                  <span className="text-sm text-atemi-charcoal">Livraison à domicile</span>
                 </label>
                 <label className="flex items-center gap-2">
-                  <input type="radio" name="deliveryMethod" value="pickup" checked={!deliveryRequired} onChange={() => setDeliveryRequired(false)} className="text-primary-800 focus-visible:ring-primary-300" />
-                  <span className="text-sm text-gray-700">Retrait</span>
+                  <input type="radio" name="deliveryMethod" value="pickup" checked={!deliveryRequired} onChange={() => setDeliveryRequired(false)} className="accent-atemi-charcoal focus-visible:ring-atemi-terracotta/40" />
+                  <span className="text-sm text-atemi-charcoal">Retrait</span>
                 </label>
               </div>
 
               {/* Payment country and method */}
-              <div className="bg-white rounded-2xl border border-primary-100 p-6 shadow-sm">
-                <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-4">Paiement</h2>
-                <label htmlFor="country-search" className="block text-sm font-medium text-gray-700 mb-1">Rechercher un pays</label>
+              <div className="mt-6 border-t border-atemi-sand/70 pt-6">
+                <h3 className="mb-4 font-atemiDisplay text-lg font-semibold text-atemi-charcoal">Paiement</h3>
+                <label htmlFor="country-search" className={CHECKOUT_LABEL_CLASS}>Rechercher un pays</label>
                 <input
                   id="country-search"
                   type="search"
@@ -767,9 +1003,9 @@ export default function CheckoutPage() {
                   onChange={(event) => setCountrySearch(event.target.value)}
                   disabled={countryCatalog.loading || Boolean(countryCatalog.error)}
                   placeholder="Nom, code ISO ou indicatif"
-                  className="w-full mb-2 px-4 py-2.5 rounded-lg border border-primary-200 text-[#1A1919] disabled:bg-gray-50"
+                  className={CHECKOUT_SEARCH_CLASS}
                 />
-                <label htmlFor="country" className="block text-sm font-medium text-gray-700 mb-1">Pays *</label>
+                <label htmlFor="country" className={CHECKOUT_LABEL_CLASS}>Pays *</label>
                 <select id="country" name="country" autoComplete="country" value={country}
                   disabled={countryCatalog.loading || Boolean(countryCatalog.error)}
                   onChange={(e) => {
@@ -788,7 +1024,7 @@ export default function CheckoutPage() {
                   setError(null);
                   setFieldErrors((current) => ({ ...current, delivery_city: undefined }));
                 }}
-                  className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300">
+                  className={CHECKOUT_INPUT_CLASS}>
                   {countryCatalog.loading && <option value={country}>Chargement des pays…</option>}
                   {countryGroups.map((group) => (
                     <optgroup key={group.label} label={group.label}>
@@ -805,12 +1041,12 @@ export default function CheckoutPage() {
                   </p>
                 )}
                 {!countryCatalog.loading && !countryCatalog.error && countryGroups.length === 0 && (
-                  <p role="status" className="mt-1.5 text-sm text-gray-500">Aucun pays ne correspond à cette recherche.</p>
+                  <p role="status" className="mt-1.5 text-sm text-atemi-muted">Aucun pays ne correspond à cette recherche.</p>
                 )}
                 <div className="mt-4">
-                  <p className="block text-sm font-medium text-gray-700 mb-2">Moyen disponible *</p>
+                  <p className={`${CHECKOUT_LABEL_CLASS} mb-2`}>Moyen disponible *</p>
                   {paymentMethodsLoading ? (
-                    <p role="status" aria-live="polite" className="text-sm text-gray-500 bg-gray-50 p-3 rounded-lg">
+                    <p role="status" aria-live="polite" className="rounded-atemi-md bg-atemi-ivory p-3 text-sm text-atemi-muted">
                       Chargement des moyens de paiement…
                     </p>
                   ) : paymentMethodsError ? (
@@ -825,16 +1061,16 @@ export default function CheckoutPage() {
                       </button>
                     </div>
                   ) : paymentMethods.length === 0 ? (
-                    <p role="status" aria-live="polite" className="text-sm text-amber-600 bg-amber-50 p-3 rounded-lg">
+                    <p role="status" aria-live="polite" className="rounded-atemi-md bg-atemi-sand/45 p-3 text-sm text-atemi-terracotta-text">
                       Aucun moyen n&apos;est configuré pour ce pays.
                     </p>
                   ) : (
                     <div className="space-y-2">
                       {paymentMethods.map((method) => (
-                        <label key={method.id} className="flex items-center gap-3 p-3 rounded-lg border border-primary-100 hover:bg-primary-50 cursor-pointer">
+                        <label key={method.id} className="flex cursor-pointer items-center gap-3 rounded-atemi-md border border-atemi-sand/70 p-3 transition-colors hover:bg-atemi-ivory">
                           <input type="radio" name="paymentMethod" value={method.id} checked={paymentMethod === method.id}
-                            onChange={() => setPaymentMethod(method.id)} className="text-primary-800 focus-visible:ring-primary-300" />
-                          <span className="text-sm text-[#1A1919]">{method.displayName}</span>
+                            onChange={() => setPaymentMethod(method.id)} className="accent-atemi-charcoal focus-visible:ring-atemi-terracotta/40" />
+                          <span className="text-sm text-atemi-charcoal">{method.displayName}</span>
                         </label>
                       ))}
                     </div>
@@ -845,7 +1081,7 @@ export default function CheckoutPage() {
               {deliveryRequired && (
                 <div className="space-y-4">
                   {geographyRegions.loading && (
-                    <p role="status" aria-live="polite" className="text-sm text-gray-500 bg-gray-50 p-3 rounded-lg">
+                    <p role="status" aria-live="polite" className="rounded-atemi-md bg-atemi-ivory p-3 text-sm text-atemi-muted">
                       Chargement des régions de ce pays…
                     </p>
                   )}
@@ -858,16 +1094,16 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   {!geographyRegions.loading && !geographyRegions.error && geographyRegions.data.length === 0 && (
-                    <p role="status" className="text-sm text-gray-600 bg-gray-50 p-3 rounded-lg">
+                    <p role="status" className="rounded-atemi-md bg-atemi-ivory p-3 text-sm text-atemi-muted">
                       Aucune subdivision n’est référencée pour ce pays. Vous pouvez sélectionner une ville directement.
                     </p>
                   )}
                   {availableRegions.length > 0 && (
                     <div>
-                      <label htmlFor="region-search" className="block text-sm font-medium text-gray-700 mb-1">Rechercher une région</label>
+                      <label htmlFor="region-search" className={CHECKOUT_LABEL_CLASS}>Rechercher une région</label>
                       <input id="region-search" type="search" value={regionSearch} onChange={(e) => setRegionSearch(e.target.value)}
-                        placeholder="Rechercher une région" className="w-full mb-2 px-4 py-2.5 rounded-lg border border-primary-200 text-[#1A1919]" />
-                      <label htmlFor="region" className="block text-sm font-medium text-gray-700 mb-1">Région / Département *</label>
+                        placeholder="Rechercher une région" className={CHECKOUT_SEARCH_CLASS} />
+                      <label htmlFor="region" className={CHECKOUT_LABEL_CLASS}>Région / Département *</label>
                       <select id="region" name="region" autoComplete="address-level1" required value={region} onChange={(e) => {
                         setRegion(e.target.value);
                         setCity('');
@@ -879,7 +1115,7 @@ export default function CheckoutPage() {
                         setError(null);
                         setFieldErrors((current) => ({ ...current, delivery_city: undefined }));
                       }}
-                        className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300">
+                        className={CHECKOUT_INPUT_CLASS}>
                         <option value="">Sélectionnez une région</option>
                         {availableRegions
                           .filter((item) =>
@@ -893,7 +1129,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   {geographyRegions.data.length > 0 && !region && !geographyRegions.loading && !geographyRegions.error && (
-                    <p role="status" className="text-sm text-gray-500">
+                    <p role="status" className="text-sm text-atemi-muted">
                       Sélectionnez une région pour charger ses villes.
                     </p>
                   )}
@@ -902,7 +1138,7 @@ export default function CheckoutPage() {
                     !geographyRegions.error) || Boolean(region)) && (
                     <>
                       {geographyCities.loading && (
-                        <p role="status" aria-live="polite" className="text-sm text-gray-500 bg-gray-50 p-3 rounded-lg">
+                        <p role="status" aria-live="polite" className="rounded-atemi-md bg-atemi-ivory p-3 text-sm text-atemi-muted">
                           Chargement des villes…
                         </p>
                       )}
@@ -916,11 +1152,11 @@ export default function CheckoutPage() {
                       )}
                       {!geographyCities.loading && !geographyCities.error && availableCities.length > 0 ? (
                     <div>
-                      <label htmlFor="city-search" className="block text-sm font-medium text-gray-700 mb-1">Rechercher une ville</label>
+                      <label htmlFor="city-search" className={CHECKOUT_LABEL_CLASS}>Rechercher une ville</label>
                       <input id="city-search" type="search" value={citySearch} onChange={(e) => setCitySearch(e.target.value)}
                         placeholder="Rechercher une ville"
-                        className="w-full mb-2 px-4 py-2.5 rounded-lg border border-primary-200 text-[#1A1919] disabled:bg-gray-50" />
-                      <label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-1">Ville *</label>
+                        className={CHECKOUT_SEARCH_CLASS} />
+                      <label htmlFor="city" className={CHECKOUT_LABEL_CLASS}>Ville *</label>
                       <select id="city" name="address-level2" autoComplete="address-level2" required value={city}
                         disabled={geographyCities.loading || Boolean(geographyCities.error)}
                         onChange={(e) => {
@@ -933,7 +1169,7 @@ export default function CheckoutPage() {
                         }}
                         aria-invalid={Boolean(fieldErrors.delivery_city)}
                         aria-describedby={fieldErrors.delivery_city ? 'city-error' : undefined}
-                        className={`w-full px-4 py-3 rounded-lg border text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 disabled:bg-gray-50 ${fieldErrors.delivery_city ? 'border-rose-300' : 'border-primary-200'}`}>
+                        className={`${CHECKOUT_INPUT_CLASS} ${fieldErrors.delivery_city ? 'border-rose-300 focus-visible:ring-rose-400' : ''}`}>
                         <option value="">Sélectionnez une ville</option>
                         {availableCities
                           .filter((item) =>
@@ -947,17 +1183,18 @@ export default function CheckoutPage() {
                       {availableCities.filter((item) =>
                         normalizeCity(item.name).includes(normalizeCity(citySearch))
                       ).length === 0 && (
-                        <p role="status" className="mt-1.5 text-sm text-gray-500">Aucune ville ne correspond à cette recherche.</p>
+                        <p role="status" className="mt-1.5 text-sm text-atemi-muted">Aucune ville ne correspond à cette recherche.</p>
                       )}
                       {fieldErrors.delivery_city && <p id="city-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.delivery_city}</p>}
                       {knownCity && currentDeliveryZones.length > 0 && (
-                        <p role="status" aria-live="polite" className="mt-1.5 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg p-2.5">
-                        Livraison disponible à {knownCity.name} — à partir de {formatPrice(knownCity.min_fee)} selon la zone.
+                        <p role="status" aria-live="polite" className="mt-1.5 flex items-start gap-2 rounded-atemi-md border border-atemi-sand bg-atemi-sand/45 p-2.5 text-sm text-atemi-charcoal">
+                          <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-atemi-terracotta" />
+                          Livraison disponible à {knownCity.name} — à partir de {formatPrice(knownCity.min_fee)} selon la zone.
                         </p>
                       )}
                     </div>
                       ) : !geographyCities.loading && !geographyCities.error && !deliveryCitiesLoading && (
-                        <p role="status" className="text-sm text-amber-700 bg-amber-50 p-3 rounded-lg">
+                        <p role="status" className="rounded-atemi-md bg-atemi-sand/45 p-3 text-sm text-atemi-terracotta-text">
                           Aucune ville n’est référencée ou desservie dans cette région. Choisissez une autre région ou le retrait.
                         </p>
                       )}
@@ -971,47 +1208,47 @@ export default function CheckoutPage() {
                     </>
                   )}
                   <div>
-                    <label htmlFor="address" className="block text-sm font-medium text-gray-700 mb-1">Adresse complète *</label>
+                    <label htmlFor="address" className={CHECKOUT_LABEL_CLASS}>Adresse complète *</label>
                     <textarea id="address" name="street-address" autoComplete="street-address" required rows={2} value={address} onChange={(e) => {
                       setAddress(e.target.value);
                       setFieldErrors((current) => ({ ...current, delivery_address: undefined }));
                     }}
                       aria-invalid={Boolean(fieldErrors.delivery_address)}
                       aria-describedby={fieldErrors.delivery_address ? 'address-error' : undefined}
-                      className={`w-full px-4 py-3 rounded-lg border text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 resize-none ${fieldErrors.delivery_address ? 'border-rose-300' : 'border-primary-200'}`}
+                      className={`${CHECKOUT_INPUT_CLASS} resize-none ${fieldErrors.delivery_address ? 'border-rose-300 focus-visible:ring-rose-400' : ''}`}
                       placeholder="Rue, quartier, point de repère (ex: en face de la pharmacie du quartier)" />
                     {fieldErrors.delivery_address && <p id="address-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.delivery_address}</p>}
                   </div>
                   {currentDeliveryZones.length > 0 && (
                     <div>
-                      <label htmlFor="zone-search" className="block text-sm font-medium text-gray-700 mb-1">Zone de livraison</label>
+                      <label htmlFor="zone-search" className={CHECKOUT_LABEL_CLASS}>Zone de livraison</label>
                       <input id="zone-search" type="search" value={zoneSearch}
                         onChange={(e) => setZoneSearch(e.target.value)}
                         placeholder="Rechercher un quartier ou une zone"
-                        className="w-full mb-2 px-4 py-2.5 rounded-lg border border-primary-200 text-[#1A1919]" />
+                        className={CHECKOUT_SEARCH_CLASS} />
                       <div className="space-y-2">
                         {currentDeliveryZones
                           .filter((zone) => normalizeCity(zone.name).includes(normalizeCity(zoneSearch)))
                           .map((zone) => (
-                          <label key={zone.id} className="flex items-center gap-3 p-3 rounded-lg border border-primary-100 hover:bg-primary-50 cursor-pointer">
+                          <label key={zone.id} className="flex cursor-pointer items-center gap-3 rounded-atemi-md border border-atemi-sand/70 p-3 transition-colors hover:bg-atemi-ivory">
                             <input type="radio" name="deliveryZone" value={zone.id} checked={deliveryZoneId === zone.id}
-                              onChange={() => setDeliveryZoneId(zone.id)} className="text-primary-800 focus-visible:ring-primary-300" />
+                              onChange={() => setDeliveryZoneId(zone.id)} className="accent-atemi-charcoal focus-visible:ring-atemi-terracotta/40" />
                             <div className="flex-1">
-                              <span className="text-sm font-medium text-[#1A1919]">{zone.name}</span>
-                              <span className="text-sm text-gray-500 ml-2">— {formatPrice(zone.fee)}</span>
+                              <span className="text-sm font-medium text-atemi-charcoal">{zone.name}</span>
+                              <span className="ml-2 text-sm text-atemi-muted">— {formatPrice(zone.fee)}</span>
                             </div>
                           </label>
                         ))}
                         {currentDeliveryZones.filter((zone) =>
                           normalizeCity(zone.name).includes(normalizeCity(zoneSearch))
                         ).length === 0 && (
-                          <p role="status" className="text-sm text-gray-500">Aucune zone ne correspond à cette recherche.</p>
+                          <p role="status" className="text-sm text-atemi-muted">Aucune zone ne correspond à cette recherche.</p>
                         )}
                       </div>
                     </div>
                   )}
                   {city.trim() && currentDeliveryZonesLoading && (
-                    <p role="status" aria-live="polite" className="text-sm text-gray-500 bg-gray-50 p-3 rounded-lg">
+                    <p role="status" aria-live="polite" className="rounded-atemi-md bg-atemi-ivory p-3 text-sm text-atemi-muted">
                       Vérification des zones de livraison…
                     </p>
                   )}
@@ -1028,7 +1265,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   {city.trim() && !currentDeliveryZonesLoading && !currentDeliveryZonesError && currentDeliveryZones.length === 0 && (
-                    <p className="text-sm text-amber-600 bg-amber-50 p-3 rounded-lg">
+                    <p className="rounded-atemi-md bg-atemi-sand/45 p-3 text-sm text-atemi-terracotta-text">
                       Aucune zone de livraison disponible pour cette ville. Modifiez la ville ou choisissez le retrait.
                     </p>
                   )}
@@ -1037,48 +1274,64 @@ export default function CheckoutPage() {
             </div>
 
             {/* Notes */}
-            <div className="bg-white rounded-2xl border border-primary-100 p-6 shadow-sm">
-              <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-4">Notes</h2>
+            <div className="rounded-atemi-xl border border-atemi-sand/70 bg-white p-5 shadow-atemi-card sm:p-7">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-atemi-terracotta-text">À votre attention</p>
+              <h2 className="mb-4 mt-1 font-atemiDisplay text-xl font-semibold text-atemi-charcoal">Notes</h2>
               <textarea id="notes" name="order-notes" autoComplete="off" value={notes} onChange={(e) => {
                 setNotes(e.target.value);
                 setFieldErrors((current) => ({ ...current, customer_notes: undefined }));
               }} rows={3}
                 aria-invalid={Boolean(fieldErrors.customer_notes)}
                 aria-describedby={fieldErrors.customer_notes ? 'notes-error' : undefined}
-                className={`w-full px-4 py-3 rounded-lg border text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 resize-none ${fieldErrors.customer_notes ? 'border-rose-300' : 'border-primary-200'}`}
+                className={`${CHECKOUT_INPUT_CLASS} resize-none ${fieldErrors.customer_notes ? 'border-rose-300 focus-visible:ring-rose-400' : ''}`}
                 aria-label="Instructions spéciales pour la commande"
                 placeholder="Instructions spéciales (optionnel)" />
               {fieldErrors.customer_notes && <p id="notes-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.customer_notes}</p>}
             </div>
 
+            </div>
+
             {/* Summary */}
-            <div className="bg-white rounded-2xl border border-primary-100 p-6 shadow-sm">
-              <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-4">Résumé de la commande</h2>
-              <div className="space-y-3 text-sm mb-6">
+            <aside className="lg:sticky lg:top-28">
+            <div className="rounded-atemi-xl border border-atemi-sand bg-atemi-sand/45 p-5 shadow-atemi-card sm:p-7">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-atemi-terracotta-text">Votre sélection</p>
+              <h2 className="mb-6 mt-1 font-atemiDisplay text-xl font-semibold text-atemi-charcoal">Résumé de la commande</h2>
+              <div className="mb-6 max-h-[34rem] space-y-4 overflow-y-auto pr-1 text-sm">
                 {items.map((item) => (
-                  <div key={item.product_id} className="flex justify-between">
-                    <span className="text-gray-600">{item.name} × {item.quantity}</span>
-                    <span className="font-medium text-[#1A1919]">{formatPrice(item.selling_price * item.quantity)}</span>
+                  <div key={item.product_id} className="flex items-center gap-3">
+                    <div className="relative block size-12 shrink-0 overflow-hidden rounded-atemi-md border border-atemi-sand/70 bg-atemi-ivory sm:size-14">
+                      <Image
+                        src={item.image || '/images/placeholders/product.svg'}
+                        alt=""
+                        fill
+                        sizes="(max-width: 640px) 48px, 56px"
+                        className="object-cover"
+                      />
+                    </div>
+                    <span className="min-w-0 flex-1 text-atemi-muted">{item.name} × {item.quantity}</span>
+                    <span className="shrink-0 font-medium text-atemi-charcoal">
+                      {formatPrice((quoteLineByProductId.get(item.product_id)?.unit_price ?? item.selling_price) * item.quantity)}
+                    </span>
                   </div>
                 ))}
-                <div className="border-t border-primary-100 pt-3 flex justify-between">
-                  <span className="text-gray-600">Sous-total</span>
-                  <span className="font-medium text-[#1A1919]">{formatPrice(subtotal)}</span>
+                <div className="flex justify-between border-t border-atemi-sand/70 pt-4">
+                  <span className="text-atemi-muted">Sous-total</span>
+                  <span className="font-medium text-atemi-charcoal">{formatPrice(subtotal)}</span>
                 </div>
                 {deliveryRequired && deliveryFee > 0 && (
-                  <div className="flex justify-between text-gray-600">
-                    <span>Frais de livraison ({selectedZone?.name})</span>
+                  <div className="flex justify-between text-atemi-muted">
+                    <span>Frais de livraison ({deliveryLabel})</span>
                     <span>{formatPrice(deliveryFee)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-primary-700 border-t border-primary-100 pt-3">
+                <div className="flex justify-between border-t border-atemi-sand/70 pt-4 text-atemi-charcoal">
                   <span className="font-semibold">Total à payer intégralement</span>
                   <span className="font-bold text-lg">{formatPrice(totalToPay)}</span>
                 </div>
               </div>
 
-              <button type="submit" disabled={loading || stockIssues.length > 0 || paymentMethodsLoading || Boolean(currentDeliveryZonesLoading)}
-                className="w-full py-3 px-4 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2">
+              <button type="submit" disabled={loading || stockCheckLoading || Boolean(stockCheckError) || stockIssues.length > 0 || Boolean(quote?.stock_changed) || paymentMethodsLoading || Boolean(currentDeliveryZonesLoading)}
+                className="flex w-full items-center justify-center gap-2 rounded-atemi-pill bg-atemi-charcoal px-5 py-3.5 font-semibold text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 focus-visible:ring-offset-2 focus-visible:ring-offset-atemi-ivory disabled:cursor-not-allowed disabled:opacity-50">
                 {loading ? (
                   <span role="status" aria-live="polite" className="flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />Redirection vers le paiement…</span>
                 ) : (
@@ -1087,11 +1340,12 @@ export default function CheckoutPage() {
               </button>
 
               {!user && (
-                <p className="mt-3 text-center text-xs text-gray-400">
+                <p className="mt-4 text-center text-xs leading-5 text-atemi-muted">
                   Vous pourrez créer un compte après votre commande pour retrouver votre historique.
                 </p>
               )}
             </div>
+            </aside>
           </div>
         </form>
       </div>

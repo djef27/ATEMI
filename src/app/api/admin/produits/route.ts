@@ -52,9 +52,7 @@ export const POST = withAdminAuth(async (request, { supabase }) => {
     );
   }
 
-  const { deposit_rate, selling_price, supplier_price } = parsed.data;
-  const deposit_amount = Math.round(selling_price * deposit_rate / 100);
-  const remaining_amount = selling_price - deposit_amount;
+  const { selling_price, supplier_price } = parsed.data;
 
   const { data: vendor } = await supabase
     .from('vendors')
@@ -112,9 +110,10 @@ export const POST = withAdminAuth(async (request, { supabase }) => {
       additional_fees: parsed.data.additional_fees,
       commercial_margin: parsed.data.commercial_margin,
       selling_price,
-      deposit_rate: parsed.data.deposit_rate ?? 50,
-      deposit_amount,
-      remaining_amount,
+      // BIZ-001: full_payment uniquement — les colonnes historiques restent alignées.
+      deposit_rate: 100,
+      deposit_amount: selling_price,
+      remaining_amount: 0,
       stock: parsed.data.stock,
       status: parsed.data.status,
     })
