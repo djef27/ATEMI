@@ -219,3 +219,12 @@ Format : `ID | Criticité | Zone | Fichier(s) | Description | Preuve/reproductio
 - **Vérification globale exécutée** : `npm run typecheck` (exit 0), `npm run lint` (`✔ No ESLint warnings or errors`), `npm test -- --runInBand` (68 suites / 605 tests réussis), `npm run build:clean` (exit 0).
 - **Toujours `NON VÉRIFIÉ`** : état réel de la base/production, exécution runtime des migrations, comportement des providers et du widget KKiaPay, mesures Lighthouse et captures responsive, rotation du jeton `service_role`.
 - Détail des commandes, sorties avant/après et découpage en commits : `docs/audit/CHANGELOG.md` et `docs/audit/PLAN.md`.
+
+## 7. Suivi Phases 3 à 5 — corrections vérifiées en local (2026-11-30)
+
+- **Phase 3 — fiabilité métier** : `BIZ-001` (produits normalisés à 100 %), `BIZ-002`/`PAY-007` (devis serveur `/api/cart/quote`, écarts de prix affichés), `BIZ-003`/`BIZ-004` (réservation et restauration SQL préparées, non appliquées), `BIZ-005` à `BIZ-007` et `BIZ-014` à `BIZ-018` (statuts, garde paiement, notifications, reçu, pays/téléphone, libellés, stock), `BIZ-009`/`PAY-009` (échec `full_payment` détecté).
+- **Phase 4 — UX/accessibilité** : `UX-01`, `UX-09`, `UX-11` à `UX-15`, `UX-17` à `UX-23`, `UX-26` à `UX-29`, `UX-30` à `UX-32`, `UX-41`, `UX-42`. Inventaire des images dans `docs/audit/IMAGES.md`.
+- **Phase 5 — SEO/performance** : `UX-02` à `UX-07` (robots, canonical, fil d’Ariane, sitemap), `UX-06` (JSON-LD `Product`), `UX-34` (requête produit mise en cache).
+- **Vérifications ciblées** : 17 tests métier prix/panier, 68 tests métier notifications/contexte, 403 tests de sécurité, 18 tests SEO, 26 tests accessibilité navigation/images, 22 tests accessibilité messages/états, 40 tests de comblement des lacunes — tous au vert après correction.
+- **Toujours `NON VÉRIFIÉ` / `NON FAIT`** : exécution SQL des migrations, RLS et privilèges en base réelle, providers de paiement, rendu navigateur/Lighthouse/captures, licences d’images (déclarées sans preuve matérielle), `BIZ-005` (compteur vendeur `COUNT(DISTINCT)` côté base), `UX-35`/`UX-36` (tri serveur et hydratation), `UX-37`/`UX-38` (double palette), `ARCH-003` (Server Actions), `ARCH-004` (garde `server-only`).
+- **Dépendances** : `npm audit` a relevé 10 vulnérabilités ; `npm audit fix` a appliqué les correctifs sans changement majeur (Next 15.5.29 et dépendances associées). Une vulnérabilité `zod` (`<4.6.6`) reste ouverte : le correctif exige une version majeure, non appliquée sans validation supplémentaire.

@@ -1,6 +1,6 @@
 # ATEMI — Plan d’audit et de remédiation
 
-Statut global : **PHASE 2 TERMINÉE (LOCAL) — MIGRATIONS PRÉPARÉES MAIS NON APPLIQUÉES, PHASE 3 EN COURS**.
+Statut global : **PHASES 2 À 6 TERMINÉES EN LOCAL — MIGRATIONS PRÉPARÉES MAIS NON APPLIQUÉES, AUCUN DÉPLOIEMENT**.
 Branche : `audit/hardening-refactor`. Validation du propriétaire reçue le 2026-11-30. Aucune migration appliquée, aucun déploiement, aucune opération financière, aucune donnée modifiée.
 
 ## Principes de priorisation
@@ -98,7 +98,7 @@ Chaque correctif ci-dessous a d’abord été couvert par un test échouant, pui
 
 ⛔ **STOP** — rapport de phase et liste des actions nécessitant autorisation avant toute application.
 
-## Phase 3 — Fiabilité et architecture — EN ATTENTE
+## Phase 3 — Fiabilité et architecture — TERMINÉE en local (migrations non appliquées)
 
 | IDs | Action |
 |---|---|
@@ -113,20 +113,20 @@ Chaque correctif ci-dessous a d’abord été couvert par un test échouant, pui
 
 ⛔ **STOP** après rapport.
 
-## Phase 4 — Refonte visuelle et images — EN ATTENTE
+## Phase 4 — Refonte visuelle et images — TERMINÉE en local (rendu navigateur non vérifié)
 
 - UX-09, UX-10, UX-11, UX-12, UX-13, UX-14, UX-17 à UX-23, UX-26 à UX-32 : accessibilité, mobile 320 px, états de chargement/erreur/vide, navigation vendeur.
 - UX-27, UX-39, UX-40, UX-41, UX-42, UX-45 : images par catégorie, licences/provenance dans `docs/audit/IMAGES.md`, suppression des assets obsolètes, `sizes` corrects.
 - UX-37, UX-38 : source de vérité unique pour la palette et la typographie.
 - Livrable : captures ou descriptions des pages revues, puis STOP.
 
-## Phase 5 — Performance, SEO, accessibilité — EN ATTENTE
+## Phase 5 — Performance, SEO, accessibilité — TERMINÉE en local (Lighthouse non vérifié)
 
 - UX-02 à UX-07 : robots, canonical, JSON-LD `Product`, sitemap.
 - UX-08, UX-28, UX-29, UX-34, UX-35, UX-36 : découpage checkout, rendu sans JS, `prefers-reduced-motion`, requêtes dupliquées, tri serveur, hydratation.
 - Objectifs : Lighthouse Performance ≥ 85, Accessibilité ≥ 90, SEO ≥ 90 sur accueil/catalogue/fiche produit (mobile 3G/4G simulée). Mesures `NON VÉRIFIÉES` en Phase 1 (UX-43, UX-44).
 
-## Phase 6 — Tests et validation finale — EN ATTENTE
+## Phase 6 — Tests et validation finale — TERMINÉE en local (déploiement non autorisé)
 
 - Tests unitaires prix/panier/stock/validation/permissions/livraison.
 - Intégration auth/API/CRUD/rôles/commandes/webhooks/paiement sandbox.
