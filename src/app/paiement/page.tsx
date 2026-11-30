@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Script from 'next/script';
 import { Loader2, CheckCircle, XCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { isSupportedPaymentCountry } from '@/lib/payment/countries';
 import { useCart } from '@/hooks/use-cart';
 
 type PaymentState = 'loading' | 'redirecting' | 'ready_to_pay' | 'verifying' | 'success' | 'pending_confirmation' | 'failed' | 'error' | 'not_found';
@@ -88,7 +89,10 @@ function PaiementForm() {
   const searchParams = useSearchParams();
   const orderNumber = searchParams.get('order');
   const trackingToken = searchParams.get('token');
-  const country = searchParams.get('country') || 'BJ';
+  // BIZ-011/BIZ-012: le lien de paiement ne peut pas imposer un pays non
+  // supporté ; à défaut de paramètre valide, on retombe sur le Bénin.
+  const requestedCountry = (searchParams.get('country') || 'BJ').trim().toUpperCase();
+  const country = isSupportedPaymentCountry(requestedCountry) ? requestedCountry : '';
   const paymentMethod = searchParams.get('payment_method') || 'mobile_money';
   const retryUrl = orderNumber && trackingToken
     ? `/paiement?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}` +
@@ -102,6 +106,7 @@ function PaiementForm() {
   const [mockAmount, setMockAmount] = useState<number | null>(null);
   const [kkiapayScriptReady, setKkiapayScriptReady] = useState(false);
   const initiatedRef = useRef(false);
+  const paymentCountryRef = useRef<string>(country);
   const initiationIdempotencyKeyRef = useRef<string | null>(null);
   const successListenerRef = useRef(false);
   const verificationStartedRef = useRef(false);
@@ -111,6 +116,12 @@ function PaiementForm() {
   useEffect(() => {
     if (!orderNumber || !trackingToken) {
       setPaymentState('not_found');
+      return;
+    }
+
+    if (!country) {
+      setError('Le pays de paiement demandé n’est pas disponible.');
+      setPaymentState('error');
       return;
     }
 
@@ -128,21 +139,39 @@ function PaiementForm() {
           if (receiptError) {
             console.error('[PAYMENT_CONFIRMATION_POLL_ERROR]', receiptError.message);
           }
-          const receipt = data?.receipt;
-          if (
-            data?.success &&
+          const receipt = data?.receipt as {
+            status?: string;
+            payment_status?: string;
+            payment_model?: string;
+            country?: string;
+            amounts?: { paid?: number };
+          } | undefined;
+          const paymentStatus = receipt?.payment_status?.toLowerCase() || null;
+          const paymentFailed = Boolean(
             receipt &&
-            (['failed', 'cancelled', 'expired'].includes(receipt.status) ||
-              receipt.payment_status === 'failed')
-          ) {
+              (['failed', 'cancelled', 'expired', 'declined'].includes(String(receipt.status)) ||
+                receipt.payment_status === 'failed' ||
+                paymentStatus === 'declined' ||
+                paymentStatus === 'cancelled')
+          );
+          // Un paiement intégral refusé peut laisser la commande en
+          // pending_payment : le statut du paiement fait donc foi.
+          if (data?.success && receipt && paymentFailed) {
             setPaymentState('failed');
             return;
           }
+          const fullPaymentNotPaid = Boolean(
+            receipt &&
+              receipt.payment_model === 'full_payment' &&
+              receipt.payment_status &&
+              receipt.payment_status !== 'paid'
+          );
           if (
             data?.success &&
             receipt &&
+            !fullPaymentNotPaid &&
             (receipt.status === 'paid' || receipt.status === 'confirmed') &&
-            receipt.amounts?.paid > 0
+            (receipt.amounts?.paid ?? 0) > 0
           ) {
             window.location.href = `/recu?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}`;
             return;
@@ -167,6 +196,18 @@ function PaiementForm() {
     const initiate = async () => {
       try {
         initiationIdempotencyKeyRef.current ??= crypto.randomUUID();
+        // Le pays enregistré lors de la commande fait foi ; le paramètre
+        // d'URL n'est qu'un repli pour les commandes antérieures à la
+        // migration qui expose orders.country dans le reçu.
+        const { data: receiptData } = await supabase.rpc('get_order_receipt', {
+          p_order_number: orderNumber,
+          p_tracking_token: trackingToken,
+        });
+        const receipt = receiptData?.receipt as { country?: string } | undefined;
+        const resolvedCountry = isSupportedPaymentCountry(receipt?.country)
+          ? String(receipt?.country).toUpperCase()
+          : country;
+        paymentCountryRef.current = resolvedCountry;
         const response = await fetch('/api/payment/initiate', {
           method: 'POST',
           headers: {
@@ -176,7 +217,7 @@ function PaiementForm() {
           body: JSON.stringify({
             order_number: orderNumber,
             tracking_token: trackingToken,
-            country,
+            country: resolvedCountry,
             payment_method: paymentMethod,
           }),
         });
@@ -324,7 +365,7 @@ function PaiementForm() {
               body: JSON.stringify({
                 order_number: orderNumber,
                 tracking_token: trackingToken,
-                country,
+                country: paymentCountryRef.current || country,
                 payment_method: paymentMethod,
               }),
             })

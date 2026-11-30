@@ -117,7 +117,7 @@ export function orderConfirmationEmail(data: {
   const deliveryFee = Number(data.deliveryFee ?? 0);
   const total = Number(data.total ?? data.deposit + data.remaining + deliveryFee);
 
-  const subject = `Commande #${data.orderNumber} confirmée — Atémi`;
+  const subject = `Commande #${data.orderNumber} enregistrée — Atémi`;
   const html = `
 <!DOCTYPE html>
 <html>
@@ -125,7 +125,7 @@ export function orderConfirmationEmail(data: {
 <body style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#1A1919">
   <div style="text-align:center;margin-bottom:24px">
     <h1 style="font-size:24px;margin:0">Atémi</h1>
-    <p style="color:#666;margin:4px 0 0">Commande confirmée</p>
+    <p style="color:#666;margin:4px 0 0">Commande enregistrée</p>
   </div>
 
   <p>Bonjour <strong>${escapeHtml(data.customerName)}</strong>,</p>
@@ -138,7 +138,7 @@ export function orderConfirmationEmail(data: {
 
   <div style="background:#f9f9f9;padding:16px;border-radius:8px;margin:20px 0">
     ${deliveryFee > 0 ? `<p style="margin:0 0 8px"><strong>Frais de livraison :</strong> ${formatPrice(deliveryFee)}</p>` : ''}
-    <p style="margin:0"><strong>Montant total payé :</strong> ${formatPrice(total)}</p>
+    <p style="margin:0"><strong>Montant à payer :</strong> ${formatPrice(total)}</p>
   </div>
 
   ${data.deliveryAddress ? `<p><strong>Livraison :</strong> ${escapeHtml(data.deliveryAddress)}</p>` : ''}

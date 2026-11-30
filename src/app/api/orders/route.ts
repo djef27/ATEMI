@@ -8,6 +8,11 @@ import { checkoutCustomerFieldsSchema } from '@/lib/validations';
 import { getPaymentConfig } from '@/lib/payment/config';
 import { normalizeCity } from '@/lib/delivery-zones';
 import { isGeographicCountry } from '@/lib/geography-data';
+import {
+  getPaymentPhoneCountryCode,
+  isSupportedPaymentCountry,
+  resolvePaymentPhoneCountry,
+} from '@/lib/payment/countries';
 import { getOrderCreationError } from '@/lib/order-errors';
 import {
   checkIdempotencyKey,
@@ -91,6 +96,67 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'Veuillez choisir un pays valide.', field: 'country' },
         { status: 400 }
       );
+    }
+    if (!isSupportedPaymentCountry(data.country)) {
+      return NextResponse.json(
+        { success: false, error: 'Paiement indisponible pour ce pays.', field: 'country' },
+        { status: 400 }
+      );
+    }
+
+    // BIZ-010: validate the national length against the indicator actually
+    // supplied. Unsupported legacy indicators keep the historical generic
+    // validation; supported indicators (BJ/CI/TG) must match FedaPay formats.
+    const detectedPhoneCountry = getPaymentPhoneCountryCode(data.customer_phone);
+    let paymentCountry: string | null = null;
+    if (detectedPhoneCountry) {
+      const resolved = resolvePaymentPhoneCountry(data.customer_phone, detectedPhoneCountry);
+      if (!resolved) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Le numéro de téléphone ne correspond pas au format du pays sélectionné.',
+            field: 'customer_phone',
+          },
+          { status: 400 }
+        );
+      }
+      paymentCountry = resolved.country;
+    } else if (
+      !data.customer_phone.trim().startsWith('+') &&
+      isSupportedPaymentCountry(data.country)
+    ) {
+      const resolved = resolvePaymentPhoneCountry(data.customer_phone, data.country);
+      if (!resolved) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Le numéro de téléphone ne correspond pas au format du pays sélectionné.',
+            field: 'customer_phone',
+          },
+          { status: 400 }
+        );
+      }
+      paymentCountry = resolved.country;
+    } else {
+      paymentCountry = isSupportedPaymentCountry(data.country) ? data.country : null;
+    }
+
+    if (data.customer_whatsapp) {
+      const detectedWhatsappCountry = getPaymentPhoneCountryCode(data.customer_whatsapp);
+      if (
+        detectedWhatsappCountry &&
+        !resolvePaymentPhoneCountry(data.customer_whatsapp, detectedWhatsappCountry)
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Le numéro WhatsApp ne correspond pas au format du pays sélectionné.',
+            field: 'customer_whatsapp',
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // 3. Validate delivery fields based on delivery_required
@@ -235,6 +301,30 @@ export async function POST(request: NextRequest) {
         { success: false, error: failure.message },
         { status: failure.status }
       );
+    }
+
+    // BIZ-012: `orders.country` n'existe pas encore dans le schéma déployé.
+    // La migration préparée l'ajoutera ; en attendant, on trace le pays de
+    // paiement sur la colonne `payments.country` existante. Échec non bloquant
+    // pour la commande déjà créée.
+    if (
+      paymentCountry &&
+      rpcData &&
+      typeof rpcData === 'object' &&
+      'order_id' in rpcData &&
+      typeof rpcData.order_id === 'string'
+    ) {
+      try {
+        const { error: countryError } = await supabase
+          .from('payments')
+          .update({ country: paymentCountry })
+          .eq('order_id', rpcData.order_id);
+        if (countryError) {
+          console.error('[ORDER_PAYMENT_COUNTRY_ERROR]', countryError.message);
+        }
+      } catch (countryWriteError) {
+        console.error('[ORDER_PAYMENT_COUNTRY_ERROR]', countryWriteError);
+      }
     }
 
     // 6. Persist the idempotency response BEFORE the confirmation email: the

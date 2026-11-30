@@ -133,6 +133,9 @@ export default function SuiviPage() {
   };
 
   const displayToken = mode === 'token' ? tokenInput : (order as EmailLookupResult)?.tracking_token;
+  // BIZ-013: tant que le paiement n'est pas confirmé, le montant affiché est
+  // à régler, pas un montant déjà payé.
+  const awaitingPayment = order?.status === 'pending_payment';
 
   return (
     <main className="min-h-screen bg-[#FAFAF8]">
@@ -242,8 +245,20 @@ export default function SuiviPage() {
           )}
         </div>
 
+        <div role="status" aria-live="polite" className="sr-only">
+          {loading
+            ? 'Recherche de la commande en cours…'
+            : order
+              ? `Commande ${order.order_number} trouvée`
+              : ''}
+        </div>
+
         {error && (
-          <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700 mb-6">
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="p-4 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700 mb-6"
+          >
             {error}
           </div>
         )}
@@ -266,8 +281,12 @@ export default function SuiviPage() {
                   <p className="font-semibold text-gray-900">{formatPrice(order.total_amount)}</p>
                 </div>
                 <div>
-                  <span className="text-gray-500">Montant payé</span>
-                  <p className="font-semibold text-green-600">{formatPrice(order.deposit_amount)}</p>
+                  <span className="text-gray-500">
+                    {awaitingPayment ? 'Montant à payer' : 'Montant payé'}
+                  </span>
+                  <p className={`font-semibold ${awaitingPayment ? 'text-amber-700' : 'text-green-600'}`}>
+                    {formatPrice(order.deposit_amount)}
+                  </p>
                 </div>
                 <div>
                   <span className="text-gray-500">Livraison</span>

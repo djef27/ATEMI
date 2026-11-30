@@ -40,6 +40,10 @@ export async function POST(request: NextRequest) {
         .from('products')
         .select('id, name, stock')
         .eq('id', item.product_id)
+        // BIZ-018: aligner le pré-contrôle sur la RPC create_order, qui refuse
+        // les produits inactifs ou supprimés.
+        .eq('status', 'active')
+        .is('deleted_at', null)
         .single();
 
       if (error || !product) {
