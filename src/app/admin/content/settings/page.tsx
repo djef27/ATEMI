@@ -20,6 +20,18 @@ interface CostLimits {
   maxMonthlyGenerations: number;
 }
 
+type EnvStatus = Record<
+  'OPENAI_API_KEY' | 'ELEVENLABS_API_KEY' | 'TIKTOK_CLIENT_KEY' | 'FACEBOOK_APP_ID',
+  boolean
+>;
+
+const EMPTY_ENV_STATUS: EnvStatus = {
+  OPENAI_API_KEY: false,
+  ELEVENLABS_API_KEY: false,
+  TIKTOK_CLIENT_KEY: false,
+  FACEBOOK_APP_ID: false,
+};
+
 export default function SettingsPage() {
   const { showToast } = useToast();
   const [brand, setBrand] = useState<BrandConfig>({
@@ -39,9 +51,11 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [envStatus, setEnvStatus] = useState<EnvStatus>(EMPTY_ENV_STATUS);
 
   useEffect(() => {
     fetchSettings();
+    fetchEnvStatus();
   }, []);
 
   async function fetchSettings() {
@@ -56,6 +70,24 @@ export default function SettingsPage() {
       // ignore
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function fetchEnvStatus() {
+    try {
+      const res = await fetch('/api/admin/env-status');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success && data.data) {
+        setEnvStatus({
+          OPENAI_API_KEY: data.data.OPENAI_API_KEY === true,
+          ELEVENLABS_API_KEY: data.data.ELEVENLABS_API_KEY === true,
+          TIKTOK_CLIENT_KEY: data.data.TIKTOK_CLIENT_KEY === true,
+          FACEBOOK_APP_ID: data.data.FACEBOOK_APP_ID === true,
+        });
+      }
+    } catch {
+      // Keep every indicator inactive when the status cannot be fetched.
     }
   }
 
@@ -219,19 +251,19 @@ export default function SettingsPage() {
         <h3 className="font-medium text-[#1A1919] mb-4">Clés API (configurées via .env)</h3>
         <div className="space-y-2 text-sm">
           <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${process.env.OPENAI_API_KEY ? 'bg-green-500' : 'bg-gray-300'}`} />
+            <span className={`w-2 h-2 rounded-full ${envStatus.OPENAI_API_KEY ? 'bg-green-500' : 'bg-gray-300'}`} />
             <span className="text-gray-600">OpenAI (texte + images)</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${process.env.ELEVENLABS_API_KEY ? 'bg-green-500' : 'bg-gray-300'}`} />
+            <span className={`w-2 h-2 rounded-full ${envStatus.ELEVENLABS_API_KEY ? 'bg-green-500' : 'bg-gray-300'}`} />
             <span className="text-gray-600">ElevenLabs (voix)</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${process.env.TIKTOK_CLIENT_KEY ? 'bg-green-500' : 'bg-gray-300'}`} />
+            <span className={`w-2 h-2 rounded-full ${envStatus.TIKTOK_CLIENT_KEY ? 'bg-green-500' : 'bg-gray-300'}`} />
             <span className="text-gray-600">TikTok API</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${process.env.FACEBOOK_APP_ID ? 'bg-green-500' : 'bg-gray-300'}`} />
+            <span className={`w-2 h-2 rounded-full ${envStatus.FACEBOOK_APP_ID ? 'bg-green-500' : 'bg-gray-300'}`} />
             <span className="text-gray-600">Facebook/Instagram API</span>
           </div>
         </div>

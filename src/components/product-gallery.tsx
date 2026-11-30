@@ -74,7 +74,7 @@ export default function ProductGallery({ images, videos, productName }: ProductG
             <button
               key={`img-${idx}`}
               onClick={(e) => open(idx, e.currentTarget, 'image')}
-              className="aspect-square bg-white rounded-lg border border-primary-100 shadow-sm overflow-hidden relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              className="relative aspect-square overflow-hidden rounded-atemi-sm border border-atemi-sand bg-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
               aria-label={`Agrandir l'image ${idx + 1} de ${productName}`}
             >
               <Image
@@ -90,7 +90,7 @@ export default function ProductGallery({ images, videos, productName }: ProductG
             <button
               key={`vid-${idx}`}
               onClick={(e) => open(idx, e.currentTarget, 'video')}
-              className="aspect-square bg-white rounded-lg border border-primary-100 shadow-sm overflow-hidden relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              className="relative aspect-square overflow-hidden rounded-atemi-sm border border-atemi-sand bg-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
               aria-label={`Agrandir la vidéo ${idx + 1} de ${productName}`}
             >
               <video
@@ -117,102 +117,108 @@ export default function ProductGallery({ images, videos, productName }: ProductG
             onClick={close}
             aria-hidden="true"
           />
-          {/* Mobile menu panel - fixed, scrollable, with safe area support */}
+          {/* Lightbox dialog - full-screen on mobile, centered panel on desktop */}
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={`Galerie de ${productName}`}
             tabIndex={-1}
-            className="fixed inset-y-0 right-0 z-50 lg:hidden w-full max-w-sm bg-black/95 border-l border-white/10 flex flex-col overscroll-contain"
+            onClick={close}
+            className="fixed inset-0 z-[90] flex bg-black/95 overscroll-contain sm:items-center sm:justify-center sm:p-6 lg:p-10"
           >
-            {/* Sticky header with close button */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-0 bg-black/95 backdrop-blur-sm z-10">
-              <h2 className="text-sm font-semibold text-white">Galerie</h2>
-              <button
-                onClick={close}
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                aria-label="Fermer"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-full w-full max-w-sm flex-col border-l border-white/10 bg-black/95 sm:h-auto sm:max-h-full sm:max-w-3xl sm:rounded-2xl sm:border"
+            >
+              {/* Sticky header with close button */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-0 bg-black/95 backdrop-blur-sm z-10">
+                <h2 className="text-sm font-semibold text-white">Galerie</h2>
+                <button
+                  onClick={close}
+                  className="rounded-atemi-md p-2 text-gray-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta"
+                  aria-label="Fermer"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
 
-            {/* Scrollable content area - uses dynamic viewport height for mobile browsers */}
-            <nav className="flex-1 overflow-y-auto overscroll-contain py-4 space-y-1 pb-safe max-h-[calc(100dvh-4rem)]">
-              {/* Media display */}
-              <div className="relative w-full max-w-3xl aspect-square mx-4" onClick={(e) => e.stopPropagation()}>
-                {selectedMediaType === 'image' ? (
+              {/* Scrollable content area - uses dynamic viewport height for mobile browsers */}
+              <nav className="flex-1 overflow-y-auto overscroll-contain py-4 space-y-1 pb-safe max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-3rem)]">
+                {/* Media display */}
+                <div className="relative w-full max-w-3xl aspect-square mx-4 sm:mx-auto" onClick={(e) => e.stopPropagation()}>
+                  {selectedMediaType === 'image' ? (
+                    <>
+                      <Image
+                        src={allMedia[selectedIndex].image_url}
+                        alt={allMedia[selectedIndex].alt_text || productName}
+                        fill
+                        sizes="100vw"
+                        className="object-contain"
+                        priority
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <video
+                        src={allMedia[selectedIndex].image_url}
+                        controls
+                        playsInline
+                        className="w-full h-full object-contain"
+                        autoPlay
+                      />
+                    </>
+                  )}
+                </div>
+
+                {/* Navigation arrows */}
+                {allMedia.length > 1 && (
                   <>
-                    <Image
-                      src={allMedia[selectedIndex].image_url}
-                      alt={allMedia[selectedIndex].alt_text || productName}
-                      fill
-                      sizes="100vw"
-                      className="object-contain"
-                      priority
-                    />
-                  </>
-                ) : (
-                  <>
-                    <video
-                      src={allMedia[selectedIndex].image_url}
-                      controls
-                      playsInline
-                      className="w-full h-full object-contain"
-                      autoPlay
-                    />
+                    <button
+                      onClick={(e) => { e.stopPropagation(); prev(); }}
+                      className="absolute left-4 top-1/2 -translate-y-1/2 p-2 text-white/70 hover:text-white z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
+                      aria-label="Média précédent"
+                    >
+                      <ChevronLeft className="w-8 h-8" aria-hidden="true" />
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); next(); }}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 p-2 text-white/70 hover:text-white z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
+                      aria-label="Média suivant"
+                    >
+                      <ChevronRight className="w-8 h-8" aria-hidden="true" />
+                    </button>
                   </>
                 )}
-              </div>
 
-              {/* Navigation arrows */}
-              {allMedia.length > 1 && (
-                <>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); prev(); }}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 p-2 text-white/70 hover:text-white z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
-                    aria-label="Média précédent"
-                  >
-                    <ChevronLeft className="w-8 h-8" aria-hidden="true" />
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); next(); }}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 p-2 text-white/70 hover:text-white z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
-                    aria-label="Média suivant"
-                  >
-                    <ChevronRight className="w-8 h-8" aria-hidden="true" />
-                  </button>
-                </>
-              )}
-
-              {/* Media type indicator */}
-              <div className="absolute top-4 left-4 z-10">
-                <span className={`px-2 py-1 rounded-full text-xs font-medium ${selectedMediaType === 'image' ? 'bg-blue-600' : 'bg-purple-600'} text-white`}>
-                  {selectedMediaType === 'image' ? 'Image' : 'Vidéo'}
-                </span>
-              </div>
-
-              {/* Indicators */}
-              {allMedia.length > 1 && (
-                <div className="absolute bottom-4 flex gap-2" role="tablist" aria-label="Choisir un média">
-                  {allMedia.map((_, idx) => (
-                    <button
-                      key={idx}
-                      onClick={(e) => { e.stopPropagation(); setSelectedIndex(idx); setSelectedMediaType(allMedia[idx].media_type); }}
-                      className={`w-2 h-2 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/0 ${
-                        idx === selectedIndex ? 'bg-white' : 'bg-white/40'
-                      }`}
-                      aria-label={`Média ${idx + 1}`}
-                      aria-current={idx === selectedIndex}
-                    />
-                  ))}
+                {/* Media type indicator */}
+                <div className="absolute top-4 left-4 z-10">
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${selectedMediaType === 'image' ? 'bg-blue-600' : 'bg-purple-600'} text-white`}>
+                    {selectedMediaType === 'image' ? 'Image' : 'Vidéo'}
+                  </span>
                 </div>
-              )}
 
-              {/* Safe area bottom padding for iOS home indicator */}
-              <div className="pb-safe h-4" aria-hidden="true" />
-            </nav>
+                {/* Indicators */}
+                {allMedia.length > 1 && (
+                  <div className="absolute bottom-4 flex gap-2" role="tablist" aria-label="Choisir un média">
+                    {allMedia.map((_, idx) => (
+                      <button
+                        key={idx}
+                        onClick={(e) => { e.stopPropagation(); setSelectedIndex(idx); setSelectedMediaType(allMedia[idx].media_type); }}
+                        className={`w-2 h-2 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/0 ${
+                          idx === selectedIndex ? 'bg-white' : 'bg-white/40'
+                        }`}
+                        aria-label={`Média ${idx + 1}`}
+                        aria-current={idx === selectedIndex}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* Safe area bottom padding for iOS home indicator */}
+                <div className="pb-safe h-4" aria-hidden="true" />
+              </nav>
+            </div>
           </div>
         </>
       )}
