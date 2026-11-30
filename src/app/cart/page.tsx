@@ -1,36 +1,38 @@
 'use client';
 
+import { useMemo, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from '@/hooks/use-cart';
 import { useHydratedCart } from '@/stores/cart';
 import CartItemRow from '@/components/cart-item-row';
 import Breadcrumbs from '@/components/breadcrumbs';
-import { ShoppingBag, ArrowLeft, Store } from 'lucide-react';
+import { ArrowLeft, Loader2, Trash2 } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
-import type { CartItem } from '@/types';
-import { Loader2 } from 'lucide-react';
-
-function groupByVendor(items: CartItem[]): Map<string, CartItem[]> {
-  const groups = new Map<string, CartItem[]>();
-  for (const item of items) {
-    const key = item.vendor_name || 'Autre vendeur';
-    const list = groups.get(key) || [];
-    list.push(item);
-    groups.set(key, list);
-  }
-  return groups;
-}
 
 export default function CartPage() {
   const { items: cartItems, itemCount, hydrated } = useHydratedCart();
   const { getSubtotal, clearCart } = useCart();
-  const subtotal = getSubtotal();
+  const [retryCount, setRetryCount] = useState(0);
+  const { subtotal, totalError } = useMemo(() => {
+    try {
+      if (!Array.isArray(cartItems)) {
+        throw new Error('Panier invalide');
+      }
+      // Le compteur de tentative force le recalcul sans modifier le montant.
+      void retryCount;
+      return { subtotal: getSubtotal(), totalError: false };
+    } catch {
+      return { subtotal: 0, totalError: true };
+    }
+  }, [getSubtotal, cartItems, retryCount]);
 
   if (!hydrated) {
     return (
-      <main className="min-h-screen bg-[#FAFAF8]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center">
-          <Loader2 className="w-8 h-8 text-primary-600 animate-spin mx-auto" />
+      <main className="flex min-h-[60vh] items-center justify-center bg-atemi-ivory">
+        <div role="status" aria-live="polite" className="flex items-center justify-center">
+          <Loader2 className="size-8 animate-spin text-atemi-charcoal" aria-hidden="true" />
+          <span className="sr-only">Chargement du panier…</span>
         </div>
       </main>
     );
@@ -38,21 +40,76 @@ export default function CartPage() {
 
   if (cartItems.length === 0) {
     return (
-      <main className="min-h-screen bg-[#FAFAF8]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16">
-          <div className="text-center">
-            <div className="w-16 h-16 rounded-full bg-primary-100 flex items-center justify-center mx-auto mb-4">
-              <ShoppingBag className="w-8 h-8 text-primary-400" />
+      <main className="min-h-screen bg-atemi-ivory font-atemiBody">
+        <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
+          <Breadcrumbs items={[{ label: 'Panier' }]} />
+        </div>
+        <section role="status" aria-live="polite" className="mx-auto max-w-7xl px-4 pb-16 pt-2 sm:px-6">
+          <div className="grid items-center gap-8 overflow-hidden rounded-atemi-xl border border-atemi-sand/70 bg-white shadow-atemi-card lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
+            <div className="relative min-h-[220px] bg-atemi-sand/45 sm:min-h-[320px] lg:min-h-[420px]">
+              <Image
+                src="/images/editorial/empty-cart.svg"
+                alt="Illustration d’un panier vide"
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 45vw"
+                className="object-cover"
+              />
             </div>
-            <h1 className="font-serif text-2xl font-bold text-[#1A1919] mb-2">Votre panier est vide</h1>
-            <p className="text-gray-600 mb-6">
-              Parcourez le catalogue.
-            </p>
+            <div className="px-6 py-10 sm:px-10 sm:py-12">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-atemi-terracotta-text">
+                Votre sélection
+              </p>
+              <h1 className="mt-3 font-atemiDisplay text-3xl font-semibold tracking-tight text-atemi-charcoal sm:text-4xl">
+                Votre panier est vide
+              </h1>
+              <p className="mt-3 max-w-md text-sm leading-7 text-atemi-muted sm:text-base">
+                Parcourez le catalogue et découvrez les créations de nos vendeurs. Vos pièces préférées vous attendent.
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Link
+                  href="/products"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-atemi-pill bg-atemi-charcoal px-6 py-3 font-semibold text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+                >
+                  <ArrowLeft className="size-4" aria-hidden="true" />
+                  Voir le catalogue
+                </Link>
+                <Link
+                  href="/"
+                  className="inline-flex min-h-12 items-center justify-center rounded-atemi-pill border border-atemi-sand bg-white px-6 py-3 font-medium text-atemi-charcoal transition-colors hover:bg-atemi-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+                >
+                  Découvrir Atémi
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (totalError) {
+    return (
+      <main className="flex min-h-[60vh] items-center justify-center bg-atemi-ivory px-4">
+        <div role="alert" className="max-w-md rounded-atemi-xl border border-atemi-sand bg-white p-8 text-center shadow-atemi-card">
+          <h1 className="mb-3 font-atemiDisplay text-2xl font-semibold text-atemi-charcoal">
+            Impossible d’afficher le panier
+          </h1>
+          <p className="mb-6 text-sm text-atemi-muted">
+            Les articles du panier n’ont pas pu être calculés. Veuillez réessayer.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setRetryCount((count) => count + 1)}
+              className="inline-flex min-h-12 items-center justify-center rounded-atemi-pill bg-atemi-charcoal px-6 py-3 font-semibold text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+            >
+              Réessayer
+            </button>
             <Link
               href="/products"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800 transition-colors"
+              className="inline-flex min-h-12 items-center justify-center rounded-atemi-pill border border-atemi-sand bg-white px-6 py-3 font-medium text-atemi-charcoal transition-colors hover:bg-atemi-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
             >
-              <ArrowLeft className="w-4 h-4" />
               Voir le catalogue
             </Link>
           </div>
@@ -62,68 +119,82 @@ export default function CartPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#FAFAF8]">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+    <main className="min-h-screen bg-atemi-ivory font-atemiBody">
+      <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
         <Breadcrumbs items={[{ label: 'Panier' }]} />
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="font-serif text-2xl font-bold text-[#1A1919]">
-            Panier ({itemCount} article{itemCount > 1 ? 's' : ''})
-          </h1>
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-atemi-terracotta-text">
+              Votre sélection
+            </p>
+            <h1 className="mt-2 font-atemiDisplay text-3xl font-semibold tracking-tight text-atemi-charcoal sm:text-4xl">
+              Panier <span className="text-atemi-muted">({itemCount} article{itemCount > 1 ? 's' : ''})</span>
+            </h1>
+          </div>
           <button
+            type="button"
             onClick={() => {
               if (window.confirm('Voulez-vous vraiment vider votre panier ?')) clearCart();
             }}
-            className="rounded-sm text-sm text-rose-600 hover:text-rose-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            className="inline-flex min-h-10 items-center gap-2 rounded-atemi-pill border border-atemi-sand bg-white px-4 py-2 text-sm text-atemi-muted transition-colors hover:border-atemi-terracotta/40 hover:text-atemi-terracotta-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
           >
+            <Trash2 className="size-4" aria-hidden="true" />
             Vider le panier
           </button>
         </div>
+      </div>
 
-        <div className="space-y-6 mb-8">
-          {Array.from(groupByVendor(cartItems).entries()).map(([vendorName, vendorItems]) => (
-            <div key={vendorName}>
-              <div className="flex items-center gap-2 mb-3">
-                <Store className="w-4 h-4 text-primary-500" />
-                <h3 className="text-sm font-medium text-[#1A1919]">{vendorName}</h3>
+      <div className="mx-auto grid max-w-7xl items-start gap-6 px-4 pb-16 sm:px-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(19rem,0.8fr)] lg:gap-8">
+        <section aria-label="Articles du panier" className="overflow-hidden rounded-atemi-xl border border-atemi-sand/70 bg-white shadow-atemi-card">
+          <div className="divide-y divide-atemi-sand/60">
+            {cartItems.map((item) => (
+              <CartItemRow key={item.product_id} item={item} />
+            ))}
+          </div>
+        </section>
+
+        <aside className="lg:sticky lg:top-24" aria-label="Résumé du panier">
+          <div className="rounded-atemi-xl border border-atemi-sand bg-atemi-sand/45 p-5 shadow-atemi-card sm:p-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-atemi-terracotta-text">
+              En un regard
+            </p>
+            <h2 className="mb-6 mt-1 font-atemiDisplay text-xl font-semibold text-atemi-charcoal">Résumé</h2>
+
+            <div className="space-y-4 text-sm">
+              <div className="flex justify-between gap-4">
+                <span className="text-atemi-muted">Sous-total produits</span>
+                <span className="font-medium text-atemi-charcoal">{formatPrice(subtotal)}</span>
               </div>
-              <div className="space-y-3">
-                {vendorItems.map((item) => (
-                  <CartItemRow key={item.product_id} item={item} />
-                ))}
+              <div className="flex justify-between gap-4">
+                <span className="text-atemi-muted">Frais de livraison</span>
+                <span className="text-right text-atemi-muted">Calculés à l’étape suivante</span>
+              </div>
+              <div className="flex justify-between gap-4 border-t border-atemi-sand pt-4">
+                <span className="font-semibold text-atemi-charcoal">Total à payer intégralement</span>
+                <span className="text-lg font-bold text-atemi-charcoal">{formatPrice(subtotal)}</span>
               </div>
             </div>
-          ))}
-        </div>
 
-        <div className="bg-white rounded-2xl border border-primary-100 p-6 shadow-sm">
-          <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-4">Résumé</h2>
+            <p className="mt-4 text-xs leading-5 text-atemi-muted">
+              Le montant exact de la livraison dépend de votre destination et sera confirmé avant le paiement.
+            </p>
 
-          <div className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-600">Sous-total produits</span>
-              <span className="font-medium text-[#1A1919]">{formatPrice(subtotal)}</span>
-            </div>
-            <div className="border-t border-primary-100 pt-3 flex justify-between">
-              <span className="font-semibold text-[#1A1919]">Total à payer intégralement</span>
-              <span className="font-bold text-lg text-[#1A1919]">{formatPrice(subtotal)}</span>
+            <div className="mt-6 space-y-3">
+              <Link
+                href="/checkout"
+                className="flex min-h-12 w-full items-center justify-center rounded-atemi-pill bg-atemi-charcoal px-5 py-3.5 text-center font-semibold text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+              >
+                Passer la commande
+              </Link>
+              <Link
+                href="/products"
+                className="flex min-h-11 w-full items-center justify-center rounded-atemi-pill border border-atemi-sand bg-white px-5 py-3 text-center font-medium text-atemi-charcoal transition-colors hover:bg-atemi-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+              >
+                Continuer les achats
+              </Link>
             </div>
           </div>
-
-          <div className="mt-6 space-y-3">
-            <Link
-              href="/checkout"
-              className="block w-full py-3 px-4 rounded-lg bg-primary-900 text-white text-center font-medium hover:bg-primary-800 transition-colors"
-            >
-              Passer la commande
-            </Link>
-            <Link
-              href="/products"
-              className="block w-full py-3 px-4 rounded-lg border border-primary-200 text-primary-900 text-center font-medium hover:bg-primary-50 transition-colors"
-            >
-              Continuer les achats
-            </Link>
-          </div>
-        </div>
+        </aside>
       </div>
     </main>
   );

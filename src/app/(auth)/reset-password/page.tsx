@@ -12,6 +12,7 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<'password' | 'confirm' | null>(null);
   const [ready, setReady] = useState(false);
   const router = useRouter();
 
@@ -37,13 +38,16 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setErrorField(null);
 
     if (password.length < 6) {
       setError('Le mot de passe doit contenir au moins 6 caractères');
+      setErrorField('password');
       return;
     }
     if (password !== confirmPassword) {
       setError('Les mots de passe ne correspondent pas');
+      setErrorField('confirm');
       return;
     }
 
@@ -55,6 +59,7 @@ export default function ResetPasswordPage() {
 
       if (updateError) {
         setError('Erreur lors de la mise à jour. Le lien a peut-être expiré.');
+        setErrorField('password');
       } else {
         setSuccess(true);
         setTimeout(() => router.push('/login'), 3000);
@@ -69,8 +74,9 @@ export default function ResetPasswordPage() {
   if (!ready && !success) {
     return (
       <main className="min-h-screen bg-[#FAFAF8] flex items-center justify-center px-4">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 text-primary-600 animate-spin mx-auto mb-4" />
+        <div className="text-center" role="status" aria-live="polite">
+          <Loader2 className="w-8 h-8 text-primary-600 animate-spin mx-auto mb-4" aria-hidden="true" />
+          <span className="sr-only">Chargement du mot de passe…</span>
           <p className="text-gray-600">Chargement...</p>
         </div>
       </main>
@@ -98,7 +104,7 @@ export default function ResetPasswordPage() {
               <p className="text-sm text-gray-600 mb-6">Choisissez un nouveau mot de passe pour votre compte.</p>
 
               {error && (
-                <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">{error}</div>
+                <div id="reset-error" role="alert" className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">{error}</div>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -112,6 +118,8 @@ export default function ResetPasswordPage() {
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
+                      aria-invalid={errorField === 'password' ? 'true' : undefined}
+                      aria-describedby={errorField === 'password' ? 'reset-error' : undefined}
                       className="w-full pl-10 pr-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
                       placeholder="Minimum 6 caractères"
                     />
@@ -128,6 +136,8 @@ export default function ResetPasswordPage() {
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
+                      aria-invalid={errorField === 'confirm' ? 'true' : undefined}
+                      aria-describedby={errorField === 'confirm' ? 'reset-error' : undefined}
                       className="w-full pl-10 pr-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
                       placeholder="Retapez le mot de passe"
                     />

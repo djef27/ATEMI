@@ -174,7 +174,7 @@ export default function RecuPage() {
         </div>
 
         {error && (
-          <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800 mb-6 print:hidden">
+          <div role="alert" className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800 mb-6 print:hidden">
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                 <span className="text-amber-600 font-bold text-sm">!</span>

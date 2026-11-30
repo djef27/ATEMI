@@ -162,8 +162,9 @@ function ConfirmationContent() {
 export default function ConfirmationPage() {
   return (
     <Suspense fallback={
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
+      <div role="status" aria-live="polite" className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 text-primary-600 animate-spin" aria-hidden="true" />
+        <span className="sr-only">Chargement de la confirmation…</span>
       </div>
     }>
       <ConfirmationContent />

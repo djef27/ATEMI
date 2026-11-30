@@ -15,6 +15,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<'email' | 'password' | 'confirmPassword' | null>(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const supabase = createClient();
@@ -22,14 +23,17 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setErrorField(null);
 
     if (password !== confirmPassword) {
       setError('Les mots de passe ne correspondent pas');
+      setErrorField('confirmPassword');
       return;
     }
 
     if (password.length < 6) {
       setError('Le mot de passe doit contenir au moins 6 caractères');
+      setErrorField('password');
       return;
     }
 
@@ -51,6 +55,7 @@ export default function RegisterPage() {
       setError(authError.message === 'User already registered'
         ? 'Un compte existe déjà avec cet email'
         : 'Une erreur est survenue lors de l\'inscription');
+      setErrorField('email');
       setLoading(false);
       return;
     }
@@ -90,7 +95,7 @@ export default function RegisterPage() {
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+            <div id="register-error" role="alert" className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
               {error}
             </div>
           )}
@@ -137,6 +142,8 @@ export default function RegisterPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={errorField === 'email' ? 'true' : undefined}
+                aria-describedby={errorField === 'email' ? 'register-error' : undefined}
                 className="w-full px-4 py-3 rounded-lg border border-primary-200 text-gray-900 placeholder-gray-400 focus-visible:outline-none                 focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:border-transparent transition-colors"
                 placeholder="vous@exemple.com"
               />
@@ -148,7 +155,6 @@ export default function RegisterPage() {
               </label>
               <PhoneInput
                 id="phone"
-                label="Téléphone"
                 value={phone}
                 onChange={(val, c) => { setPhone(val); setPhoneCountry(c); }}
                 country={phoneCountry?.code}
@@ -168,6 +174,8 @@ export default function RegisterPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={errorField === 'password' ? 'true' : undefined}
+                aria-describedby={errorField === 'password' ? 'register-error' : undefined}
                 className="w-full px-4 py-3 rounded-lg border border-primary-200 text-gray-900 placeholder-gray-400 focus-visible:outline-none                 focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:border-transparent transition-colors"
                 placeholder="Au moins 6 caractères"
               />
@@ -183,6 +191,8 @@ export default function RegisterPage() {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
+                aria-invalid={errorField === 'confirmPassword' ? 'true' : undefined}
+                aria-describedby={errorField === 'confirmPassword' ? 'register-error' : undefined}
                 className="w-full px-4 py-3 rounded-lg border border-primary-200 text-gray-900 placeholder-gray-400 focus-visible:outline-none                 focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:border-transparent transition-colors"
                 placeholder="Retapez le mot de passe"
               />

@@ -2,51 +2,171 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Fonts are loaded via a stylesheet in layout.tsx (offline-safe build). */
+  --font-atemi-display: 'Manrope';
+  --font-atemi-body: 'Inter';
+
+  /* Legacy alias kept for compatibility: the ATEMI palette no longer uses green. */
+  --atemi-forest: #252a27;
+  --atemi-forest-rgb: 37 42 39;
+  --atemi-ivory: #f7f5ef;
+  --atemi-ivory-rgb: 247 245 239;
+  --atemi-terracotta: #d97757;
+  --atemi-terracotta-rgb: 217 119 87;
+  --atemi-terracotta-text: #a64f36;
+  --atemi-terracotta-text-rgb: 166 79 54;
+  --atemi-sand: #e9e0d2;
+  --atemi-sand-rgb: 233 224 210;
+  --atemi-charcoal: #252a27;
+  --atemi-charcoal-rgb: 37 42 39;
+  --atemi-muted: #626963;
+  --atemi-muted-rgb: 98 105 99;
+  --atemi-white: #ffffff;
+  --atemi-white-rgb: 255 255 255;
+  --atemi-success: #166534;
+  --atemi-success-rgb: 22 101 52;
+  --atemi-success-surface: #dcfce7;
+  --atemi-success-surface-rgb: 220 252 231;
+  --atemi-error: #b42318;
+  --atemi-error-rgb: 180 35 24;
+  --atemi-error-surface: #fef2f2;
+  --atemi-error-surface-rgb: 254 242 242;
+  --atemi-warning: #854d0e;
+  --atemi-warning-rgb: 133 77 14;
+  --atemi-warning-surface: #fef3c7;
+  --atemi-warning-surface-rgb: 254 243 199;
+  --atemi-info: #1d4ed8;
+  --atemi-info-rgb: 29 78 216;
+  --atemi-info-surface: #eff6ff;
+  --atemi-info-surface-rgb: 239 246 255;
+
+  --atemi-space-1: 0.25rem;
+  --atemi-space-2: 0.5rem;
+  --atemi-space-3: 0.75rem;
+  --atemi-space-4: 1rem;
+  --atemi-space-5: 1.25rem;
+  --atemi-space-6: 1.5rem;
+  --atemi-space-8: 2rem;
+  --atemi-space-10: 2.5rem;
+  --atemi-space-12: 3rem;
+  --atemi-space-16: 4rem;
+
+  --atemi-radius-sm: 0.5rem;
+  --atemi-radius-md: 0.75rem;
+  --atemi-radius-lg: 1rem;
+  --atemi-radius-xl: 1.5rem;
+  --atemi-radius-pill: 9999px;
+
+  --atemi-shadow-card: 0 2px 12px rgb(37 42 39 / 8%);
+  --atemi-shadow-overlay: 0 16px 48px rgb(37 42 39 / 20%);
+
+  --atemi-z-header: 40;
+  --atemi-z-overlay: 80;
+  --atemi-z-toast: 100;
+
+  --atemi-motion-fast: 150ms;
+  --atemi-motion-base: 200ms;
+}
+
+.atemi-dialog::backdrop {
+  background-color: rgb(37 42 39 / 60%);
+}
+
+.atemi-legal-content h2 {
+  color: var(--atemi-charcoal);
+  font-family: var(--font-atemi-display, Manrope), Georgia, serif;
+}
+
+.atemi-legal-content p,
+.atemi-legal-content li {
+  color: var(--atemi-muted);
+}
+
+.atemi-phone-input > label {
+  color: var(--atemi-charcoal);
+}
+
+.atemi-phone-input input[type='tel'],
+.atemi-phone-input input[type='search'] {
+  border-color: var(--atemi-sand);
+  color: var(--atemi-charcoal);
+}
+
+.atemi-phone-input input[type='search'] {
+  background-color: var(--atemi-ivory);
+}
+
+.atemi-phone-input input[type='tel']:focus-visible,
+.atemi-phone-input input[type='search']:focus-visible {
+  border-color: var(--atemi-charcoal);
+  box-shadow: 0 0 0 2px rgb(var(--atemi-charcoal-rgb) / 18%);
+  outline: none;
+}
+
+.atemi-phone-input input[type='tel'][aria-invalid='true'] {
+  border-color: var(--atemi-error);
+}
+
+.atemi-phone-input .absolute.left-0.top-0.bottom-0 {
+  border-color: var(--atemi-sand);
+  background-color: var(--atemi-ivory);
+}
+
+.atemi-phone-input button[aria-selected='true'] {
+  background-color: rgb(var(--atemi-terracotta-rgb) / 15%);
+  color: var(--atemi-charcoal);
+}
+
+.atemi-phone-input button[aria-selected='false']:hover {
+  background-color: var(--atemi-ivory);
+}
+
 @layer base {
   body {
-    @apply text-[#1A1919] antialiased bg-[#FAFAF8];
+    @apply text-atemi-charcoal antialiased bg-atemi-ivory;
   }
 
   ::selection {
-    @apply bg-primary-200 text-primary-900;
+    @apply bg-atemi-sand text-atemi-charcoal;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-serif;
+    @apply font-atemiDisplay;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+    @apply px-6 py-3 rounded-atemi-pill bg-atemi-charcoal text-atemi-ivory font-medium hover:bg-atemi-charcoal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal/30 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
   }
 
   .btn-secondary {
-    @apply px-6 py-3 rounded-lg border border-primary-300 text-primary-900 font-medium hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+    @apply px-6 py-3 rounded-atemi-pill border border-atemi-sand bg-white text-atemi-charcoal font-medium hover:bg-atemi-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
   }
 
   .btn-accent {
-    @apply px-6 py-3 rounded-lg bg-rose-500 text-white font-medium hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+    @apply px-6 py-3 rounded-atemi-pill bg-atemi-terracotta text-atemi-charcoal font-medium hover:bg-atemi-terracotta-text hover:text-atemi-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
   }
 
   .input-base {
-    @apply w-full px-4 py-3 rounded-lg border border-primary-200 bg-white text-[#1A1919] placeholder-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:border-transparent transition-colors;
+    @apply w-full px-4 py-3 rounded-atemi-md border border-atemi-sand bg-white text-atemi-charcoal placeholder:text-atemi-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/30 focus-visible:border-transparent transition-colors;
   }
 
   .card {
-    @apply bg-white rounded-2xl border border-primary-100 shadow-sm;
+    @apply bg-white rounded-atemi-lg border border-atemi-sand/70 shadow-atemi-card;
   }
 
   .card-hover {
-    @apply bg-white rounded-2xl border border-primary-100 shadow-sm hover:shadow-md transition-shadow;
+    @apply bg-white rounded-atemi-lg border border-atemi-sand/70 shadow-atemi-card hover:shadow-atemi-overlay transition-shadow;
   }
 
   .section-heading {
-    @apply font-serif text-3xl sm:text-4xl font-bold text-[#1A1919] tracking-tight;
+    @apply font-atemiDisplay text-3xl sm:text-4xl font-semibold text-atemi-charcoal tracking-tight;
   }
 
   .tagline {
-    @apply text-xs font-medium tracking-widest uppercase text-primary-700;
+    @apply text-xs font-semibold tracking-[0.2em] uppercase text-atemi-terracotta-text;
   }
 }
 
@@ -146,6 +266,17 @@
   }
   .animate-float {
     animation: subtle-float 6s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

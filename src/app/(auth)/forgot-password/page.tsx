@@ -62,7 +62,7 @@ export default function ForgotPasswordPage() {
               </p>
 
               {error && (
-                <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">{error}</div>
+                <div role="alert" className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">{error}</div>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">

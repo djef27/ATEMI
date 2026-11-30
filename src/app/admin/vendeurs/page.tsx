@@ -215,8 +215,9 @@ export default function AdminVendeursPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
+      <div role="status" aria-live="polite" className="flex items-center justify-center py-20">
+        <Loader2 aria-hidden="true" className="w-8 h-8 text-primary-600 animate-spin" />
+        <span className="sr-only">Chargement des vendeurs…</span>
       </div>
     );
   }
