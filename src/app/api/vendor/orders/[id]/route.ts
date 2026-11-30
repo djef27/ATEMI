@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireVendorAuth, isAllowedOrigin } from '@/lib/auth-helpers';
+import { checkRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
+import { getClientIp } from '@/lib/request';
 import { VENDOR_UPDATEABLE_STATUSES, isOrderStatusTerminal } from '@/lib/order-status';
 import type { OrderStatus } from '@/types';
 
@@ -30,6 +32,17 @@ export async function PATCH(
 
     const auth = await requireVendorAuth(request);
     if ('error' in auth) return auth.error;
+
+    const rl = await checkRateLimit(
+      auth.vendorId || `admin:${getClientIp(request)}`,
+      RATE_LIMIT_CONFIGS.vendorProductMutation
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Trop de requêtes. Réessayez dans ${Math.ceil(rl.retryAfterMs / 1000)}s` },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(rl.retryAfterMs / 1000)) } }
+      );
+    }
 
     const { id } = await params;
 

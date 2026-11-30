@@ -7,18 +7,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withContentAdminAuth } from '@/lib/ai-engine/config/feature-flag';
 import { runPipeline, getPipelineStatus } from '@/lib/ai-engine/pipeline/media-pipeline';
+import { z } from 'zod';
+
+const productIdSchema = z.string().uuid('productId invalide');
+const pipelineBodySchema = z.object({ productId: productIdSchema }).strict();
+const pipelineQuerySchema = z.object({ productId: productIdSchema }).strict();
 
 export const POST = withContentAdminAuth(async (request: NextRequest) => {
   try {
-    const body = await request.json();
-    const { productId } = body;
-
-    if (!productId) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
       return NextResponse.json(
         { success: false, error: 'productId requis' },
         { status: 400 }
       );
     }
+
+    const parsed = pipelineBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: 'productId requis' },
+        { status: 400 }
+      );
+    }
+    const { productId } = parsed.data;
 
     // Run pipeline asynchronously (would use job queue in production)
     const result = await runPipeline(productId);
@@ -39,14 +53,14 @@ export const POST = withContentAdminAuth(async (request: NextRequest) => {
 export const GET = withContentAdminAuth(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
-    const productId = searchParams.get('productId');
-
-    if (!productId) {
+    const parsed = pipelineQuerySchema.safeParse(Object.fromEntries(searchParams));
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: 'productId requis' },
         { status: 400 }
       );
     }
+    const { productId } = parsed.data;
 
     const status = await getPipelineStatus(productId);
 

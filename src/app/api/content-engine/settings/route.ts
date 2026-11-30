@@ -10,6 +10,33 @@ import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { loadBrandConfig, saveBrandConfig } from '@/lib/ai-engine/config/brand-config';
 import { getCostSummary, updateLimits } from '@/lib/ai-engine/cost/cost-tracker';
 import { getAIRouter } from '@/lib/ai-engine/router/ai-router';
+import { z } from 'zod';
+
+const colorSchema = z.string().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Couleur invalide');
+
+const brandConfigSchema = z.object({
+  brandName: z.string().min(1).max(100),
+  primaryColor: colorSchema,
+  secondaryColor: colorSchema,
+  accentColor: colorSchema,
+  defaultLanguage: z.string().min(2).max(10),
+  defaultCTA: z.string().min(1).max(200),
+  logoUrl: z.string().url().max(2000).optional(),
+  watermarkUrl: z.string().url().max(2000).optional(),
+  fontFamily: z.string().max(100).optional(),
+}).strict().partial();
+
+const costLimitsSchema = z.object({
+  maxDailyCost: z.number().finite().min(0).max(1_000_000),
+  maxMonthlyCost: z.number().finite().min(0).max(10_000_000),
+  maxDailyGenerations: z.number().int().min(0).max(100_000),
+  maxMonthlyGenerations: z.number().int().min(0).max(1_000_000),
+}).strict().partial();
+
+const settingsUpdateSchema = z.object({
+  brand: brandConfigSchema.optional(),
+  limits: costLimitsSchema.optional(),
+}).strict();
 
 export const GET = withContentAdminAuth(async (request: NextRequest) => {
   try {
@@ -37,8 +64,19 @@ export const GET = withContentAdminAuth(async (request: NextRequest) => {
 
 export const PUT = withContentAdminAuth(async (request: NextRequest) => {
   try {
-    const body = await request.json();
-    const { brand, limits } = body;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ success: false, error: 'Body invalide' }, { status: 400 });
+    }
+
+    const parsed = settingsUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: 'Données invalides' }, { status: 400 });
+    }
+
+    const { brand, limits } = parsed.data;
 
     if (brand) {
       await saveBrandConfig(brand);

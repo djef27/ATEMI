@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminAuth, isAllowedOrigin } from '@/lib/auth-helpers';
+import { withAdminAuth } from '@/lib/auth-helpers';
 import { z } from 'zod';
 
 const vendorUpdateSchema = z.object({
@@ -25,25 +25,21 @@ const vendorUpdateSchema = z.object({
   status: z.enum(['active', 'inactive', 'suspended']).optional(),
 });
 
+// Sécurité: withAdminAuth centralise le contrôle d'origine, l'authentification
+// administrateur (auparavant requireAdminAuth appelé manuellement ici) ET le
+// rate limit par utilisateur — ne pas réintroduire d'appels directs ici.
+
+type VendorRouteContext = { params: Promise<{ id: string }> };
+
 // ---------------------------------------------------------------------------
 // GET /api/admin/vendeurs/[id] — Get vendor details + stats
 // ---------------------------------------------------------------------------
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+const getVendor = withAdminAuth(async (_request, { supabase, params }) => {
   try {
-    if (!isAllowedOrigin(request)) {
-      return NextResponse.json({ success: false, error: 'Origine non autorisée' }, { status: 403 });
-    }
-
-    const auth = await requireAdminAuth(request);
-    if ('error' in auth) return auth.error;
-
     const { id } = await params;
 
-    const { data: vendor, error: vendorError } = await auth.supabase
+    const { data: vendor, error: vendorError } = await supabase
       .from('vendors')
       .select('*')
       .eq('id', id)
@@ -54,13 +50,13 @@ export async function GET(
     }
 
     // Fetch product count
-    const { count: productCount } = await auth.supabase
+    const { count: productCount } = await supabase
       .from('products')
       .select('id', { count: 'exact', head: true })
       .eq('vendor_id', id);
 
     // Fetch order count
-    const { count: orderCount } = await auth.supabase
+    const { count: orderCount } = await supabase
       .from('orders')
       .select('id', { count: 'exact', head: true })
       .eq('vendor_id', id);
@@ -76,24 +72,18 @@ export async function GET(
   } catch {
     return NextResponse.json({ success: false, error: 'Erreur interne du serveur' }, { status: 500 });
   }
+});
+
+export async function GET(request: NextRequest, context: VendorRouteContext) {
+  return getVendor(request, context);
 }
 
 // ---------------------------------------------------------------------------
 // PATCH /api/admin/vendeurs/[id] — Update vendor (status, info)
 // ---------------------------------------------------------------------------
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+const patchVendor = withAdminAuth(async (request, { supabase, params }) => {
   try {
-    if (!isAllowedOrigin(request)) {
-      return NextResponse.json({ success: false, error: 'Origine non autorisée' }, { status: 403 });
-    }
-
-    const auth = await requireAdminAuth(request);
-    if ('error' in auth) return auth.error;
-
     const { id } = await params;
 
     let body: unknown;
@@ -121,7 +111,7 @@ export async function PATCH(
     if (data.country !== undefined) updateData.country = data.country;
     if (data.status !== undefined) updateData.status = data.status;
 
-    const { data: vendor, error: updateError } = await auth.supabase
+    const { data: vendor, error: updateError } = await supabase
       .from('vendors')
       .update(updateData)
       .eq('id', id)
@@ -136,28 +126,22 @@ export async function PATCH(
   } catch {
     return NextResponse.json({ success: false, error: 'Erreur interne du serveur' }, { status: 500 });
   }
+});
+
+export async function PATCH(request: NextRequest, context: VendorRouteContext) {
+  return patchVendor(request, context);
 }
 
 // ---------------------------------------------------------------------------
 // DELETE /api/admin/vendeurs/[id] — Soft-delete vendor (set inactive)
 // ---------------------------------------------------------------------------
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+const deleteVendor = withAdminAuth(async (_request, { supabase, params }) => {
   try {
-    if (!isAllowedOrigin(request)) {
-      return NextResponse.json({ success: false, error: 'Origine non autorisée' }, { status: 403 });
-    }
-
-    const auth = await requireAdminAuth(request);
-    if ('error' in auth) return auth.error;
-
     const { id } = await params;
 
     // Check vendor exists
-    const { data: vendor, error: fetchError } = await auth.supabase
+    const { data: vendor, error: fetchError } = await supabase
       .from('vendors')
       .select('id, status')
       .eq('id', id)
@@ -168,7 +152,7 @@ export async function DELETE(
     }
 
     // Soft delete: set status to inactive (preserve data for order history)
-    const { error: updateError } = await auth.supabase
+    const { error: updateError } = await supabase
       .from('vendors')
       .update({
         status: 'inactive',
@@ -181,7 +165,7 @@ export async function DELETE(
     }
 
     // Also set all vendor products to inactive
-    await auth.supabase
+    await supabase
       .from('products')
       .update({ status: 'inactive', updated_at: new Date().toISOString() })
       .eq('vendor_id', id)
@@ -191,6 +175,10 @@ export async function DELETE(
   } catch {
     return NextResponse.json({ success: false, error: 'Erreur interne du serveur' }, { status: 500 });
   }
+});
+
+export async function DELETE(request: NextRequest, context: VendorRouteContext) {
+  return deleteVendor(request, context);
 }
 
 export async function PUT() {

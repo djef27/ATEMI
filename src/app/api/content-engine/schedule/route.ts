@@ -7,6 +7,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withContentAdminAuth } from '@/lib/ai-engine/config/feature-flag';
 import { getTodaySchedule, scheduleForToday, loadScheduleConfig } from '@/lib/ai-engine/scheduler/content-scheduler';
+import { z } from 'zod';
+
+const contentPlatformSchema = z.enum(['tiktok', 'instagram', 'facebook', 'youtube']);
+
+const scheduleCreateSchema = z.object({
+  projectId: z.string().uuid(),
+  conceptId: z.string().uuid(),
+  platform: contentPlatformSchema,
+}).strict();
 
 export const GET = withContentAdminAuth(async (request: NextRequest) => {
   try {
@@ -28,16 +37,25 @@ export const GET = withContentAdminAuth(async (request: NextRequest) => {
 
 export const POST = withContentAdminAuth(async (request: NextRequest) => {
   try {
-    const body = await request.json();
-    const { projectId, conceptId, platform } = body;
-
-    if (!projectId || !conceptId || !platform) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
       return NextResponse.json(
         { success: false, error: 'projectId, conceptId et platform requis' },
         { status: 400 }
       );
     }
 
+    const parsed = scheduleCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: 'projectId, conceptId et platform requis' },
+        { status: 400 }
+      );
+    }
+
+    const { projectId, conceptId, platform } = parsed.data;
     await scheduleForToday(projectId, conceptId, platform);
 
     return NextResponse.json({

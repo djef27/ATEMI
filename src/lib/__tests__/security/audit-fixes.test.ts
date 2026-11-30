@@ -122,7 +122,19 @@ const fakeRequest = (headers: Record<string, string>) => {
 };
 
 describe('getClientIp (rate-limit key)', () => {
+  const originalVercel = process.env.VERCEL;
+
+  beforeEach(() => {
+    delete process.env.VERCEL;
+  });
+
+  afterEach(() => {
+    if (originalVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = originalVercel;
+  });
+
   it('uses only the Vercel platform-provided IP, not client-supplied forwarding headers', () => {
+    process.env.VERCEL = '1';
     expect(getClientIp(fakeRequest({
       'x-vercel-forwarded-for': '9.9.9.9',
       'x-forwarded-for': '1.2.3.4, 8.8.8.8',
@@ -134,6 +146,7 @@ describe('getClientIp (rate-limit key)', () => {
   });
 
   it('prefers the Vercel-provided IP and rejects malformed values', () => {
+    process.env.VERCEL = '1';
     expect(getClientIp(fakeRequest({
       'x-vercel-forwarded-for': '203.0.113.10',
       'x-forwarded-for': '198.51.100.4, 198.51.100.9',
@@ -142,6 +155,9 @@ describe('getClientIp (rate-limit key)', () => {
       'x-vercel-forwarded-for': 'not-an-ip',
       'x-forwarded-for': '198.51.100.4, 198.51.100.9',
     }))).toBe('anonymous');
+    expect(getClientIp(fakeRequest({
+      'x-vercel-forwarded-for': '203.0.113.4, 198.51.100.9',
+    }))).toBe('anonymous');
     expect(getClientIp(fakeRequest({ 'x-real-ip': 'malformed' }))).toBe('anonymous');
     expect(getClientIp(fakeRequest({ 'x-real-ip': '9.9.9.9' }))).toBe('anonymous');
   });
@@ -149,6 +165,10 @@ describe('getClientIp (rate-limit key)', () => {
   it("collapses missing headers to 'anonymous' instead of trusting a blank value", () => {
     expect(getClientIp(fakeRequest({}))).toBe('anonymous');
     expect(getClientIp(fakeRequest({ 'x-forwarded-for': '   ' }))).toBe('anonymous');
+  });
+
+  it('ignores a spoofed Vercel header outside Vercel deployments', () => {
+    expect(getClientIp(fakeRequest({ 'x-vercel-forwarded-for': '203.0.113.9' }))).toBe('anonymous');
   });
 });
 
@@ -263,9 +283,10 @@ describe('route-level integration (source assertions)', () => {
     expect(route).not.toMatch(/Math\.round\(price \* rate \/ 100\)/);
   });
 
-  it('payment initiation refuses terminal orders and uses the shared IP helper', () => {
+  it('payment initiation refuses non-pending orders and uses the shared IP helper', () => {
     const route = read('src/app/api/payment/initiate/route.ts');
-    expect(route).toMatch(/isOrderStatusTerminal/);
+    expect(route).toMatch(/order\.status !== 'pending_payment'/);
+    expect(route).toMatch(/payment\.status !== 'pending'/);
     expect(route).toMatch(/getClientIp\(request\)/);
   });
 

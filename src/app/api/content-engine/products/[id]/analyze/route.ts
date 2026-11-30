@@ -4,24 +4,30 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { withContentAdminAuth } from '@/lib/ai-engine/config/feature-flag';
 import { analyzeProduct, fetchProductForAnalysis } from '@/lib/ai-engine/text/product-analyzer';
 import { createProductTruth } from '@/lib/ai-engine/text/product-truth';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
+import { z } from 'zod';
+
+const productIdSchema = z.string().uuid('Product ID invalide');
 
 export const POST = withContentAdminAuth(async (request: NextRequest) => {
   try {
     // Extract product ID from URL
     const url = new URL(request.url);
     const pathParts = url.pathname.split('/');
-    const productId = pathParts[pathParts.indexOf('products') + 1];
+    const rawProductId = pathParts[pathParts.indexOf('products') + 1];
+    const parsedId = productIdSchema.safeParse(rawProductId);
 
-    if (!productId) {
+    if (!parsedId.success) {
       return NextResponse.json(
-        { success: false, error: 'Product ID requis' },
+        { success: false, error: 'Product ID invalide' },
         { status: 400 }
       );
     }
+    const productId = parsedId.data;
 
     // Fetch product data
     const productInput = await fetchProductForAnalysis(productId);
@@ -61,8 +67,14 @@ export const POST = withContentAdminAuth(async (request: NextRequest) => {
       },
     });
   } catch (error) {
+    // Détail technique uniquement côté serveur, jamais renvoyé au client.
+    const correlationId = randomUUID();
+    console.error('[CONTENT_ENGINE_ANALYZE_ERROR]', {
+      correlationId,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Erreur lors de l\'analyse' },
+      { success: false, error: 'Erreur lors de l\'analyse' },
       { status: 500 }
     );
   }

@@ -4,27 +4,44 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { withContentAdminAuth } from '@/lib/ai-engine/config/feature-flag';
 import { generateContentPlan } from '@/lib/ai-engine/text/content-strategy';
 import { getProductTruth } from '@/lib/ai-engine/text/product-truth';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
+import { z } from 'zod';
+
+const productIdSchema = z.string().uuid('Product ID invalide');
+
+const conceptsBodySchema = z.object({
+  platforms: z.enum(['tiktok', 'instagram', 'facebook', 'youtube']).array().min(1).max(4).optional(),
+}).strict();
 
 export const POST = withContentAdminAuth(async (request: NextRequest) => {
   try {
     // Extract product ID from URL
     const url = new URL(request.url);
     const pathParts = url.pathname.split('/');
-    const productId = pathParts[pathParts.indexOf('products') + 1];
+    const rawProductId = pathParts[pathParts.indexOf('products') + 1];
+    const parsedId = productIdSchema.safeParse(rawProductId);
 
-    if (!productId) {
+    if (!parsedId.success) {
       return NextResponse.json(
-        { success: false, error: 'Product ID requis' },
+        { success: false, error: 'Product ID invalide' },
         { status: 400 }
       );
     }
+    const productId = parsedId.data;
 
-    const body = await request.json().catch(() => ({}));
-    const platforms = body.platforms || ['tiktok', 'instagram', 'facebook'];
+    const rawBody = await request.json().catch(() => ({}));
+    const parsedBody = conceptsBodySchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        { success: false, error: 'Plateformes invalides' },
+        { status: 400 }
+      );
+    }
+    const platforms = parsedBody.data.platforms ?? ['tiktok', 'instagram', 'facebook'];
 
     // Get product truth
     const truth = await getProductTruth(productId);
@@ -44,10 +61,7 @@ export const POST = withContentAdminAuth(async (request: NextRequest) => {
       .single();
 
     if (!project) {
-      return NextResponse.json(
-        { success: false, error: 'Projet non trouvé' },
-        { status: 404 }
-      );
+      return NextResponse.json({ success: false, error: 'Projet non trouvé' }, { status: 404 });
     }
 
     // Generate content plan
@@ -86,8 +100,14 @@ export const POST = withContentAdminAuth(async (request: NextRequest) => {
       },
     });
   } catch (error) {
+    // Détail technique uniquement côté serveur, jamais renvoyé au client.
+    const correlationId = randomUUID();
+    console.error('[CONTENT_ENGINE_CONCEPTS_ERROR]', {
+      correlationId,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Erreur lors de la génération' },
+      { success: false, error: 'Erreur lors de la génération' },
       { status: 500 }
     );
   }

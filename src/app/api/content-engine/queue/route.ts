@@ -7,13 +7,43 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withContentAdminAuth } from '@/lib/ai-engine/config/feature-flag';
 import { getQueueItems, addToQueue, getQueueStats } from '@/lib/ai-engine/queue/content-queue';
+import { z } from 'zod';
+
+const contentPlatformSchema = z.enum(['tiktok', 'instagram', 'facebook', 'youtube']);
+
+const queueStatusSchema = z.enum([
+  'draft', 'ready', 'scheduled', 'publishing', 'published', 'failed', 'cancelled',
+]);
+
+const queueQuerySchema = z.object({
+  status: queueStatusSchema.optional(),
+  platform: contentPlatformSchema.optional(),
+  stats: z.enum(['true', 'false']).optional(),
+});
+
+const queueCreateSchema = z.object({
+  projectId: z.string().uuid(),
+  conceptId: z.string().uuid().optional(),
+  platform: contentPlatformSchema,
+  mediaAssetId: z.string().uuid().optional(),
+  caption: z.string().max(5000).optional(),
+  hashtags: z.array(z.string().max(100)).max(30).optional(),
+  scheduledAt: z.string().datetime().optional()
+    .transform((value) => (value ? new Date(value) : undefined)),
+}).strict();
 
 export const GET = withContentAdminAuth(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status') as 'draft' | 'ready' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled' | null;
-    const platform = searchParams.get('platform');
-    const stats = searchParams.get('stats') === 'true';
+    const parsedQuery = queueQuerySchema.safeParse(Object.fromEntries(searchParams));
+    if (!parsedQuery.success) {
+      return NextResponse.json(
+        { success: false, error: 'Paramètres de requête invalides' },
+        { status: 400 }
+      );
+    }
+    const { status, platform } = parsedQuery.data;
+    const stats = parsedQuery.data.stats === 'true';
 
     if (stats) {
       const queueStats = await getQueueStats();
@@ -37,25 +67,25 @@ export const GET = withContentAdminAuth(async (request: NextRequest) => {
 
 export const POST = withContentAdminAuth(async (request: NextRequest) => {
   try {
-    const body = await request.json();
-    const { projectId, conceptId, platform, mediaAssetId, caption, hashtags, scheduledAt } = body;
-
-    if (!projectId || !platform) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
       return NextResponse.json(
         { success: false, error: 'projectId et platform requis' },
         { status: 400 }
       );
     }
 
-    const item = await addToQueue({
-      projectId,
-      conceptId,
-      platform,
-      mediaAssetId,
-      caption,
-      hashtags,
-      scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
-    });
+    const parsed = queueCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: 'projectId et platform requis' },
+        { status: 400 }
+      );
+    }
+
+    const item = await addToQueue(parsed.data);
 
     return NextResponse.json({ success: true, data: item });
   } catch (error) {

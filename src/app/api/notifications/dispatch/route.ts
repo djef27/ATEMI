@@ -1,7 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server';
 import { dispatchPendingNotifications } from '@/lib/notifications/dispatcher';
 import { isAllowedOrigin, requireAdminAuth } from '@/lib/auth-helpers';
+import { checkRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
+import { getClientIp } from '@/lib/request';
+
+/** Constant-time comparison of the static cron bearer (no early string exit). */
+function isCronBearer(request: NextRequest, secret: string | undefined): boolean {
+  if (!secret) return false;
+  const presented = Buffer.from(request.headers.get('authorization') ?? '');
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return presented.length === expected.length && timingSafeEqual(presented, expected);
+}
+
+/** Key by the secret itself (hashed, never logged) so different cron secrets have separate budgets. */
+function cronRateLimitKey(secret: string): string {
+  return `dispatch:cron:${createHash('sha256').update(secret).digest('hex').slice(0, 16)}`;
+}
+
+function rateLimitResponse(retryAfterMs: number) {
+  const retryAfter = Math.ceil(retryAfterMs / 1000);
+  return NextResponse.json(
+    { success: false, error: `Trop de requêtes. Réessayez dans ${retryAfter}s` },
+    { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+  );
+}
 
 /**
  * POST /api/notifications/dispatch
@@ -21,11 +45,11 @@ import { isAllowedOrigin, requireAdminAuth } from '@/lib/auth-helpers';
 export async function POST(request: NextRequest) {
   try {
     // Auth: admin session or cron secret
-    const authHeader = request.headers.get('authorization');
     const cronSecret = process.env.CRON_SECRET;
+    const isCron = isCronBearer(request, cronSecret);
     let isAdmin = false;
 
-    if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+    if (isCron) {
       isAdmin = true;
     } else {
       if (!isAllowedOrigin(request)) {
@@ -51,6 +75,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Rate limit by authentication source (hashed secret for cron, trusted IP
+    // for the admin session) before doing any dispatch work.
+    const rl = await checkRateLimit(
+      isCron ? cronRateLimitKey(cronSecret ?? '') : `dispatch:session:${getClientIp(request)}`,
+      RATE_LIMIT_CONFIGS.general
+    );
+    if (!rl.allowed) return rateLimitResponse(rl.retryAfterMs);
+
     const supabase = createAdminSupabaseClient();
     const summary = await dispatchPendingNotifications({ supabase });
 
@@ -74,7 +106,15 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && request.headers.get('authorization') === `Bearer ${cronSecret}`) {
+    // Le bearer statique est lu via request.headers.get('authorization') dans isCronBearer,
+    // qui le compare en temps constant.
+    if (isCronBearer(request, cronSecret)) {
+      const cronRl = await checkRateLimit(
+        cronRateLimitKey(cronSecret ?? ''),
+        RATE_LIMIT_CONFIGS.general
+      );
+      if (!cronRl.allowed) return rateLimitResponse(cronRl.retryAfterMs);
+
       const supabase = createAdminSupabaseClient();
       const summary = await dispatchPendingNotifications({ supabase });
       return NextResponse.json({
@@ -93,6 +133,12 @@ export async function GET(request: NextRequest) {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
 
+    const adminRl = await checkRateLimit(
+      `dispatch:admin:${getClientIp(request)}`,
+      RATE_LIMIT_CONFIGS.general
+    );
+    if (!adminRl.allowed) return rateLimitResponse(adminRl.retryAfterMs);
+
     const supabase = auth.supabase;
     const { count, error } = await supabase
       .from('notifications')
@@ -101,7 +147,13 @@ export async function GET(request: NextRequest) {
       .eq('channel', 'whatsapp');
 
     if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+      // Détail DB uniquement dans les logs serveur, corrélé pour le support.
+      const correlationId = randomUUID();
+      console.error('[NOTIFICATIONS_DISPATCH_ERROR]', {
+        correlationId,
+        error: error.message,
+      });
+      return NextResponse.json({ success: false, error: 'Erreur interne du serveur' }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, pendingCount: count || 0 });

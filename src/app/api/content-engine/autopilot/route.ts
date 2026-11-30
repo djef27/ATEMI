@@ -13,6 +13,25 @@ import {
   resumeAutopilot,
   updateAutopilotConfig,
 } from '@/lib/ai-engine/pipeline/autopilot-engine';
+import { z } from 'zod';
+
+const contentPlatformSchema = z.enum(['tiktok', 'instagram', 'facebook', 'youtube']);
+
+const autopilotConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+  autoPublish: z.boolean().optional(),
+  requireApproval: z.boolean().optional(),
+  postsPerDay: z.number().int().min(0).max(100).optional(),
+  platforms: z.array(contentPlatformSchema).max(4).optional(),
+  contentTypes: z.array(z.string().max(50)).max(20).optional(),
+}).strict().partial();
+
+const autopilotActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('run') }).strict(),
+  z.object({ action: z.literal('pause') }).strict(),
+  z.object({ action: z.literal('resume') }).strict(),
+  z.object({ action: z.literal('update_config'), config: autopilotConfigSchema }).strict(),
+]);
 
 export const GET = withContentAdminAuth(async () => {
   try {
@@ -29,8 +48,18 @@ export const GET = withContentAdminAuth(async () => {
 
 export const POST = withContentAdminAuth(async (request: NextRequest) => {
   try {
-    const body = await request.json();
-    const { action, config } = body;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ success: false, error: 'Action invalide' }, { status: 400 });
+    }
+
+    const parsed = autopilotActionSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: 'Action invalide' }, { status: 400 });
+    }
+    const { action } = parsed.data;
 
     switch (action) {
       case 'run': {
@@ -49,7 +78,7 @@ export const POST = withContentAdminAuth(async (request: NextRequest) => {
       }
 
       case 'update_config': {
-        await updateAutopilotConfig(config);
+        await updateAutopilotConfig(parsed.data.config);
         return NextResponse.json({ success: true, message: 'Configuration mise à jour' });
       }
 
