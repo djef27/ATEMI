@@ -211,3 +211,11 @@ Format : `ID | Criticité | Zone | Fichier(s) | Description | Preuve/reproductio
 - Aucune capture d’écran ni mesure Lighthouse.
 - Aucune valeur de secret n’a été lue ou reproduite ; seuls les noms de variables ont été inventoriés.
 - Les six rapports d’audit (ARCH, AUTH/DB, API, PAY, BIZ, UX) sont consolidés dans la section 4.
+
+## 6. Suivi Phase 2 — corrections vérifiées en local (2026-11-30)
+
+- **Corrigés et couverts par des tests** : `AUTH-002`, `AUTH-003`, `AUTH-006`, `API-001`, `API-002`, `API-003`, `API-004`, `API-005`, `API-006`, `API-007`, `API-008`, `API-009`, `API-010`, `ARCH-001`, `ARCH-005`, `ARCH-006`, `ARCH-007`, `PAY-001`, `PAY-002`, `PAY-003`, `PAY-005`, `PAY-012`, `PAY-013`, `PAY-014`, `UX-01`, `UX-16`, `UX-24`, `UX-25`.
+- **Préparés mais non appliqués** : `AUTH-001`, `DB-001` à `DB-007`, `PAY-003` (deux migrations SQL locales, gardes statiques uniquement).
+- **Vérification globale exécutée** : `npm run typecheck` (exit 0), `npm run lint` (`✔ No ESLint warnings or errors`), `npm test -- --runInBand` (68 suites / 605 tests réussis), `npm run build:clean` (exit 0).
+- **Toujours `NON VÉRIFIÉ`** : état réel de la base/production, exécution runtime des migrations, comportement des providers et du widget KKiaPay, mesures Lighthouse et captures responsive, rotation du jeton `service_role`.
+- Détail des commandes, sorties avant/après et découpage en commits : `docs/audit/CHANGELOG.md` et `docs/audit/PLAN.md`.

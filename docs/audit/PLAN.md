@@ -1,7 +1,7 @@
 # ATEMI — Plan d’audit et de remédiation
 
-Statut global : **PHASE 1 TERMINÉE — EN ATTENTE DE VALIDATION POUR LA PHASE 2**.
-Branche : `audit/hardening-refactor`. Aucun commit applicatif, aucune migration appliquée, aucun déploiement.
+Statut global : **PHASE 2 TERMINÉE (LOCAL) — MIGRATIONS PRÉPARÉES MAIS NON APPLIQUÉES, PHASE 3 EN COURS**.
+Branche : `audit/hardening-refactor`. Validation du propriétaire reçue le 2026-11-30. Aucune migration appliquée, aucun déploiement, aucune opération financière, aucune donnée modifiée.
 
 ## Principes de priorisation
 
@@ -33,7 +33,36 @@ Chaque correction de Phase 2 doit être accompagnée d’un test qui échoue ava
 
 ⛔ **STOP** — présentation du diagnostic au propriétaire, attente de validation avant Phase 2.
 
-## Phase 2 — Sécurisation — EN ATTENTE DE VALIDATION
+## Phase 2 — Sécurisation — TERMINÉE en local (validation reçue le 2026-11-30)
+
+### Résultats vérifiés (2026-11-30)
+
+| Commande | Sortie observée |
+|---|---|
+| `npm run typecheck` | exit 0, aucune erreur TypeScript |
+| `npm run lint` | `✔ No ESLint warnings or errors`, exit 0 (avertissement de dépréciation de `next lint` uniquement) |
+| `npm test -- --runInBand` | `Test Suites: 68 passed, 68 total` ; `Tests: 605 passed, 605 total` ; `Time: 129.532 s` |
+| `npm run build:clean` | exit 0, build Next.js complet généré, routes API et pages listées sans erreur |
+| `npx jest --runTestsByPath src/lib/__tests__/security/migration-guard.test.ts --runInBand` | 12/12 tests (garde statique SQL, **pas** une exécution en base) |
+| `npx jest --runTestsByPath src/lib/__tests__/security/payment-invariants-migration.test.ts --runInBand` | 1/1 test (garde statique SQL, **pas** une exécution en base) |
+
+Chaque correctif ci-dessous a d’abord été couvert par un test échouant, puis par un test passant ; les sorties exactes sont consignées dans `CHANGELOG.md`.
+
+| IDs | Correctif local | État |
+|---|---|---|
+| AUTH-002 | middleware : `is_active` exigé pour `/admin`, `/vendor`, `/driver` | TERMINÉ (test mocké) |
+| AUTH-003, API-008 | `isAllowedOrigin()` : bypass limité à `NODE_ENV=test`, refus fermé ailleurs | TERMINÉ |
+| AUTH-006, API-007 | cron : `CRON_SECRET` exigé en déployé, `timingSafeEqual`, rate limit local | TERMINÉ |
+| UX-16 | message d’erreur global masqué en production | TERMINÉ |
+| API-001, AUTH-004 | `getClientIp()` : en-tête Vercel accepté seulement si `VERCEL=1`, valeur unique | TERMINÉ |
+| API-005, API-006 | `withAdminAuth` et rate limit sur mutations admin/vendeur/média | TERMINÉ |
+| API-004, API-007, API-009, API-010 | messages génériques, bearer constant-time, Zod strict content-engine | TERMINÉ |
+| PAY-001, PAY-002, PAY-003, PAY-005, PAY-012, PAY-013, PAY-014, API-002, API-003 | gardes de statut, environnement live, replay idempotent, sémantique webhook, verrou transaction, audit `admin_manual`, timestamp HMAC, libération des clés | TERMINÉ en local (migrations SQL **non appliquées**) |
+| ARCH-001 | `_audit.js` déplacé en quarantaine hors dépôt, test de garde ; rotation du secret **non effectuée** | TERMINÉ (rotation à faire par le propriétaire) |
+| ARCH-005, ARCH-006, ARCH-007, UX-01, UX-24, UX-25 | COOP/CORP/HSTS preload/`object-src`, liste blanche du loader, statut des clés via route serveur, lightbox responsive | TERMINÉ |
+| DB-001 … DB-007, AUTH-001 | migration SQL préparée, idempotente, non destructive, **non appliquée** | PRÊT — autorisation requise |
+
+⛔ **Restent soumis à autorisation explicite** : application des deux migrations SQL, vérification PostgREST/RLS sur une base de test autorisée, rotation du jeton `service_role`, configuration de paiement réel/sandbox partagé, toute opération financière, tout déploiement. Aucune de ces actions n’a été effectuée.
 
 ### Lot P0 — Accès, RLS et rôles (CRITIQUE)
 
