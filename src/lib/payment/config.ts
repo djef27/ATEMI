@@ -30,10 +30,20 @@ function requireEnv(name: string, fallback?: string): string {
   return value;
 }
 
+/**
+ * A deployment is live when either the Node runtime or the hosting platform
+ * declares production. Serverless platforms can keep NODE_ENV=test while
+ * running production traffic, so checking NODE_ENV alone is not sufficient.
+ */
+export function isLivePaymentEnvironment(): boolean {
+  return process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL_ENV?.trim().toLowerCase() === 'production';
+}
+
 function getProviderName(): PaymentProviderName {
   const raw = process.env.PAYMENT_PROVIDER?.toLowerCase().trim();
   if (raw === 'fedapay' || raw === 'kkiapay') return raw;
-  if (process.env.NODE_ENV === 'production' && (!raw || raw === 'mock')) {
+  if (isLivePaymentEnvironment() && (!raw || raw === 'mock')) {
     throw new Error(
       '[PAYMENT CONFIG] PAYMENT_PROVIDER doit être configuré avec un prestataire réel en production. ' +
       'Configurez un prestataire de paiement réel.'
@@ -72,6 +82,13 @@ export function getPaymentConfig(): PaymentConfig {
     ? Boolean(process.env.PAYMENT_API_SECRET?.startsWith('sk_test_'))
     : provider === 'kkiapay' &&
       (sandboxSetting === 'true' || (!sandboxSetting && isPreviewDeployment));
+
+  if (isLivePaymentEnvironment() && provider === 'fedapay' && sandbox) {
+    throw new Error(
+      '[PAYMENT CONFIG] Les clés sandbox FedaPay ne peuvent pas être utilisées en production. ' +
+      'Configurez des clés live et désactivez tout environnement de test.'
+    );
+  }
 
   // In production, all secrets are required for real providers
   if (isProduction && !isMock) {

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server';
-import { paymentConfirmSchema } from '@/lib/validations';
+import {
+  adminManualConfirmSchema,
+  buildAdminManualAuditLog,
+  createAdminManualReference,
+  createCorrelationId,
+} from '@/lib/payment/admin-manual';
 import { checkRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/api-rate-limit';
 import { checkIdempotencyKey, storeIdempotencyResponse, generateRequestHash, getIdempotencyKey, IdempotencyContext } from '@/lib/idempotency';
@@ -30,6 +35,7 @@ import { isAllowedOrigin } from '@/lib/auth-helpers';
 export async function POST(request: NextRequest) {
   let idempotencyKey: string | null = null;
   let requestHash = '';
+  const correlationId = createCorrelationId();
 
   try {
     // ------------------------------------------------------------------
@@ -67,7 +73,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const parsed = paymentConfirmSchema.safeParse(body);
+    const parsed = adminManualConfirmSchema.safeParse(body);
 
     if (!parsed.success) {
       const firstError = parsed.error.issues[0]?.message || 'Données invalides';
@@ -77,7 +83,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { payment_id, transaction_reference, payment_method } = parsed.data;
+    const { payment_id, transaction_reference, payment_method, reason } = parsed.data;
+    // Manual confirmations never accept a client-chosen reference: the audit
+    // reference is generated here and logged with a correlation identifier.
+    let effectiveTransactionReference: string | null = transaction_reference?.trim() || null;
+    if (payment_method === 'admin_manual') {
+      effectiveTransactionReference = createAdminManualReference();
+      console.info('[PAYMENT_ADMIN_MANUAL_DECISION]', buildAdminManualAuditLog({
+        correlationId,
+        paymentId: payment_id,
+        decision: 'manual_confirmation_requested',
+        reasonLength: reason?.length ?? 0,
+      }));
+    }
 
     // ------------------------------------------------------------------
     // 4. Authentication
@@ -236,7 +254,7 @@ export async function POST(request: NextRequest) {
       : 'confirm_deposit_payment';
     const { data: rpcData, error: rpcError } = await supabase.rpc(rpcName, {
       p_payment_id: payment_id,
-      p_transaction_reference: transaction_reference?.trim() || null,
+      p_transaction_reference: effectiveTransactionReference,
       p_payment_method: payment_method || null,
     });
 

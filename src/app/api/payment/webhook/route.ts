@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { checkRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/api-rate-limit';
-import { checkIdempotencyKey, storeIdempotencyResponse, generateRequestHash, getIdempotencyKey, IdempotencyContext } from '@/lib/idempotency';
+import {
+  checkIdempotencyKey,
+  generateRequestHash,
+  getIdempotencyKey,
+  releaseIdempotencyKey,
+  storeIdempotencyResponse,
+  IdempotencyContext,
+} from '@/lib/idempotency';
 import { PROVIDER_EVENT_MAP } from '@/lib/payment/types';
 import { getPaymentProvider } from '@/lib/payment/providers';
 import { getPaymentConfig, validateServiceRoleKey } from '@/lib/payment/config';
@@ -45,7 +52,41 @@ import {
  *   - Set PAYMENT_PROVIDER (e.g., 'fedapay')
  */
 
+interface IdempotencyReservationState {
+  reservedKey: string | null;
+  stored: boolean;
+}
+
+/**
+ * PAY-014: release an event reservation when processing ends without a stored
+ * response. Recoverable 4xx/5xx webhook answers must stay retryable.
+ */
 export async function POST(request: NextRequest) {
+  const state: IdempotencyReservationState = { reservedKey: null, stored: false };
+
+  try {
+    const response = await handlePost(request, state);
+    if (state.reservedKey && !state.stored && response.status >= 400) {
+      await releaseIdempotencyKey(state.reservedKey);
+      state.reservedKey = null;
+    }
+    return response;
+  } catch (error: unknown) {
+    if (state.reservedKey && !state.stored) {
+      await releaseIdempotencyKey(state.reservedKey);
+      state.reservedKey = null;
+    }
+    console.error('[WEBHOOK_ERROR]', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return NextResponse.json(
+      { success: false, error: 'Erreur interne du serveur' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handlePost(request: NextRequest, state: IdempotencyReservationState) {
   let idempotencyKey: string | null = null;
 
   try {
@@ -184,6 +225,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(idempotencyResult.existingResponse);
     }
 
+    // Only a freshly reserved key may be released; a replay belongs to the
+    // original request and must never be deleted by a concurrent webhook.
+    if (idempotencyResult.isNew) {
+      state.reservedKey = idempotencyKey;
+    }
+    const storeResponse = async (status: number, body: unknown) => {
+      await storeIdempotencyResponse(idempotencyKey!, status, body);
+      state.stored = true;
+    };
+
     // ------------------------------------------------------------------
     // 7. Map provider event type to internal action
     // ------------------------------------------------------------------
@@ -191,7 +242,7 @@ export async function POST(request: NextRequest) {
     let action: string | null = PROVIDER_EVENT_MAP[eventType];
     if (!action) {
       const response = { success: true, message: `Événement non géré: ${eventType}` };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
+      await storeResponse(200, response);
       return NextResponse.json(response);
     }
 
@@ -208,9 +259,11 @@ export async function POST(request: NextRequest) {
     });
 
     if (!providerTransactionReference && !eventTransactionId) {
-      const response = { success: false, error: 'ID de transaction manquant dans l\'événement' };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
-      return NextResponse.json(response);
+      // Malformed event: never acknowledge it as processed.
+      return NextResponse.json(
+        { success: false, error: 'ID de transaction manquant dans l\'événement' },
+        { status: 400 }
+      );
     }
 
     // ------------------------------------------------------------------
@@ -321,9 +374,11 @@ export async function POST(request: NextRequest) {
         paymentId: payment.id,
         providerTransactionId,
       });
-      const response = { success: false, error: 'Transaction non associée au paiement attendu' };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
-      return NextResponse.json(response);
+      // Recoverable inconsistency: keep the event retryable and uncached.
+      return NextResponse.json(
+        { success: false, error: 'Transaction non associée au paiement attendu' },
+        { status: 409 }
+      );
     }
 
     const metadata = verifiedTransaction.customMetadata;
@@ -337,9 +392,10 @@ export async function POST(request: NextRequest) {
         paymentId: payment.id,
         providerTransactionId,
       });
-      const response = { success: false, error: 'Métadonnées de transaction incohérentes' };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
-      return NextResponse.json(response);
+      return NextResponse.json(
+        { success: false, error: 'Métadonnées de transaction incohérentes' },
+        { status: 409 }
+      );
     }
 
     const { amount: eventAmount } = extractAmountCurrency(eventData, config.provider);
@@ -352,9 +408,10 @@ export async function POST(request: NextRequest) {
 
     if (providerAmount === null || eventAmount === null) {
       console.error('[WEBHOOK_AMOUNT_MISSING]', { eventId, providerTransactionId });
-      const response = { success: false, error: 'Montant manquant dans l\'événement du fournisseur' };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
-      return NextResponse.json(response);
+      return NextResponse.json(
+        { success: false, error: 'Montant manquant dans l\'événement du fournisseur' },
+        { status: 400 }
+      );
     }
 
     if (providerAmount !== payment.amount || eventAmount !== providerAmount) {
@@ -365,16 +422,18 @@ export async function POST(request: NextRequest) {
         receivedAmount: eventAmount,
         verifiedAmount: providerAmount,
       });
-      const response = { success: false, error: 'Montant divergent entre fournisseur et système' };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
-      return NextResponse.json(response);
+      return NextResponse.json(
+        { success: false, error: 'Montant divergent entre fournisseur et système' },
+        { status: 409 }
+      );
     }
 
     if (!providerCurrency) {
       console.error('[WEBHOOK_CURRENCY_MISSING_OR_UNKNOWN]', { eventId, providerTransactionId });
-      const response = { success: false, error: 'Devise manquante ou inconnue dans l’événement du fournisseur' };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
-      return NextResponse.json(response);
+      return NextResponse.json(
+        { success: false, error: 'Devise manquante ou inconnue dans l’événement du fournisseur' },
+        { status: 400 }
+      );
     }
 
     if (providerCurrency !== payment.currency) {
@@ -384,9 +443,10 @@ export async function POST(request: NextRequest) {
         expectedCurrency: payment.currency,
         receivedCurrency: providerCurrency,
       });
-      const response = { success: false, error: 'Devise divergente entre fournisseur et système' };
-      await storeIdempotencyResponse(idempotencyKey!, 200, response);
-      return NextResponse.json(response);
+      return NextResponse.json(
+        { success: false, error: 'Devise divergente entre fournisseur et système' },
+        { status: 409 }
+      );
     }
 
     const providerStatus = (verifiedTransaction.status || '').toLowerCase();
@@ -591,7 +651,7 @@ export async function POST(request: NextRequest) {
     // 13. Store idempotency response
     // ------------------------------------------------------------------
 
-    await storeIdempotencyResponse(idempotencyKey!, 200, response);
+    await storeResponse(200, response);
 
     // ------------------------------------------------------------------
     // 14. Respond to provider
@@ -599,13 +659,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(response);
   } catch (error: unknown) {
-    console.error('[WEBHOOK_ERROR]', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return NextResponse.json(
-      { success: false, error: 'Erreur interne du serveur' },
-      { status: 500 }
-    );
+    // The exported wrapper owns cleanup and error reporting.
+    throw error;
   }
 }
 

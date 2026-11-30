@@ -9,12 +9,11 @@ import {
 } from '@/lib/idempotency';
 import { paymentInitiateSchema } from '@/lib/validations';
 import { dispatchPaymentActions } from '@/lib/payment/dispatch';
-import { getPaymentConfig, validateServiceRoleKey } from '@/lib/payment/config';
+import { getPaymentConfig, isLivePaymentEnvironment, validateServiceRoleKey } from '@/lib/payment/config';
 import { getClientIp } from '@/lib/request';
-import { isOrderStatusTerminal } from '@/lib/order-status';
 
 export async function POST(request: NextRequest) {
-  if (process.env.NODE_ENV === 'production') {
+  if (isLivePaymentEnvironment()) {
     return NextResponse.json({ success: false, error: 'Route indisponible' }, { status: 404 });
   }
 
@@ -82,10 +81,13 @@ export async function POST(request: NextRequest) {
     if (paymentError || !payment) {
       return NextResponse.json({ success: false, error: 'Paiement introuvable' }, { status: 404 });
     }
-    if (payment.status === 'paid') {
-      return NextResponse.json({ success: true, already_processed: true });
-    }
-    if (payment.provider !== 'mock' || isOrderStatusTerminal(order.status)) {
+    // PAY-002: a mock confirmation is only possible while the order is still
+    // awaiting payment and the payment row is pending or retryable.
+    if (
+      payment.provider !== 'mock' ||
+      order.status !== 'pending_payment' ||
+      (payment.status !== 'pending' && payment.status !== 'failed')
+    ) {
       return NextResponse.json(
         { success: false, error: 'Cette commande ne peut pas être simulée' },
         { status: 409 }

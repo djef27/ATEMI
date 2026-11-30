@@ -44,9 +44,9 @@ describe('POST /api/payment/initiate public provider guard', () => {
   });
 
   it.each([
-    ['kkiapay', 'BJ'],
+    ['kkiapay', 'ZZ'],
     ['fedapay', undefined],
-  ])('rejects unsupported checkout configuration (%s, country=%s)', async (provider, country) => {
+  ])('rejects invalid checkout country (%s, country=%s)', async (provider, country) => {
     process.env.PAYMENT_PROVIDER = provider;
     const response = await POST(createRequest({
       order_number: 'ATM-20261120-123456-ABCDEF',

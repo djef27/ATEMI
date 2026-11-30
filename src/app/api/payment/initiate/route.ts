@@ -12,15 +12,14 @@ import {
   normalizeFedaPayPhone,
 } from '@/lib/payment/providers/fedapay-api';
 import { getPaymentMethods } from '@/lib/payment/countries';
-import { isOrderStatusTerminal } from '@/lib/order-status';
 import { getClientIp } from '@/lib/request';
 import {
   checkIdempotencyKey,
   generateRequestHash,
   getIdempotencyKey,
+  releaseIdempotencyKey,
   storeIdempotencyResponse,
 } from '@/lib/idempotency';
-import type { OrderStatus } from '@/types';
 
 /**
  * POST /api/payment/initiate
@@ -35,7 +34,37 @@ import type { OrderStatus } from '@/types';
  * transaction is still pending.
  */
 
+interface IdempotencyReservationState {
+  reservedKey: string | null;
+  stored: boolean;
+}
+
+/**
+ * PAY-014: the idempotency key is reserved before the provider call. If the
+ * handler exits without a stored response, release the reservation so an
+ * identical retry is not blocked for 24 hours by a transient failure.
+ */
 export async function POST(request: NextRequest) {
+  const state: IdempotencyReservationState = { reservedKey: null, stored: false };
+
+  try {
+    const response = await handlePost(request, state);
+    if (state.reservedKey && !state.stored && response.status >= 400) {
+      await releaseIdempotencyKey(state.reservedKey);
+      state.reservedKey = null;
+    }
+    return response;
+  } catch (error: unknown) {
+    if (state.reservedKey && !state.stored) {
+      await releaseIdempotencyKey(state.reservedKey);
+      state.reservedKey = null;
+    }
+    console.error('[PAYMENT_INITIATE_ERROR]', error instanceof Error ? error.message : String(error));
+    return NextResponse.json({ success: false, error: 'Erreur interne du serveur' }, { status: 500 });
+  }
+}
+
+async function handlePost(request: NextRequest, state: IdempotencyReservationState) {
   try {
     const ip = getClientIp(request);
     const rl = await checkRateLimit(`ip:${ip}`, RATE_LIMIT_CONFIGS.paymentInitiate);
@@ -107,6 +136,23 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       );
     }
+    // API-002: replay the persisted response immediately. Continuing here
+    // would create a second provider transaction and could overwrite the
+    // stored transaction references.
+    if (!idempotencyResult.isNew && idempotencyResult.existingResponse != null) {
+      return NextResponse.json(
+        idempotencyResult.existingResponse,
+        { status: idempotencyResult.existingStatus ?? 200 }
+      );
+    }
+    // Only a request that actually reserved a new key may release it. A replay
+    // or a key owned by another in-flight request must remain untouched.
+    state.reservedKey = idempotencyKey;
+
+    const storeResponse = async (status: number, body: unknown) => {
+      await storeIdempotencyResponse(idempotencyKey, status, body);
+      state.stored = true;
+    };
 
     const { data: order, error: orderError } = await supabase
       .from('orders')
@@ -149,17 +195,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Paiement introuvable' }, { status: 404 });
     }
 
-    if (payment.status === 'paid') {
-      const response = { success: true, already_paid: true };
-      await storeIdempotencyResponse(idempotencyKey, 200, response);
-      return NextResponse.json(response);
-    }
-
-    // Une commande annulee / echouee / terminee ne doit plus etre payable :
-    // le client serait debite pour une commande que personne ne treatera.
-    if (isOrderStatusTerminal(order.status as OrderStatus)) {
+    // PAY-002: only an order awaiting payment with a retryable payment row may
+    // start a provider transaction. Every other state is refused before any
+    // provider call, including already-paid and manually confirmed orders.
+    if (order.status !== 'pending_payment') {
       return NextResponse.json(
         { success: false, error: 'Cette commande ne peut plus etre payee' },
+        { status: 409 }
+      );
+    }
+    if (payment.status !== 'pending' && payment.status !== 'failed') {
+      return NextResponse.json(
+        { success: false, error: 'Ce paiement ne peut plus être initié' },
         { status: 409 }
       );
     }
@@ -228,7 +275,7 @@ export async function POST(request: NextRequest) {
           email: order.customer_email,
         },
       };
-      await storeIdempotencyResponse(idempotencyKey, 200, response);
+      await storeResponse(200, response);
       return NextResponse.json(response);
     }
 
@@ -250,7 +297,7 @@ export async function POST(request: NextRequest) {
         );
       }
       const response = { success: true, provider: 'mock', amount: payment.amount };
-      await storeIdempotencyResponse(idempotencyKey, 200, response);
+      await storeResponse(200, response);
       return NextResponse.json(response);
     }
 
@@ -299,7 +346,7 @@ export async function POST(request: NextRequest) {
           const providerStatus = String(transaction.status || '').toLowerCase();
           if (providerStatus === 'approved') {
             const response = { success: true, pending_confirmation: true };
-            await storeIdempotencyResponse(idempotencyKey, 200, response);
+            await storeResponse(200, response);
             return NextResponse.json(response);
           }
           if (providerStatus === 'pending') {
@@ -317,7 +364,7 @@ export async function POST(request: NextRequest) {
               );
             }
             const response = { success: true, payment_url: paymentUrl };
-            await storeIdempotencyResponse(idempotencyKey, 200, response);
+            await storeResponse(200, response);
             return NextResponse.json(response);
           }
 
@@ -468,15 +515,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await storeIdempotencyResponse(idempotencyKey, 200, {
+    await storeResponse(200, {
       success: true,
       payment_url: paymentUrl,
     });
 
     return NextResponse.json({ success: true, payment_url: paymentUrl });
   } catch (error: unknown) {
-    console.error('[PAYMENT_INITIATE_ERROR]', error instanceof Error ? error.message : String(error));
-    return NextResponse.json({ success: false, error: 'Erreur interne du serveur' }, { status: 500 });
+    // The exported wrapper owns cleanup and error reporting.
+    throw error;
   }
 }
 

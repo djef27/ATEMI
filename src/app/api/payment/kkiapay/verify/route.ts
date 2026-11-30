@@ -12,7 +12,6 @@ import { dispatchPaymentActions } from '@/lib/payment/dispatch';
 import { getPaymentConfig, validateServiceRoleKey } from '@/lib/payment/config';
 import { getPaymentProvider } from '@/lib/payment/providers';
 import { getClientIp } from '@/lib/request';
-import { isOrderStatusTerminal } from '@/lib/order-status';
 
 export async function POST(request: NextRequest) {
   try {
@@ -84,20 +83,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Paiement introuvable' }, { status: 404 });
     }
 
-    if (payment.status === 'paid') {
-      return NextResponse.json({ success: true, already_processed: true });
+    // PAY-002: verification is only allowed for an order still awaiting
+    // payment and a payment row that is pending or retryable after a failure.
+    if (
+      order.status !== 'pending_payment' ||
+      (payment.status !== 'pending' && payment.status !== 'failed')
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Cette commande ne peut plus être payée' },
+        { status: 409 }
+      );
     }
 
     if (payment.provider !== 'kkiapay') {
       return NextResponse.json(
         { success: false, error: 'Cette commande n’a pas été initialisée avec KKiaPay' },
-        { status: 409 }
-      );
-    }
-
-    if (isOrderStatusTerminal(order.status)) {
-      return NextResponse.json(
-        { success: false, error: 'Cette commande ne peut plus être payée' },
         { status: 409 }
       );
     }
@@ -146,42 +146,56 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: linkedPayment, error: linkedPaymentError } = await supabase
-      .from('payments')
-      .select('id')
-      .eq('provider', 'kkiapay')
-      .eq('provider_transaction_id', transaction_id)
-      .maybeSingle();
-    if (linkedPaymentError) {
-      console.error('[KKIAPAY_TRANSACTION_LOOKUP_FAILED]', linkedPaymentError.message);
-      return NextResponse.json({ success: false, error: 'Impossible de vérifier cette transaction' }, { status: 500 });
-    }
-    if (linkedPayment && linkedPayment.id !== payment.id) {
-      return NextResponse.json(
-        { success: false, error: 'Cette transaction est déjà liée à une autre commande' },
-        { status: 409 }
-      );
-    }
-
-    const { error: transactionError } = await supabase
+    // PAY-001: the official KKiaPay SDK only exposes verify(transactionId) and
+    // refund(transactionId); it does not document any order_id/payment_id in
+    // the transaction response. We therefore cannot assert provider-side
+    // order ownership. Instead, claim the transaction atomically: the
+    // conditional update only succeeds for the row that still has no provider
+    // transaction id. The (provider, provider_transaction_id) unique index is
+    // the final arbiter if a concurrent request wins the race.
+    const { data: claimedPayment, error: claimError } = await supabase
       .from('payments')
       .update({
         provider_transaction_id: transaction_id,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', payment.id);
-    if (transactionError) {
-      console.error('[KKIAPAY_TRANSACTION_SAVE_FAILED]', transactionError.message);
-      if (transactionError.code === '23505') {
+      .eq('id', payment.id)
+      .is('provider_transaction_id', null)
+      .select('id')
+      .maybeSingle();
+
+    if (claimError?.code === '23505') {
+      return NextResponse.json(
+        { success: false, error: 'Cette transaction est déjà liée à une autre commande' },
+        { status: 409 }
+      );
+    }
+    if (claimError) {
+      console.error('[KKIAPAY_TRANSACTION_SAVE_FAILED]', claimError.message);
+      return NextResponse.json(
+        { success: false, error: 'Impossible d’enregistrer la transaction vérifiée' },
+        { status: 500 }
+      );
+    }
+    if (!claimedPayment) {
+      // The row may already carry this exact transaction id (legitimate
+      // retry), or another payment may have claimed it concurrently.
+      const { data: transactionOwner, error: ownerError } = await supabase
+        .from('payments')
+        .select('id')
+        .eq('provider', 'kkiapay')
+        .eq('provider_transaction_id', transaction_id)
+        .maybeSingle();
+      if (ownerError) {
+        console.error('[KKIAPAY_TRANSACTION_LOOKUP_FAILED]', ownerError.message);
+        return NextResponse.json({ success: false, error: 'Impossible de vérifier cette transaction' }, { status: 500 });
+      }
+      if (!transactionOwner || transactionOwner.id !== payment.id) {
         return NextResponse.json(
           { success: false, error: 'Cette transaction est déjà liée à une autre commande' },
           { status: 409 }
         );
       }
-      return NextResponse.json(
-        { success: false, error: 'Impossible d’enregistrer la transaction vérifiée' },
-        { status: 500 }
-      );
     }
 
     const idempotencyKey = `pay:kkiapay:${transaction_id}`;

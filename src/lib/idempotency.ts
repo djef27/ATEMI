@@ -4,6 +4,8 @@ import { createHash } from 'crypto';
 export interface IdempotencyCheckResult {
   isNew: boolean;
   existingResponse?: unknown;
+  /** HTTP status persisted alongside the stored response, when available. */
+  existingStatus?: number;
   error?: string;
 }
 
@@ -73,9 +75,24 @@ export async function checkIdempotencyKey(
     return { isNew: false, error: 'Unexpected response from idempotency check' };
   }
 
+  let existingStatus: number | undefined;
+  if (!result.is_new && result.existing_response != null) {
+    // The RPC only returns the stored body; the status lives on the row and is
+    // needed to replay the original response faithfully.
+    const { data: stored, error: storedError } = await supabase
+      .from('idempotency_keys')
+      .select('response_status')
+      .eq('idempotency_key', idempotencyKey)
+      .maybeSingle();
+    if (!storedError && typeof stored?.response_status === 'number') {
+      existingStatus = stored.response_status;
+    }
+  }
+
   return {
     isNew: result.is_new,
     existingResponse: result.existing_response,
+    existingStatus,
   };
 }
 
@@ -98,6 +115,30 @@ export async function storeIdempotencyResponse(
   if (error) {
     // Log but don't throw - idempotency storage failure shouldn't break the main flow
     console.error('Failed to store idempotency response:', error);
+  }
+}
+
+/**
+ * Release a reservation that never produced a stored response (PAY-014).
+ *
+ * The RPC reserves the key before the handler runs. Without this cleanup a
+ * transient provider/database failure leaves the key locked for 24h and every
+ * identical retry is answered 409. The `response_status IS NULL` condition
+ * guarantees a completed response is never deleted, even if a stale request
+ * reaches this cleanup after another attempt stored its response.
+ */
+export async function releaseIdempotencyKey(idempotencyKey: string): Promise<void> {
+  const supabase = createAdminSupabaseClient();
+
+  const { error } = await supabase
+    .from('idempotency_keys')
+    .delete()
+    .eq('idempotency_key', idempotencyKey)
+    .is('response_status', null);
+
+  if (error) {
+    // Best effort: cleanup failure must not mask the handler's real error.
+    console.error('Failed to release idempotency reservation:', error);
   }
 }
 

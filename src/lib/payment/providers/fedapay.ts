@@ -17,12 +17,17 @@
  *
  * SIGNATURE: FedaPay sends signature in x-fedapay-signature header.
  * Format: "t=<timestamp>,s=<signature>"
- * Uses Webhook.constructEvent() from the official fedapay package.
+ * The signature is HMAC-SHA256 over `${timestamp}.${rawBody}` and is compared
+ * in constant time. The timestamp tolerance is symmetric: a webhook signed
+ * with a clock running ahead must be rejected just like a stale one.
  */
 
+import { createHmac, timingSafeEqual } from 'crypto';
 import type { PaymentProvider, PaymentConfirmation, WebhookVerificationResult } from '../types';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { getFedaPayBaseUrl, getFedaPayTransaction } from './fedapay-api';
+
+const WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS = 300;
 
 interface FedaPayConfig {
   apiKey: string;
@@ -32,6 +37,53 @@ interface FedaPayConfig {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Verify the FedaPay signature against the untouched request body.
+ * Returns false on any malformed header, unsafe timestamp or bad signature.
+ */
+function verifyWebhookSignature(
+  rawBody: string,
+  header: string,
+  secret: string
+): boolean {
+  let timestamp: number | null = null;
+  const signatures: string[] = [];
+
+  for (const part of header.split(',')) {
+    const separator = part.indexOf('=');
+    if (separator < 0) continue;
+    const key = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    if (key === 't') {
+      if (!/^\d+$/.test(value)) return false;
+      timestamp = Number(value);
+    } else if (key === 's') {
+      signatures.push(value);
+    }
+  }
+
+  if (timestamp === null || !Number.isSafeInteger(timestamp) || signatures.length === 0) {
+    return false;
+  }
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (Math.abs(nowSeconds - timestamp) > WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS) {
+    return false;
+  }
+
+  const expected = createHmac('sha256', secret)
+    .update(`${timestamp}.${rawBody}`, 'utf8')
+    .digest('hex');
+  const expectedBuffer = Buffer.from(expected, 'utf8');
+
+  return signatures.some((signature) => {
+    if (!/^[0-9a-fA-F]{64}$/.test(signature)) return false;
+    const candidate = Buffer.from(signature.toLowerCase(), 'utf8');
+    return candidate.length === expectedBuffer.length &&
+      timingSafeEqual(candidate, expectedBuffer);
+  });
 }
 
 export class FedaPayPaymentProvider implements PaymentProvider {
@@ -52,18 +104,15 @@ export class FedaPayPaymentProvider implements PaymentProvider {
       return { valid: false, event: null, error: 'Signature manquante' };
     }
 
-    try {
-      const { Webhook } = await import('fedapay');
-      Webhook.constructEvent(payload, signature, this.config.webhookSecret, 300);
-
-      return { valid: true, event: null };
-    } catch {
+    if (!verifyWebhookSignature(payload, signature, this.config.webhookSecret)) {
       return {
         valid: false,
         event: null,
         error: 'Signature FedaPay invalide',
       };
     }
+
+    return { valid: true, event: null };
   }
 
   async getPaymentStatus(
