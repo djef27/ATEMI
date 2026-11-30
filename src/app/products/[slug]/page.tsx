@@ -7,12 +7,20 @@ import Breadcrumbs from '@/components/breadcrumbs';
 import Image from 'next/image';
 import { Package } from 'lucide-react';
 import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import { formatPrice } from '@/lib/utils';
+import { getAppUrl } from '@/lib/app-url';
+import { buildProductJsonLd } from '@/lib/seo/product-jsonld';
 
 export const revalidate = 60;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
+  // In development, dynamic params are rendered on demand (`dynamicParams =
+  // true`). Querying Supabase from the static-paths worker only adds a slow
+  // network round-trip on every compile and can load a stale build chunk.
+  if (process.env.NODE_ENV !== 'production') return [];
+
   try {
     const supabase = await createPublicServerSupabaseClient();
     const { data } = await supabase
@@ -30,36 +38,62 @@ export async function generateStaticParams() {
   }
 }
 
-const CATEGORY_FALLBACKS: Record<string, string> = {
-  'mode': 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&h=800&fit=crop&q=80',
-  'chaussures': 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&h=800&fit=crop&q=80',
-  'perruques': 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&h=800&fit=crop&q=80',
-  'beaute': 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=800&h=800&fit=crop&q=80',
-  'accessoires': 'https://images.unsplash.com/photo-1611085583191-a3b181a88401?w=800&h=800&fit=crop&q=80',
-  'sacs': 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&h=800&fit=crop&q=80',
-  'bijoux': 'https://images.unsplash.com/photo-1583292650898-7d22cd27ca6f?w=800&h=800&fit=crop&q=80',
-  'maison': 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=800&h=800&fit=crop&q=80',
-  'electronique': 'https://images.unsplash.com/photo-1468495244123-6c6c332eeece?w=800&h=800&fit=crop&q=80',
-  'autres': 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=800&h=800&fit=crop&q=80',
-};
-
-const GENERIC_FALLBACK = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&h=800&fit=crop&q=80';
-
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+interface ProductRow {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  selling_price: number | string;
+  supplier_price: number | string | null;
+  deposit_rate: number | string | null;
+  deposit_amount: number | string;
+  remaining_amount: number | string;
+  stock: number | string;
+  status: string;
+  vendor_id: string | null;
+  category_id: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+const PRODUCT_COLUMNS = [
+  'id', 'name', 'slug', 'description', 'selling_price', 'supplier_price',
+  'deposit_rate', 'deposit_amount', 'remaining_amount', 'stock', 'status',
+  'vendor_id', 'category_id', 'created_at', 'updated_at',
+].join(', ');
+
+// Single product query shared by generateMetadata and the page. `unstable_cache`
+// keeps the result for the route's revalidate window while the public Supabase
+// client does not depend on request cookies.
+async function loadProductBySlug(slug: string): Promise<ProductRow | null> {
   try {
-    const { slug } = await params;
     const supabase = await createPublicServerSupabaseClient();
-    const { data: product } = await supabase
+    const { data } = await supabase
       .from('products')
-      .select('name, description')
+      .select(PRODUCT_COLUMNS)
       .eq('slug', slug)
       .eq('status', 'active')
       .is('deleted_at', null)
       .single();
+    return (data as ProductRow | null) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const getCachedProductBySlug = unstable_cache(loadProductBySlug, ['product-by-slug'], {
+  revalidate: 60,
+  tags: ['products'],
+});
+
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+  try {
+    const { slug } = await params;
+    const product = await getCachedProductBySlug(slug);
 
     if (!product) {
       return { title: 'Produit non trouvé' };
@@ -68,6 +102,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     return {
       title: product.name,
       description: product.description?.substring(0, 160) || `${product.name} - Atémi`,
+      alternates: { canonical: `${getAppUrl()}/products/${encodeURIComponent(slug)}` },
     };
   } catch {
     return { title: 'Produit' };
@@ -76,26 +111,16 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  let product: Record<string, unknown> | null = null;
-  let supabase: Awaited<ReturnType<typeof createPublicServerSupabaseClient>> | null = null;
+  const product = await getCachedProductBySlug(slug);
 
-  try {
-    supabase = await createPublicServerSupabaseClient();
-
-    const { data } = await supabase
-      .from('products')
-      .select('id, name, slug, description, selling_price, supplier_price, deposit_rate, deposit_amount, remaining_amount, stock, status, vendor_id, category_id, created_at, updated_at')
-      .eq('slug', slug)
-      .eq('status', 'active')
-      .is('deleted_at', null)
-      .single();
-
-    product = data;
-  } catch {
+  if (!product) {
     notFound();
   }
 
-  if (!product) {
+  let supabase: Awaited<ReturnType<typeof createPublicServerSupabaseClient>> | null = null;
+  try {
+    supabase = await createPublicServerSupabaseClient();
+  } catch {
     notFound();
   }
 
@@ -170,13 +195,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const productStock = Number(product.stock || 0);
 
   const categorySlug = category?.slug || '';
-  const primaryImageUrl = images[0]?.image_url || CATEGORY_FALLBACKS[categorySlug] || GENERIC_FALLBACK;
+  const primaryImageUrl = images[0]?.image_url || '/images/placeholders/product.svg';
 
   const productForCart = {
     product_id: String(product.id),
     name: productName,
     slug: String(product.slug || ''),
-    image: primaryImageUrl,
+    image: images[0]?.image_url || null,
     selling_price: productSellingPrice,
     supplier_price: Number(product.supplier_price || 0),
     deposit_rate: productDepositRate,
@@ -189,8 +214,23 @@ export default async function ProductPage({ params }: ProductPageProps) {
   };
 
   return (
-    <main className="min-h-screen bg-[#FAFAF8]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <main className="min-h-screen bg-atemi-ivory">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(
+            buildProductJsonLd({
+              name: productName,
+              description: productDescription,
+              imageUrl: primaryImageUrl,
+              price: productSellingPrice,
+              stock: productStock,
+              slug: String(product.slug || slug),
+            })
+          ),
+        }}
+      />
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <Breadcrumbs
           items={[
             { label: 'Catalogue', href: '/products' },
@@ -199,12 +239,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
           ]}
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
           <div className="space-y-4">
-          <div className="aspect-square bg-white rounded-2xl border border-primary-100 shadow-sm overflow-hidden relative">
+          <div className="relative aspect-square overflow-hidden rounded-atemi-lg border border-atemi-sand bg-atemi-sand shadow-atemi-card">
             <Image
               src={primaryImageUrl}
-              alt={images[0]?.alt_text || productName}
+              alt={images[0]?.alt_text || (images.length > 0 ? productName : '')}
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover"
@@ -217,40 +257,37 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
           <div className="flex flex-col">
             {vendor && (
-              <p className="text-sm text-gray-500 mb-2">
+              <p className="mb-2 text-sm text-atemi-muted">
                 {vendor.name}{vendor.city ? ` — ${vendor.city}` : ''}
               </p>
             )}
 
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#1A1919] font-serif mb-4">
+            <h1 className="mb-4 font-atemiDisplay text-2xl font-bold text-atemi-charcoal sm:text-3xl">
               {productName}
             </h1>
 
             <div className="mb-6">
               <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-bold text-primary-700">
+                <span className="text-3xl font-bold text-atemi-forest">
                   {formatPrice(productSellingPrice)}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-gray-500">
-                Prix de vente définitif : {formatPrice(Number(product.selling_price))}
-              </p>
             </div>
 
             <div className="mb-6">
               {productStock > 0 ? (
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-50 text-green-700">
+                <span className="inline-flex items-center rounded-atemi-pill bg-atemi-status-success-surface px-3 py-1 text-sm font-semibold text-atemi-status-success">
                   En stock ({productStock} disponible{productStock > 1 ? 's' : ''})
                 </span>
               ) : (
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-50 text-red-700">
+                <span className="inline-flex items-center rounded-atemi-pill bg-atemi-status-error-surface px-3 py-1 text-sm font-semibold text-atemi-status-error">
                   Rupture de stock
                 </span>
               )}
             </div>
 
             {productDescription && (
-              <div className="prose prose-sm text-gray-600 mb-8 whitespace-pre-line">
+              <div className="prose prose-sm mb-8 whitespace-pre-line text-atemi-muted">
                 {productDescription}
               </div>
             )}
@@ -261,14 +298,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
               ) : (
                 <button
                   disabled
-                  className="w-full py-3 px-6 rounded-lg bg-gray-200 text-gray-500 font-medium cursor-not-allowed"
+                  className="min-h-12 w-full cursor-not-allowed rounded-atemi-pill bg-atemi-sand px-6 py-3 font-semibold text-atemi-muted"
                 >
                   Indisponible
                 </button>
               )}
             </div>
 
-            <div className="mt-6 p-4 bg-primary-50 rounded-lg text-sm text-gray-600">
+            <div className="mt-6 rounded-atemi-md border border-atemi-sand bg-white p-4 text-sm text-atemi-muted">
               <p>Prix final payable en totalité lors du paiement.</p>
             </div>
           </div>
@@ -343,32 +380,32 @@ async function SimilarProducts({
 
   return (
     <section className="mt-12">
-      <h2 className="font-serif text-xl font-bold text-[#1A1919] mb-6">Produits similaires</h2>
+      <h2 className="mb-6 font-atemiDisplay text-xl font-bold text-atemi-charcoal">Produits similaires</h2>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {similarProducts.map((p) => (
           <Link
             key={p.id}
             href={`/products/${p.slug}`}
-            className="group block bg-white rounded-2xl border border-primary-100 overflow-hidden shadow-sm hover:shadow-md transition-shadow"
+            className="group block overflow-hidden rounded-atemi-lg border border-atemi-sand bg-white shadow-atemi-card transition-shadow hover:shadow-atemi-overlay motion-reduce:transition-none"
           >
-            <div className="aspect-square bg-primary-50 overflow-hidden">
+            <div className="relative aspect-square overflow-hidden bg-atemi-sand">
               {p.image_url ? (
                 <Image
                   src={p.image_url}
-                  alt={p.name}
-                  width={400}
-                  height={400}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  alt={p.image_url ? p.name : ''}
+                  fill
+                  sizes="(max-width: 639px) calc(50vw - 1rem), 25vw"
+                  className="object-cover group-hover:scale-105 transition-transform duration-500"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-primary-300">
-                  <Package className="w-8 h-8" />
+                <div className="flex size-full items-center justify-center text-atemi-muted">
+                  <Package className="size-8" />
                 </div>
               )}
             </div>
             <div className="p-3">
-              <h3 className="text-sm font-medium text-[#1A1919] line-clamp-2 mb-1">{p.name}</h3>
-              <p className="text-sm font-bold text-primary-700">{formatPrice(p.selling_price)}</p>
+              <h3 className="mb-1 line-clamp-2 font-atemiDisplay text-sm font-semibold text-atemi-charcoal">{p.name}</h3>
+              <p className="text-sm font-bold text-atemi-forest">{formatPrice(p.selling_price)}</p>
             </div>
           </Link>
         ))}

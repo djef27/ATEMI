@@ -9,6 +9,7 @@ import HowItWorks from '@/components/home/HowItWorks';
 import CtaSection from '@/components/home/CtaSection';
 import { getNewProducts, getBestSellers, type HomeProduct } from '@/lib/supabase/queries';
 import type { Metadata } from 'next';
+import { getAppUrl } from '@/lib/app-url';
 
 export const revalidate = 60;
 
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
   title: 'Atémi — La marketplace des talents africains',
   description:
     'Atémi — créations et vendeurs d’Afrique : mode, beauté et accessoires, au Bénin.',
+  alternates: { canonical: `${getAppUrl()}/` },
 };
 
 async function safeGetProducts(
@@ -34,10 +36,13 @@ export default async function Home() {
     safeGetProducts(getNewProducts, 8),
     safeGetProducts(getBestSellers, 8),
   ]);
+  const featuredProduct =
+    newProducts.find((product) => product.image_url && product.stock > 0) ??
+    bestSellers.find((product) => product.image_url && product.stock > 0);
 
   return (
-    <main className="min-h-screen">
-      <HeroSection />
+    <main className="min-h-screen bg-atemi-ivory">
+      <HeroSection featuredProduct={featuredProduct} />
 
       <CategoryGrid />
 
@@ -51,8 +56,8 @@ export default async function Home() {
       <HowItWorks />
 
       <ProductGrid
-        tagline="Les plus populaires"
-        title="Meilleures ventes"
+        tagline="À explorer"
+        title="À découvrir"
         products={bestSellers}
         viewAllHref="/products"
       />

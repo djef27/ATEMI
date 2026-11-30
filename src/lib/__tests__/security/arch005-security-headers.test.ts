@@ -35,4 +35,21 @@ describe('ARCH-005 — security response headers', () => {
     expect(config).toMatch(/script-src[\s\S]*?https:\/\/cdn\.kkiapay\.me/);
     expect(config).toMatch(/frame-src[\s\S]*?https:\/\/widget-v3\.kkiapay\.me/);
   });
+
+  it('limits remote image hosts to Supabase only (UX-39)', () => {
+    expect(config).not.toMatch(/images\.unsplash\.com/);
+    expect(config).not.toMatch(/images\.pexels\.com/);
+    expect(config.match(/hostname:/g)).toHaveLength(1);
+    expect(config).toContain("hostname: '*.supabase.co'");
+  });
+
+  it('does not grant CSP img-src or connect-src to unused photo CDNs (UX-39)', () => {
+    const imgSourceLine = config.split('\n').find((line) => line.includes('img-src')) ?? '';
+    const connectSourceLine = config.split('\n').find((line) => line.includes('connect-src')) ?? '';
+
+    expect(imgSourceLine).not.toMatch(/unsplash|pexels/);
+    expect(connectSourceLine).not.toMatch(/unsplash|pexels/);
+    expect(imgSourceLine).toContain('https://*.supabase.co');
+    expect(connectSourceLine).toContain('https://*.supabase.co');
+  });
 });

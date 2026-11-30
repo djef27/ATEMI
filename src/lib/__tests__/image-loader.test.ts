@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import imageLoader from '../image-loader';
 
 const SUPABASE_SRC =
@@ -36,19 +38,16 @@ describe('imageLoader', () => {
     expect(url.searchParams.get('width')).toBe('800');
   });
 
-  it('adds sizing parameters to Unsplash URLs', () => {
-    const result = imageLoader({ src: 'https://images.unsplash.com/photo-123', width: 640, quality: 80 });
-    const url = new URL(result);
-
-    expect(url.searchParams.get('w')).toBe('640');
-    expect(url.searchParams.get('q')).toBe('80');
-    expect(url.searchParams.get('auto')).toBe('format');
+  it('rejects Unsplash URLs (host no longer allowlisted)', () => {
+    expect(() =>
+      imageLoader({ src: 'https://images.unsplash.com/photo-123', width: 640, quality: 80 })
+    ).toThrow(REJECTION_MESSAGE);
   });
 
-  it('accepts Pexels URLs', () => {
-    const result = imageLoader({ src: 'https://images.pexels.com/photos/123/pexels-photo.png', width: 320 });
-
-    expect(result).toContain('w=320');
+  it('rejects Pexels URLs (host no longer allowlisted)', () => {
+    expect(() =>
+      imageLoader({ src: 'https://images.pexels.com/photos/123/pexels-photo.png', width: 320 })
+    ).toThrow(REJECTION_MESSAGE);
   });
 
   it('accepts only the exact configured Supabase host', () => {
@@ -77,5 +76,14 @@ describe('imageLoader', () => {
     const src = 'https://exa mple.com/broken.png';
 
     expect(imageLoader({ src, width: 640 })).toBe(src);
+  });
+
+  it('only whitelists the Supabase host in the loader source (UX-39)', () => {
+    const source = readFileSync(join(process.cwd(), 'src/lib/image-loader.ts'), 'utf8');
+
+    expect(source).not.toMatch(/images\.unsplash\.com/);
+    expect(source).not.toMatch(/images\.pexels\.com/);
+    expect(source).not.toContain('ALLOWED_PHOTO_HOSTS');
+    expect(source).toContain("const SUPABASE_HOST_SUFFIX = '.supabase.co'");
   });
 });

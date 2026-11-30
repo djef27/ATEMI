@@ -284,14 +284,17 @@ lint complet s'exécute aussi pendant `next build`.
   | `/suivi` | 200 |
   | `/cart` | 200 |
   | `/sitemap.xml` | 200 |
-  | `/images/hero-catalogue.webp` | 200 |
+  | `/images/hero-catalogue.webp` | 200 (asset historique présent mais n'est plus référencé ; le héros du catalogue est désormais en texte/CSS) |
   | `/mon-compte`, `/admin`, `/vendor` | 307 (redirection, protégé — attendu) |
   | `/panier` | 404 (route inexistante : le panier est `/cart`) |
   | `GET /api/payment/initiate` | 405 (méthode non autorisée — attendu) |
 
 - Rendu vérifié : titres `Atémi — La marketplace des talents africains` et
-  `Catalogue - Atémi | Atémi` ; le HTML de `/products` contient bien
-  `/images/hero-catalogue.webp` et le texte accentué « belles découvertes ».
+  `Catalogue - Atémi | Atémi` ; le HTML de `/products` contient bien le texte du
+  héros « Le catalogue Atémi » et « Des pièces à découvrir. ». Ce héros est
+  désormais rendu en texte/CSS (`src/components/catalog-hero.tsx`) : le fichier
+  `/images/hero-catalogue.webp` est un asset historique qui n'est plus référencé
+  et qui reste en place (aucune suppression).
 - **BLOCAGE CRITIQUE — parcours transactionnel :**
   `POST /api/orders` → **429**, `POST /api/payment/initiate` → **429**,
   `POST /api/order/recovery` → **429**.

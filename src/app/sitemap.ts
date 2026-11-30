@@ -54,24 +54,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // ignore
   }
 
-  // Dynamic category pages
-  let categoryPages: MetadataRoute.Sitemap = [];
-  try {
-    const { data: categories } = await supabase
-      .from('categories')
-      .select('slug')
-      .eq('is_active', true)
-      .not('slug', 'is', null);
-
-    categoryPages = (categories || []).map((c) => ({
-      url: `${BASE_URL}/products?category=${c.slug}`,
-      lastModified: new Date(),
-      changeFrequency: 'daily' as const,
-      priority: 0.7,
-    }));
-  } catch {
-    // ignore
-  }
-
-  return [...staticPages, ...productPages, ...categoryPages];
+  // Category filters are query variants of /products and have no dedicated
+  // canonical URL, so they are intentionally excluded from the sitemap.
+  return [...staticPages, ...productPages];
 }

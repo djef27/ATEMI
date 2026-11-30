@@ -1,17 +1,19 @@
 import type { Metadata } from 'next';
+import { getAppUrl } from '@/lib/app-url';
 
 export const metadata: Metadata = {
   title: 'Conditions Générales de Vente',
   description: 'Conditions générales de vente de la boutique Atémi.',
+  alternates: { canonical: `${getAppUrl()}/cgv` },
 };
 
 export default function CGVPage() {
   return (
-    <main className="min-h-screen bg-[#FAFAF8]">
+    <main className="min-h-screen bg-atemi-ivory">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-        <h1 className="text-3xl font-bold text-[#1A1919] font-serif mb-8">Conditions Générales de Vente</h1>
+        <h1 className="mb-8 font-atemiDisplay text-3xl font-bold text-atemi-charcoal">Conditions Générales de Vente</h1>
 
-        <div className="prose prose-sm max-w-none text-gray-700 space-y-6">
+        <div className="atemi-legal-content prose prose-sm max-w-none space-y-6 text-atemi-muted">
           <section>
             <h2 className="text-xl font-serif font-semibold text-[#1A1919]">Article 1 — Objet</h2>
             <p>

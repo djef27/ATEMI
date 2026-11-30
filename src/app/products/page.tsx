@@ -9,11 +9,15 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import type { PublicProduct } from '@/types';
+import { getAppUrl } from '@/lib/app-url';
 
 export const metadata: Metadata = {
   title: 'Catalogue',
   description:
     'Mode, beauté et accessoires : parcourez les créations de nos vendeurs d’Afrique, avec livraison au Bénin.',
+  // Filtres, tri et pagination ne créent pas de pages canoniques distinctes :
+  // toutes les variantes pointent vers l'URL stable du catalogue.
+  alternates: { canonical: `${getAppUrl()}/products` },
 };
 
 interface ProductsPageProps {
@@ -40,11 +44,11 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     supabase = await createServerSupabaseClient();
   } catch {
     return (
-      <main className="min-h-screen bg-[#FAFAF8]">
+      <main className="min-h-screen bg-atemi-ivory">
         <CatalogHero />
-        <div className="mx-auto max-w-4xl px-4 py-16 text-center text-gray-700">
-          <h1 className="font-serif text-3xl font-bold text-[#1A1919] mb-3">Catalogue indisponible</h1>
-          <p className="text-base text-gray-600">
+        <div className="mx-auto max-w-4xl px-4 py-16 text-center text-atemi-charcoal">
+          <h1 className="mb-3 font-atemiDisplay text-3xl font-bold">Catalogue indisponible</h1>
+          <p className="text-base text-atemi-muted">
             La configuration Supabase est inactive ou absente. Ajoutez l&apos;URL et les clés du projet actif pour réactiver le catalogue.
           </p>
         </div>
@@ -292,17 +296,17 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   };
 
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-atemi-ivory">
       <CatalogHero />
 
-      <div id="products" className="mx-auto max-w-7xl scroll-mt-24 px-3 py-4 sm:px-6 sm:py-8">
+      <div id="products" className="mx-auto max-w-7xl scroll-mt-24 px-3 py-5 sm:px-6 sm:py-8">
         <Breadcrumbs
           items={[
             { label: 'Catalogue' },
             ...(activeCategory ? [{ label: activeCategory.name }] : []),
           ]}
         />
-        <p className="text-sm text-gray-500 mb-3 sm:mb-4">
+        <p className="mb-3 text-sm text-atemi-muted sm:mb-4">
           {searchQuery
             ? `${formattedProducts.length} résultat${formattedProducts.length > 1 ? 's' : ''} pour « ${searchQuery} »`
             : formattedProducts.length > 0
@@ -310,14 +314,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               : ''}
         </p>
 
-        <Suspense fallback={<div className="h-14 mb-6 bg-gray-100 rounded-xl animate-pulse" />}>
+        <Suspense fallback={<div className="mb-6 h-14 animate-pulse rounded-atemi-md bg-atemi-sand" />}>
           <SearchBar />
         </Suspense>
 
         {/* Mobile: compact dropdowns */}
         {categories.length > 0 && (
           <div className="lg:hidden">
-            <Suspense fallback={<div className="h-11 bg-gray-100 rounded-xl animate-pulse mb-4" />}>
+            <Suspense fallback={<div className="mb-4 h-11 animate-pulse rounded-atemi-md bg-atemi-sand" />}>
               <MobileFilterBar categories={categories} />
             </Suspense>
           </div>
@@ -329,10 +333,10 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/products"
-                className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                className={`rounded-atemi-pill px-4 py-2 text-sm font-semibold transition-colors ${
                   !categorySlug
-                    ? 'bg-primary-900 text-white'
-                    : 'bg-white border border-primary-200 text-gray-600 hover:bg-primary-50'
+                    ? 'bg-atemi-forest text-white'
+                    : 'border border-atemi-sand bg-white text-atemi-charcoal hover:bg-atemi-sand/50'
                 }`}
               >
                 Tous
@@ -341,10 +345,10 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                 <Link
                   key={cat.id}
                   href={`/products?category=${cat.slug}${searchQuery ? `&q=${searchQuery}` : ''}${sortParam ? `&sort=${sortParam}` : ''}`}
-                  className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                  className={`rounded-atemi-pill px-4 py-2 text-sm font-semibold transition-colors ${
                     categorySlug === cat.slug
-                      ? 'bg-primary-900 text-white'
-                      : 'bg-white border border-primary-200 text-gray-600 hover:bg-primary-50'
+                      ? 'bg-atemi-forest text-white'
+                      : 'border border-atemi-sand bg-white text-atemi-charcoal hover:bg-atemi-sand/50'
                   }`}
                 >
                   {cat.name}
@@ -354,29 +358,44 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           )}
 
           <div className="flex items-center gap-2">
-            <Suspense fallback={<div className="h-9 w-40 bg-gray-100 rounded-lg animate-pulse" />}>
+            <Suspense fallback={<div className="h-9 w-40 animate-pulse rounded-atemi-md bg-atemi-sand" />}>
               <SortSelect />
             </Suspense>
           </div>
         </div>
 
         {queryError && (
-          <div className="p-4 rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800 mb-6">
-            Impossible de charger les produits. Veuillez réessayer plus tard.
+          <div
+            role="alert"
+            className="mb-6 rounded-atemi-md border border-atemi-status-warning bg-atemi-status-warning-surface p-4 text-atemi-status-warning"
+          >
+            <p>Impossible de charger les produits. Veuillez réessayer plus tard.</p>
+            <form action="/products" method="get" className="mt-3">
+              {searchQuery && <input type="hidden" name="q" value={searchQuery} />}
+              {categorySlug && <input type="hidden" name="category" value={categorySlug} />}
+              {sortParam && <input type="hidden" name="sort" value={sortParam} />}
+              {page > 1 && <input type="hidden" name="page" value={page} />}
+              <button
+                type="submit"
+                className="rounded-atemi-pill border border-atemi-status-warning px-4 py-2 text-sm font-semibold transition-colors hover:bg-atemi-status-warning/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-status-warning"
+              >
+                Réessayer
+              </button>
+            </form>
           </div>
         )}
 
         {!queryError && formattedProducts.length === 0 && (
-          <div className="text-center py-20">
-            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div role="status" aria-live="polite" className="text-center py-20">
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-atemi-sand">
+              <svg className="size-8 text-atemi-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
               </svg>
             </div>
-            <h2 className="text-lg font-semibold text-[#1A1919] font-serif mb-2">
+            <h2 className="mb-2 font-atemiDisplay text-lg font-semibold text-atemi-charcoal">
               {searchQuery ? 'Aucun résultat' : 'Aucun produit disponible'}
             </h2>
-            <p className="text-gray-600">
+            <p className="text-atemi-muted">
               {searchQuery
                 ? 'Essayez avec d\'autres mots-clés.'
                 : 'Les produits seront bientôt disponibles.'}
@@ -385,15 +404,10 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         )}
 
         {formattedProducts.length > 0 && (
-          <div className="relative rounded-2xl overflow-hidden p-3 sm:p-6 lg:p-8">
-            {/* Background image behind products */}
-            <div className="absolute inset-0 bg-gradient-to-br from-primary-50 via-white to-accent-50 opacity-80" />
-            <div className="absolute inset-0 texture-diagonal" />
-            <div className="relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-              {formattedProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
+            {formattedProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
           </div>
         )}
 
@@ -402,18 +416,18 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             {page > 1 ? (
               <Link
                 href={pageHref(page - 1)}
-                className="rounded-lg border border-primary-200 bg-white px-4 py-2 text-sm font-medium text-primary-900 transition-colors hover:bg-primary-50"
+                className="rounded-atemi-pill border border-atemi-sand bg-white px-4 py-2 text-sm font-semibold text-atemi-forest transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
               >
                 Précédent
               </Link>
             ) : (
               <span />
             )}
-            <span className="text-sm text-gray-600">Page {page}</span>
+            <span className="text-sm text-atemi-muted">Page {page}</span>
             {hasNextPage && (
               <Link
                 href={pageHref(page + 1)}
-                className="rounded-lg border border-primary-200 bg-white px-4 py-2 text-sm font-medium text-primary-900 transition-colors hover:bg-primary-50"
+                className="rounded-atemi-pill border border-atemi-sand bg-white px-4 py-2 text-sm font-semibold text-atemi-forest transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
               >
                 Suivant
               </Link>

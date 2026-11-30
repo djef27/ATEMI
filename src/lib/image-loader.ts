@@ -4,7 +4,6 @@ interface ImageLoaderProps {
   quality?: number;
 }
 
-const ALLOWED_PHOTO_HOSTS = new Set(['images.unsplash.com', 'images.pexels.com']);
 const SUPABASE_HOST_SUFFIX = '.supabase.co';
 const REJECTION_MESSAGE = 'Remote image host is not allowed';
 
@@ -17,9 +16,9 @@ const REJECTION_MESSAGE = 'Remote image host is not allowed';
  * "upstream image response timed out" when Supabase is cold, so allowed remote
  * URLs are returned directly.
  *
- * Remote hosts are restricted to Unsplash, Pexels and the project's Supabase
- * host (or any `*.supabase.co` host when the project URL is not configured, so
- * local development keeps working). Non-http(s) schemes and unknown hosts are
+ * Remote hosts are restricted to the project's Supabase host (or any
+ * `*.supabase.co` host when the project URL is not configured, so local
+ * development keeps working). Non-http(s) schemes and unknown hosts are
  * rejected with a generic error to avoid leaking source details.
  */
 function configuredSupabaseHost(): string | null {
@@ -37,7 +36,6 @@ function configuredSupabaseHost(): string | null {
 
 function isAllowedHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
-  if (ALLOWED_PHOTO_HOSTS.has(host)) return true;
 
   const configured = configuredSupabaseHost();
   if (configured) return host === configured;
@@ -45,7 +43,7 @@ function isAllowedHost(hostname: string): boolean {
   return host.length > SUPABASE_HOST_SUFFIX.length && host.endsWith(SUPABASE_HOST_SUFFIX);
 }
 
-export default function imageLoader({ src, width, quality }: ImageLoaderProps): string {
+export default function imageLoader({ src, width }: ImageLoaderProps): string {
   const targetWidth = Number.isFinite(width) && width > 0 ? Math.round(width) : 1080;
   const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(src);
   const isProtocolRelative = src.startsWith('//');
@@ -64,15 +62,6 @@ export default function imageLoader({ src, width, quality }: ImageLoaderProps): 
 
   if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !isAllowedHost(url.hostname)) {
     throw new Error(REJECTION_MESSAGE);
-  }
-
-  if (ALLOWED_PHOTO_HOSTS.has(url.hostname.toLowerCase())) {
-    url.searchParams.set('w', String(targetWidth));
-    url.searchParams.set('q', String(quality ?? 75));
-    if (url.hostname.toLowerCase() === 'images.unsplash.com') {
-      url.searchParams.set('auto', 'format');
-    }
-    return url.toString();
   }
 
   // Supabase Storage supports `width` for image transformations and ignores it

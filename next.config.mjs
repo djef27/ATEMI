@@ -1,11 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    // Supabase Storage and Unsplash already serve images from their own CDNs.
-    // Letting the Next.js optimizer proxy those remote files adds latency and
-    // can fail with "upstream image response timed out" when Supabase is cold.
-    // The custom loader serves remote URLs directly (and asks Unsplash for an
-    // appropriately sized variant), while local assets keep their normal path.
+    // Supabase Storage already serves images from its own CDN. Letting the
+    // Next.js optimizer proxy those remote files adds latency and can fail with
+    // "upstream image response timed out" when Supabase is cold. The custom
+    // loader serves remote URLs directly, while local assets keep their normal
+    // path. No other remote host is used by the application.
     loader: 'custom',
     loaderFile: './src/lib/image-loader.ts',
     formats: ['image/avif', 'image/webp'],
@@ -14,16 +14,6 @@ const nextConfig = {
         protocol: 'https',
         hostname: '*.supabase.co',
         pathname: '/storage/v1/object/public/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'images.pexels.com',
-        pathname: '/**',
       },
     ],
   },
@@ -39,9 +29,9 @@ const nextConfig = {
             "object-src 'none'",
             "script-src 'self' 'unsafe-inline' blob: https://cdn.kkiapay.me" + (process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : ''),
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com https://images.pexels.com",
+            "img-src 'self' data: blob: https://*.supabase.co",
             "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com",
-            "connect-src 'self' https://*.supabase.co https://*.kkiapay.me https://images.unsplash.com https://images.pexels.com",
+            "connect-src 'self' https://*.supabase.co https://*.kkiapay.me",
             "frame-src 'self' https://widget-v3.kkiapay.me https://*.kkiapay.me",
             "frame-ancestors 'none'",
             "base-uri 'self'",
