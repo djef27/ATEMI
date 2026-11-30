@@ -4,6 +4,8 @@ import { withAdminAuth } from '@/lib/auth-helpers';
 import { sendEmail, orderStatusEmail } from '@/lib/email';
 import {
   ADMIN_UPDATEABLE_STATUSES,
+  getExpectedPaymentType,
+  hasConfirmedPayment,
   isOrderStatusTerminal,
 } from '@/lib/order-status';
 import type { OrderStatus } from '@/types';
@@ -29,6 +31,10 @@ const orderStatusSchema = z.object({
   carrier: z.string().max(100).nullable().optional(),
   tracking_number: z.string().max(100).nullable().optional(),
   delivered_at: z.string().datetime().nullable().optional(),
+  // BIZ-007: only used as an attestation for legacy orders without a
+  // payment_model; it never overrides the payments table for modern orders.
+  payment_status: z.literal('paid').optional(),
+  payment_reconciliation_note: z.string().trim().min(5, 'Motif de rapprochement trop court').max(500).optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -95,11 +101,17 @@ export const PATCH = withAdminAuth(async (request, { supabase, userId, params })
     return NextResponse.json({ success: false, error: firstError }, { status: 400 });
   }
 
-  const { status: newStatus, note, ...supplierUpdates } = parsed.data;
+  const {
+    status: newStatus,
+    note,
+    payment_status,
+    payment_reconciliation_note,
+    ...supplierUpdates
+  } = parsed.data;
 
   const { data: order, error: fetchError } = await supabase
     .from('orders')
-    .select('id, order_number, status, tracking_token, customer_email, customer_name')
+    .select('id, order_number, status, tracking_token, customer_email, customer_name, payment_model')
     .eq('id', id)
     .single();
 
@@ -142,6 +154,28 @@ export const PATCH = withAdminAuth(async (request, { supabase, userId, params })
       { success: false, error: 'Impossible de modifier une commande au statut terminal' },
       { status: 409 }
     );
+  }
+
+  // BIZ-007: `pending_payment` may only move forward once the payment matching
+  // the order model is `paid`. Cancellation remains possible at any time.
+  if (oldStatus === 'pending_payment' && newStatus !== 'cancelled') {
+    const { data: payments, error: paymentsError } = await supabase
+      .from('payments')
+      .select('payment_type, status')
+      .eq('order_id', id);
+
+    const paidConfirmed = !paymentsError && hasConfirmedPayment(
+      payments,
+      order.payment_model,
+      { payment_status, payment_reconciliation_note }
+    );
+
+    if (!paidConfirmed) {
+      const error = getExpectedPaymentType(order.payment_model) === null
+        ? 'Rapprochement explicite requis : fournissez payment_status="paid" et un motif de rapprochement'
+        : `Le paiement n'est pas confirmé (paid) : passage à ${newStatus} refusé`;
+      return NextResponse.json({ success: false, error }, { status: 409 });
+    }
   }
 
   const now = new Date().toISOString();

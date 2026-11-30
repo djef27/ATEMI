@@ -6,7 +6,7 @@ import { ShoppingCart, Loader2, ChevronDown, ChevronUp, Package } from 'lucide-r
 import type { Order, OrderItem, Payment, OrderStatusHistory, OrderStatus } from '@/types';
 import { formatPrice } from '@/lib/utils';
 import OrderStatusSelect from '@/components/order-status-select';
-import { ADMIN_UPDATEABLE_STATUSES } from '@/lib/order-status';
+import { ADMIN_UPDATEABLE_STATUSES, canAdminUpdateStatus } from '@/lib/order-status';
 
 const statusColors: Record<string, string> = {
   pending_payment: 'bg-yellow-100 text-yellow-700',
@@ -139,7 +139,7 @@ export default function AdminCommandesPage() {
                           {formatPrice(order.payment_model === 'full_payment' ? order.total_amount : order.deposit_amount)}
                         </td>
                         <td className="px-4 py-3">
-                          {ADMIN_UPDATEABLE_STATUSES.includes(order.status) ? (
+                          {canAdminUpdateStatus(order.status) ? (
                             <OrderStatusSelect
                               orderId={order.id}
                               value={order.status}

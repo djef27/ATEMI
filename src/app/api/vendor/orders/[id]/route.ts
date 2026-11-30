@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { requireVendorAuth, isAllowedOrigin } from '@/lib/auth-helpers';
 import { checkRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/request';
-import { VENDOR_UPDATEABLE_STATUSES, isOrderStatusTerminal } from '@/lib/order-status';
+import {
+  VENDOR_UPDATEABLE_STATUSES,
+  canVendorTransition,
+  getExpectedPaymentType,
+  hasConfirmedPayment,
+  isOrderStatusTerminal,
+} from '@/lib/order-status';
 import type { OrderStatus } from '@/types';
 
 const vendorStatusSchema = z.object({
@@ -13,6 +19,9 @@ const vendorStatusSchema = z.object({
       message: 'statut de commande invalide',
     }),
   note: z.string().max(1000).optional(),
+  // BIZ-007: attestation accepted only for legacy orders without a model.
+  payment_status: z.literal('paid').optional(),
+  payment_reconciliation_note: z.string().trim().min(5, 'Motif de rapprochement trop court').max(500).optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -59,11 +68,11 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: firstError }, { status: 400 });
     }
 
-    const { status: newStatus, note } = parsed.data;
+    const { status: newStatus, note, payment_status, payment_reconciliation_note } = parsed.data;
 
     const { data: order, error: fetchError } = await auth.supabase
       .from('orders')
-      .select('id, order_number, status, vendor_id')
+      .select('id, order_number, status, vendor_id, payment_model')
       .eq('id', id)
       .single();
 
@@ -108,6 +117,37 @@ export async function PATCH(
         { success: false, error: 'Impossible de modifier une commande au statut terminal' },
         { status: 409 }
       );
+    }
+
+    // BIZ-016: refuse rewinds (e.g. delivered -> vendor_processing) and any
+    // step outside the vendor's two forward transitions.
+    if (!canVendorTransition(oldStatus, newStatus)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Transition de statut vendeur invalide : rétrogradation ou étape non autorisée',
+        },
+        { status: 409 }
+      );
+    }
+
+    // BIZ-007: a vendor may only work on an order whose payment is actually
+    // `paid`, even when the order status was already moved past
+    // `pending_payment` by a legacy workflow.
+    const { data: payments, error: paymentsError } = await auth.supabase
+      .from('payments')
+      .select('payment_type, status')
+      .eq('order_id', id);
+
+    if (paymentsError || !hasConfirmedPayment(
+      payments,
+      order.payment_model,
+      { payment_status, payment_reconciliation_note }
+    )) {
+      const error = getExpectedPaymentType(order.payment_model) === null
+        ? 'Rapprochement explicite requis : fournissez payment_status="paid" et un motif de rapprochement'
+        : 'Le paiement de la commande n\'est pas confirmé (paid) : action vendeur refusée';
+      return NextResponse.json({ success: false, error }, { status: 409 });
     }
 
     const now = new Date().toISOString();

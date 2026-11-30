@@ -74,7 +74,7 @@ export default function VendorCommandesPage() {
     // order they only partly own (multi-vendor baskets).
     const { data, error } = await supabase
       .from('orders')
-      .select('id, order_number, status, customer_name, created_at')
+      .select('id, order_number, status, customer_name, created_at, payment_model')
       .in('id', orderIds)
       .order('created_at', { ascending: false });
 
@@ -174,8 +174,16 @@ export default function VendorCommandesPage() {
                   </div>
                   <div className="text-right flex-shrink-0">
                     <p className="font-semibold text-gray-900">{formatPrice(own.subtotal)}</p>
-                    <p className="text-xs text-primary-600">Acompte: {formatPrice(own.deposit)}</p>
-                    <p className="text-xs text-gray-500">Solde: {formatPrice(own.remaining)}</p>
+                    {order.payment_model === 'full_payment' ? (
+                      <p className="text-xs text-primary-600">
+                        Payé intégralement : {formatPrice(own.deposit)}
+                      </p>
+                    ) : (
+                      <>
+                        <p className="text-xs text-primary-600">Acompte: {formatPrice(own.deposit)}</p>
+                        <p className="text-xs text-gray-500">Solde: {formatPrice(own.remaining)}</p>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
