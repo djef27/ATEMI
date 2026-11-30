@@ -1,5 +1,16 @@
 'use client';
 
+function getErrorMessage(error: Error & { digest?: string }): string {
+  const fallback = "Quelque chose s'est mal passé. Veuillez réessayer.";
+
+  // In production the raw message can contain internal details (query text,
+  // service names, credentials). Only the opaque digest is safe to display.
+  if (process.env.NODE_ENV === 'production') {
+    return error?.digest ? `Référence de l'erreur : ${error.digest}` : fallback;
+  }
+  return error?.message || fallback;
+}
+
 export default function GlobalError({
   error,
   reset,
@@ -24,7 +35,7 @@ export default function GlobalError({
               Une erreur est survenue
             </h1>
             <p style={{ color: '#6B7280', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
-              {error?.message || "Quelque chose s'est mal passé. Veuillez réessayer."}
+              {getErrorMessage(error)}
             </p>
             <button
               onClick={reset}

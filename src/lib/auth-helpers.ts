@@ -54,7 +54,9 @@ export function isAllowedOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
   const referer = request.headers.get('referer');
 
-  if (process.env.NODE_ENV !== 'production') return true;
+  // Explicit Jest escape hatch only. Every real environment (development,
+  // preview, staging, production) must present a matching origin/referer.
+  if (process.env.NODE_ENV === 'test') return true;
   if (!origin && !referer) return false;
   const matchesAllowedOrigin = (value: string) => {
     try {

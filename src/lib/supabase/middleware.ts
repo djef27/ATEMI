@@ -11,6 +11,28 @@ async function withSessionTimeout<T>(task: PromiseLike<T>, fallback: T): Promise
   ]);
 }
 
+export type ProtectedArea = 'admin' | 'vendor' | 'driver';
+
+export interface MiddlewareProfile {
+  role?: string | null;
+  is_active?: boolean | null;
+}
+
+/**
+ * Pure guard shared by the /admin, /vendor and /driver middleware checks.
+ * A role alone is never enough: deactivated accounts must be refused just
+ * like they are by requireAdminAuth/requireVendorAuth on the API side.
+ */
+export function isProfileAllowedForArea(
+  profile: MiddlewareProfile | null | undefined,
+  area: ProtectedArea
+): boolean {
+  if (!profile || profile.is_active !== true) return false;
+  if (area === 'admin') return profile.role === 'admin';
+  if (area === 'vendor') return profile.role === 'vendor' || profile.role === 'admin';
+  return profile.role === 'driver' || profile.role === 'admin';
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -54,13 +76,12 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    const profileResult = await withSessionTimeout<{ data: { role: string } | null; error: unknown }>(
-      supabase.from('profiles').select('role').eq('id', user.id).single(),
+    const profileResult = await withSessionTimeout<{ data: MiddlewareProfile | null; error: unknown }>(
+      supabase.from('profiles').select('role, is_active').eq('id', user.id).single(),
       { data: null, error: null }
     );
-    const userData = profileResult?.data;
 
-    if (!userData || userData.role !== 'admin') {
+    if (!isProfileAllowedForArea(profileResult?.data, 'admin')) {
       const url = request.nextUrl.clone();
       url.pathname = '/';
       return NextResponse.redirect(url);
@@ -75,13 +96,12 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    const profileResult = await withSessionTimeout<{ data: { role: string } | null; error: unknown }>(
-      supabase.from('profiles').select('role').eq('id', user.id).single(),
+    const profileResult = await withSessionTimeout<{ data: MiddlewareProfile | null; error: unknown }>(
+      supabase.from('profiles').select('role, is_active').eq('id', user.id).single(),
       { data: null, error: null }
     );
-    const userData = profileResult?.data;
 
-    if (!userData || (userData.role !== 'vendor' && userData.role !== 'admin')) {
+    if (!isProfileAllowedForArea(profileResult?.data, 'vendor')) {
       const url = request.nextUrl.clone();
       url.pathname = '/';
       return NextResponse.redirect(url);
@@ -96,13 +116,12 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    const profileResult = await withSessionTimeout<{ data: { role: string } | null; error: unknown }>(
-      supabase.from('profiles').select('role').eq('id', user.id).single(),
+    const profileResult = await withSessionTimeout<{ data: MiddlewareProfile | null; error: unknown }>(
+      supabase.from('profiles').select('role, is_active').eq('id', user.id).single(),
       { data: null, error: null }
     );
-    const userData = profileResult?.data;
 
-    if (!userData || (userData.role !== 'driver' && userData.role !== 'admin')) {
+    if (!isProfileAllowedForArea(profileResult?.data, 'driver')) {
       const url = request.nextUrl.clone();
       url.pathname = '/';
       return NextResponse.redirect(url);
