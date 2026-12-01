@@ -58,7 +58,7 @@ Zones restantes du constat, **NON FAIT** (justification) :
 | `src/app/admin/layout.tsx` | 4 `onClick` (menu, actions) : îlot client nécessaire |
 | `src/app/vendor/layout.tsx` | `usePathname` pour l’état actif de la navigation : îlot client nécessaire |
 
-Trajectoine pour ces zones : extraire la récupération initiale dans un composant serveur parent (page ou `layout.tsx`) qui transmet les données aux îlots clients, avec un test échouant puis vert pour chaque zone, puis validation E2E. Cette réécriture n’est pas incluse dans ce lot : aucun test navigateur n’a été exécuté pendant l’audit et elle toucherait des espaces sensibles (compte, administration).
+Trajectoire pour ces zones : extraire la récupération initiale dans un composant serveur parent (page ou `layout.tsx`) qui transmet les données aux îlots clients, avec un test échouant puis vert pour chaque zone, puis validation E2E. Cette réécriture n’est pas incluse dans ce lot : aucun test navigateur n’a été exécuté pendant l’audit et elle toucherait des espaces sensibles (compte, administration).
 
 ## Limites de ce document
 
