@@ -10,6 +10,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import type { PublicProduct } from '@/types';
 import { getAppUrl } from '@/lib/app-url';
+import { fetchSalesCounts } from '@/lib/catalog/sales-ranking';
 
 export const metadata: Metadata = {
   title: 'Catalogue',
@@ -131,25 +132,17 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         case 'best': {
           const { data: allProducts, error: fetchErr } = await query;
           if (!fetchErr && allProducts && allProducts.length > 0) {
+            // UX-35 : agrégat SQL via product_sales_counts (migration
+            // 20261201100000, non appliquée) avec repli sur le comptage
+            // order_items si la fonction n'existe pas encore en base.
             const productIds = allProducts.map(p => p.id);
-            const { data: orderItems } = await supabase
-              .from('order_items')
-              .select('product_id')
-              .in('product_id', productIds);
-            if (orderItems && orderItems.length > 0) {
-              const counts = new Map<string, number>();
-              for (const item of orderItems) {
-                counts.set(item.product_id, (counts.get(item.product_id) || 0) + 1);
-              }
-              products = [...allProducts].sort((a, b) => {
-                const ca = counts.get(a.id) || 0;
-                const cb = counts.get(b.id) || 0;
-                if (cb !== ca) return cb - ca;
-                return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-              });
-            } else {
-              products = allProducts;
-            }
+            const counts = await fetchSalesCounts(supabase, productIds);
+            products = [...allProducts].sort((a, b) => {
+              const ca = counts.get(a.id) || 0;
+              const cb = counts.get(b.id) || 0;
+              if (cb !== ca) return cb - ca;
+              return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+            });
             hasNextPage = products.length > rangeEnd;
             products = products.slice(rangeStart, rangeEnd);
           }
