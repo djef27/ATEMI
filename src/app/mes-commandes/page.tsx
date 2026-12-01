@@ -1,11 +1,7 @@
-'use client';
-
-import { useEffect, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/contexts/auth-context';
-import { useRouter } from 'next/navigation';
+import { redirect } from 'next/navigation';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 import Link from 'next/link';
-import { ShoppingCart, Loader2, ChevronRight } from 'lucide-react';
+import { ShoppingCart, ChevronRight } from 'lucide-react';
 import type { Order } from '@/types';
 import { formatPrice } from '@/lib/utils';
 
@@ -21,45 +17,31 @@ const statusLabels: Record<string, { label: string; color: string }> = {
   failed: { label: 'Échouée', color: 'bg-red-100 text-red-700' },
 };
 
-export default function MesCommandesPage() {
-  const { user, loading: authLoading } = useAuth();
-  const router = useRouter();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const supabase = createClient();
+// UX-36 : page serveur — la session est lue dans les cookies et les commandes
+// sont chargées avant le premier rendu (aucun spinner ni hydratation).
+export default async function MesCommandesPage() {
+  const supabase = await createServerSupabaseClient();
 
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.push('/login?redirect=/mes-commandes');
-    }
-  }, [user, authLoading, router]);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchOrders = async () => {
-      const { data } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('customer_id', user.id)
-        .order('created_at', { ascending: false });
-
-      setOrders((data as Order[]) || []);
-      setLoading(false);
-    };
-
-    fetchOrders();
-  }, [user, supabase]);
-
-  if (authLoading || loading) {
-    return (
-      <main className="min-h-screen bg-[#FAFAF8] flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
-      </main>
-    );
+  if (!user) {
+    redirect('/login?redirect=/mes-commandes');
   }
 
-  if (!user) return null;
+  let orders: Order[] = [];
+  try {
+    const { data } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('customer_id', user.id)
+      .order('created_at', { ascending: false });
+
+    orders = (data as Order[]) || [];
+  } catch {
+    orders = [];
+  }
 
   return (
     <main className="min-h-screen bg-[#FAFAF8]">
