@@ -6,6 +6,8 @@
   /* Fonts are loaded via a stylesheet in layout.tsx (offline-safe build). */
   --font-atemi-display: 'Manrope';
   --font-atemi-body: 'Inter';
+  /* Serif éditoriale ouverte (Fraunces, SIL OFL) : titres des pages clés. */
+  --font-atemi-serif: 'Fraunces';
 
   /* Legacy alias kept for compatibility: the ATEMI palette no longer uses green. */
   --atemi-forest: #252a27;
@@ -24,6 +26,17 @@
   --atemi-muted-rgb: 98 105 99;
   --atemi-white: #ffffff;
   --atemi-white-rgb: 255 255 255;
+
+  /* Fusion Velvety × ATEMI (2026-12-02) : `--atemi-sage` reprend la couleur
+     relevée sur la capture de référence du kit Velvety (`#D2DDBF`). La surface
+     et le texte sage sont dérivés ici ; leurs contrastes WCAG sont vérifiés
+     par `src/lib/__tests__/design/velvety-fusion.test.ts`. */
+  --atemi-sage: #d2ddbf;
+  --atemi-sage-rgb: 210 221 191;
+  --atemi-sage-surface: #eef2e6;
+  --atemi-sage-surface-rgb: 238 242 230;
+  --atemi-sage-text: #3f4f3c;
+  --atemi-sage-text-rgb: 63 79 60;
   --atemi-success: #166534;
   --atemi-success-rgb: 22 101 52;
   --atemi-success-surface: #dcfce7;

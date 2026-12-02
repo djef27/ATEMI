@@ -149,6 +149,12 @@ Chaque correctif ci-dessous a d’abord été couvert par un test échouant, pui
 - `UX-37`/`UX-38` : doc alignée sur le code, test 7/7.
 - Méthode : test rouge observé avant chaque correctif ; aucun push, aucun déploiement, aucune migration appliquée.
 
+## Hors audit — Fusion Velvety × ATEMI (2026-12-02)
+
+- Demandée et délimitée avec le propriétaire : design tokens + pages clés, typographie serif ouverte.
+- Livré : jetons sage (dont `#D2DDBF` relevé sur la capture), Fraunces (SIL OFL), hero accueil / sections / hero catalogue / fiche produit ; test `velvety-fusion.test.ts` (rouge observé puis 13/13), docs `DESIGN-SYSTEM.md` et `CREDITS.md` alignées.
+- Reste sous réserve d’accord : extension aux espaces compte/vendeur/admin/checkout, validation visuelle en navigateur.
+
 ## Actions nécessitant ton autorisation (récapitulatif)
 
 1. Application de toute migration touchant RLS, privilèges RPC, fonctions financières ou données existantes (DB-001 à DB-007, AUTH-001, PAY-003, `20261201090000_biz005_create_order_distinct_vendors`, `20261201100000_ux35_product_sales_counts`).

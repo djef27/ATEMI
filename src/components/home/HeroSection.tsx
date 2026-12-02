@@ -12,11 +12,11 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
 
       <div className="relative mx-auto grid min-h-[620px] max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:min-h-[690px] lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:py-20">
         <div className="max-w-2xl">
-          <p className="mb-5 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-atemi-terracotta">
-            <span aria-hidden="true" className="h-px w-8 bg-atemi-terracotta" />
+          <p className="mb-5 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-atemi-sage">
+            <span aria-hidden="true" className="h-px w-8 bg-atemi-sage" />
             African contemporary commerce
           </p>
-          <h1 className="font-atemiDisplay text-4xl font-semibold leading-[1.04] tracking-tight text-atemi-ivory sm:text-6xl lg:text-7xl">
+          <h1 className="font-atemiSerif text-4xl font-semibold leading-[1.04] tracking-tight text-atemi-ivory sm:text-6xl lg:text-7xl">
             Les créations d’Afrique,
             <span className="mt-2 block font-medium text-atemi-terracotta">à découvrir autrement.</span>
           </h1>
@@ -81,7 +81,7 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
               </figcaption>
             )}
           </div>
-          <div aria-hidden="true" className="absolute -bottom-4 -left-4 -z-10 h-24 w-24 rounded-full border border-atemi-terracotta/70" />
+          <div aria-hidden="true" className="absolute -bottom-4 -left-4 -z-10 h-24 w-24 rounded-full border border-atemi-sage/70" />
         </figure>
       </div>
     </section>

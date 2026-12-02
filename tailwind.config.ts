@@ -9,6 +9,29 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        atemi: {
+          forest: 'rgb(var(--atemi-forest-rgb) / <alpha-value>)',
+          ivory: 'rgb(var(--atemi-ivory-rgb) / <alpha-value>)',
+          terracotta: 'rgb(var(--atemi-terracotta-rgb) / <alpha-value>)',
+          'terracotta-text': 'rgb(var(--atemi-terracotta-text-rgb) / <alpha-value>)',
+          sand: 'rgb(var(--atemi-sand-rgb) / <alpha-value>)',
+          charcoal: 'rgb(var(--atemi-charcoal-rgb) / <alpha-value>)',
+          muted: 'rgb(var(--atemi-muted-rgb) / <alpha-value>)',
+          white: 'rgb(var(--atemi-white-rgb) / <alpha-value>)',
+          sage: 'rgb(var(--atemi-sage-rgb) / <alpha-value>)',
+          'sage-surface': 'rgb(var(--atemi-sage-surface-rgb) / <alpha-value>)',
+          'sage-text': 'rgb(var(--atemi-sage-text-rgb) / <alpha-value>)',
+          status: {
+            success: 'rgb(var(--atemi-success-rgb) / <alpha-value>)',
+            'success-surface': 'rgb(var(--atemi-success-surface-rgb) / <alpha-value>)',
+            error: 'rgb(var(--atemi-error-rgb) / <alpha-value>)',
+            'error-surface': 'rgb(var(--atemi-error-surface-rgb) / <alpha-value>)',
+            warning: 'rgb(var(--atemi-warning-rgb) / <alpha-value>)',
+            'warning-surface': 'rgb(var(--atemi-warning-surface-rgb) / <alpha-value>)',
+            info: 'rgb(var(--atemi-info-rgb) / <alpha-value>)',
+            'info-surface': 'rgb(var(--atemi-info-surface-rgb) / <alpha-value>)',
+          },
+        },
         primary: {
           50: '#faf8f6',
           100: '#f3ede8',
@@ -63,8 +86,43 @@ const config: Config = {
         },
       },
       fontFamily: {
+        atemiDisplay: ['var(--font-atemi-display, Manrope)', 'Georgia', 'serif'],
+        atemiBody: ['var(--font-atemi-body, Inter)', 'system-ui', 'sans-serif'],
+        atemiSerif: ['var(--font-atemi-serif, Fraunces)', 'Georgia', 'serif'],
         serif: ['Georgia', '"Times New Roman"', 'serif'],
         sans: ['system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+      },
+      spacing: {
+        'atemi-1': 'var(--atemi-space-1)',
+        'atemi-2': 'var(--atemi-space-2)',
+        'atemi-3': 'var(--atemi-space-3)',
+        'atemi-4': 'var(--atemi-space-4)',
+        'atemi-5': 'var(--atemi-space-5)',
+        'atemi-6': 'var(--atemi-space-6)',
+        'atemi-8': 'var(--atemi-space-8)',
+        'atemi-10': 'var(--atemi-space-10)',
+        'atemi-12': 'var(--atemi-space-12)',
+        'atemi-16': 'var(--atemi-space-16)',
+      },
+      borderRadius: {
+        'atemi-sm': 'var(--atemi-radius-sm)',
+        'atemi-md': 'var(--atemi-radius-md)',
+        'atemi-lg': 'var(--atemi-radius-lg)',
+        'atemi-xl': 'var(--atemi-radius-xl)',
+        'atemi-pill': 'var(--atemi-radius-pill)',
+      },
+      boxShadow: {
+        'atemi-card': 'var(--atemi-shadow-card)',
+        'atemi-overlay': 'var(--atemi-shadow-overlay)',
+      },
+      zIndex: {
+        'atemi-header': 'var(--atemi-z-header)',
+        'atemi-overlay': 'var(--atemi-z-overlay)',
+        'atemi-toast': 'var(--atemi-z-toast)',
+      },
+      transitionDuration: {
+        'atemi-fast': 'var(--atemi-motion-fast)',
+        'atemi-base': 'var(--atemi-motion-base)',
       },
     },
   },

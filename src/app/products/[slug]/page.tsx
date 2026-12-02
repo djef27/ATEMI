@@ -262,7 +262,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               </p>
             )}
 
-            <h1 className="mb-4 font-atemiDisplay text-2xl font-bold text-atemi-charcoal sm:text-3xl">
+            <h1 className="mb-4 font-atemiSerif text-2xl font-bold text-atemi-charcoal sm:text-3xl">
               {productName}
             </h1>
 

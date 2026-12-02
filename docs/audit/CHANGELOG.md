@@ -100,6 +100,18 @@ Méthode identique pour chaque lot : test écrit d’abord, **échec rouge obser
 - **Documents mis à jour** : `docs/audit/AUDIT.md` (section 8 et lignes d’items), `docs/audit/PLAN.md` (Phases 3 à 7 + autorisations), `docs/audit/CHANGELOG.md` (cette entrée).
 - **Non fait / non vérifié** : application des deux migrations, RLS et privilèges réels, providers de paiement, rendu navigateur/Lighthouse/captures, licences d’images, rotation du secret `service_role`, déploiement.
 
+## 2026-12-02 — Fusion Velvety × ATEMI (jetons + pages clés)
+
+Base : capture Figma « Velvety — Beauty and Wellness Website UI Kit ». Le modèle ne pouvant pas lire une image, le contenu a été extrait par OCR local (Windows.Media.Ocr) : palette verte, police IvyMode Light absente, conditions du kit « à adapter avant publication ». Périmètre validé avec le propriétaire : **design tokens + pages clés**, typographie par une **serif ouverte**.
+
+- **Méthode** : test écrit d’abord (`src/lib/__tests__/design/velvety-fusion.test.ts`), **rouge observé** : 1 échec sur 13 — assertion trop large du test lui-même (`not.toMatch(/next\/font/)` tenait compte d’un commentaire), corrigée puis **13/13 verts**.
+- **Jetons** (`src/app/globals.css`) : `--atemi-sage: #d2ddbf` (seule valeur relevée sur la capture), `--atemi-sage-surface: #eef2e6`, `--atemi-sage-text: #3f4f3c` (dérivés locaux), variables RGB associées ; mappés dans `tailwind.config.ts` sans littéral. Contrastes calculés dans le test : sage-text/ivoire ≥ 4,5:1, sage-text/surface ≥ 4,5:1, charbon/sage ≥ 4,5:1, et garde « sage jamais utilisé comme texte sur ivoire ».
+- **Typographie** : `--font-atemi-serif: 'Fraunces'` + pile `atemiSerif`, chargée par une seconde feuille Google Fonts dans `src/app/layout.tsx` (URL vérifiée en ligne : renvoie bien les poids 500/600/700). IvyMode Light écartée : licence commerciale `NON VÉRIFIÉE`.
+- **Pages clés** : hero d’accueil (titre Fraunces, filet/surbrillance sage sur fond forêt), en-têtes de section (`SectionHeader`, uniquement utilisé par l’accueil), hero du catalogue (`bg-atemi-sage-surface` + Fraunces), titre de fiche produit (Fraunces).
+- **Docs** : `docs/design/DESIGN-SYSTEM.md` (3 jetons documentés avec valeurs identiques au code, Fraunces/OFL, règle « vert pour les actions » corrigée en charbon+sage), `docs/design/CREDITS.md` (Fraunces créditée, origine Velvety déclarée : **aucun asset copié**, conditions du kit `NON VÉRIFIÉES`).
+- **Validations** : `npm run typecheck` → exit 0 ; `npm run lint` → `✔ No ESLint warnings or errors` ; `npx jest src/lib/__tests__/design` → 2 suites / 20 tests (fusion 13 + cohérence doc 7) ; tests ciblés hero/catalogue → 2 suites / 7 tests ; `npm test -- --runInBand --silent` → **129 suites / 791 tests réussis** (331 s). `npm run build:clean` : première tentative tuée à 900 s (délai dépassé, aucune sortie exploitable), relance avec un délai de 30 min → **`EXIT=0`**, compilation et génération des routes complètes.
+- **Non fait / non vérifié** : rendu navigateur (captures visuelles de la fusion), Lighthouse, licences des images du kit, application du reste du périmètre (espaces compte/vendeur/admin, checkout).
+
 ## À consigner lors des phases suivantes
 
 Pour chaque correctif : ID du constat, criticité, fichiers modifiés, test ajouté, commande de vérification exacte et sortie observée, puis statut dans `PLAN.md`.

@@ -13,12 +13,19 @@ Ce système de design est additif. Durant cette phase, ses variables et composan
 | `atemi-sand` | `#E9E0D2` | Surfaces secondaires et séparateurs |
 | `atemi-charcoal` | `#252A27` | Texte principal |
 | `atemi-muted` | `#626963` | Texte secondaire |
+| `atemi-sage` | `#D2DDBF` | Surface de marque fusionnée (référence Velvety) : fonds de section, sélecteurs actifs, filets sur fond sombre — jamais comme texte sur ivoire |
+| `atemi-sage-surface` | `#EEF2E6` | Fond de section très doux (hero du catalogue, encarts) |
+| `atemi-sage-text` | `#3F4F3C` | Texte ou libellé sur fond ivoire ou sage-surface (contraste ≥ 4,5:1 vérifié par `velvety-fusion.test.ts`) |
+
+Les trois jetons `sage` proviennent de la fusion avec la maquette de référence « Velvety » : seule la couleur `#D2DDBF` relevée sur la capture a été reprise ; aucun asset, composant ou police du kit n’a été copié (conditions et licence du kit `NON VÉRIFIÉES`). La surface et le texte sage sont des dérivés locaux, contrôlés par calcul de contraste WCAG.
 
 Les estimations de contraste utilisent la luminance relative WCAG en sRGB. Charbon/ivoire (`atemi-forest` et `atemi-charcoal`, valeurs identiques) : environ 13,5:1 ; terracotta d’origine/ivoire : 2,9:1 ; terracotta pour le texte/ivoire : 5,1:1. Avant d’intégrer ces jetons aux pages de production, vérifier chaque combinaison réelle de texte et de fond, les couleurs d’état, les indicateurs de focus et les états désactivés.
 
 Les couleurs de premier plan et de surface pour les états de succès, d’erreur, d’avertissement et d’information sont définies séparément. Ces couleurs sémantiques doivent rester indépendantes de la palette de marque.
 
 Les alias typographiques réservent **Manrope 500/600/700** aux titres et **Inter 400/500/600/700** au texte courant et aux interfaces. Elles sont servies par une feuille Google Fonts (un `<link rel="stylesheet">` dans la mise en page racine), choix « offline-safe » qui évite le téléchargement à la compilation propre à `next/font` ; leurs classes sont appliquées aux pages publiques portant la nouvelle identité, tandis que le corps des espaces historiques conserve sa police système.
+
+La fusion Velvety ajoute la serif éditoriale **Fraunces 500/600/700** (`--font-atemi-serif`, classe `font-atemiSerif`), chargée par une seconde feuille Google Fonts dans `src/app/layout.tsx` — l’API Google Fonts exige les familles dans l’ordre alphabétique dans une même URL. Fraunces est distribuée sous **SIL Open Font License** et sert de substitut ouvert à la police **IvyMode Light** de la maquette, dont la licence commerciale reste `NON VÉRIFIÉE` et qui n’est donc pas utilisée. `font-atemiSerif` est réservée aux titres des pages clés : hero d’accueil, en-têtes de section, hero du catalogue et titre de fiche produit.
 
 L’échelle d’espacement repose sur une base de 4 px (`atemi-1` à `atemi-16`) ; les rayons vont de 8 px à la forme pilule et les cartes utilisent une ombre discrète. Les niveaux de superposition (en-tête, panneau, notification) et les durées d’animation de 150/200 ms sont centralisés dans des propriétés CSS personnalisées. Toute nouvelle animation doit respecter les préférences `motion-reduce`.
 
@@ -42,7 +49,7 @@ Les composants de base se trouvent dans `src/components/design-system/primitives
 
 1. Privilégier une composition rendue côté serveur ; réserver les composants client aux interactions avec état.
 2. Rendre les contrôles utilisables au clavier, visibles au focus et munis de libellés. Ne pas réserver les actions essentielles au survol.
-3. Utiliser le vert pour les actions principales et réserver la terracotta aux accents. Ne jamais utiliser la terracotta d’origine pour du petit texte blanc.
+3. Réserver les actions principales au charbon (`btn-primary`) et les accents à la terracotta ; le sage (`atemi-sage`, `atemi-sage-surface`) sert aux surfaces, filets et sélecteurs actifs, jamais comme texte sur ivoire. Ne jamais utiliser la terracotta d’origine pour du petit texte blanc.
 4. Ne pas inventer de prix, notes, stocks, catégories, offres, arguments vendeur, promesses de livraison ou éléments de réassurance.
 5. Utiliser les médias produit réels provenant de la source Supabase existante. En leur absence, préférer un espace réservé neutre à la photo d’un autre produit.
 6. Lors d’une migration, préserver la logique métier, les contrats d’API, les valeurs `data-testid`, les identifiants ainsi que le comportement existant du panier, des commandes et des paiements.
@@ -53,4 +60,4 @@ Les composants de base se trouvent dans `src/components/design-system/primitives
 
 La route `/design-system` n’est accessible qu’en développement ; en dehors de cet environnement, elle renvoie une page introuvable. L’aperçu n’utilise aucun produit réel et est signalé comme référence réservée au développement. Les cas limites des primitives et le clavier des onglets sont couverts dans `src/components/design-system/__tests__/`.
 
-Les pages publiques d’accueil, de catalogue, de détail produit et d’information utilisent maintenant les jetons ATEMI. Les images produit continuent de provenir de la boutique ; un SVG abstrait local remplace toute photo manquante. Les parcours panier/paiement et les zones compte, vendeur et administration gardent leur logique et leur présentation historique. Aucune API ni logique métier de commande n’a été modifiée.
+Les pages publiques d’accueil, de catalogue, de détail produit et d’information utilisent maintenant les jetons ATEMI. La fusion Velvety (2026-12-02) s’y applique : hero d’accueil et en-têtes de section en Fraunces avec accent sage, hero du catalogue sur `atemi-sage-surface`, titre de fiche produit en Fraunces. Les images produit continuent de provenir de la boutique ; un SVG abstrait local remplace toute photo manquante. Les parcours panier/paiement et les zones compte, vendeur et administration gardent leur logique et leur présentation historique. Aucune API ni logique métier de commande n’a été modifiée.
