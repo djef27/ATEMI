@@ -138,6 +138,13 @@ Demande explicite du propriétaire : pousser sur GitHub puis déployer sur son c
 - **Validation locale** : `npm run typecheck` (0), `npm run lint` (0), `npm test -- --runInBand --silent` (**129 suites / 792 tests**), `npm audit` (**0 avis**) et `npm run build` (**0**, 86 pages statiques et routes API générées).
 - **Non fait / non vérifié** : aucune migration Supabase appliquée, aucune rotation de secret, aucun test de paiement réel, aucune mise en production.
 
+## 2026-12-03 — Publication des correctifs locaux
+
+- **Commit applicatif** : `4ac8b2b` — `fix: harden ATEMI validation and storefront updates`.
+- **Synchronisation** : après `git fetch origin`, la branche locale était en avance d’un commit et sans retard; `git push` a publié `audit/hardening-refactor` sur `origin` avec succès, sans réécriture d’historique.
+- **Exclusions** : les journaux de session locaux `.omo/` sont ignorés; `install-windows.ps1` (script d’installation Hex, sans lien avec ATEMI) a été laissé non suivi et non publié.
+- **Déploiement** : aucune commande de déploiement manuel ni mise en production effectuée. Un éventuel déploiement Preview automatique déclenché par GitHub n’a pas été vérifié.
+
 ## À consigner lors des phases suivantes
 
 Pour chaque correctif : ID du constat, criticité, fichiers modifiés, test ajouté, commande de vérification exacte et sortie observée, puis statut dans `PLAN.md`.
