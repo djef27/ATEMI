@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none" role="img" aria-label="Illustration abstraite d'un panier de boutique">
+  <rect width="800" height="600" fill="#F7F5EF"/>
+  <circle cx="654" cy="118" r="176" fill="#E9E0D2"/>
+  <circle cx="104" cy="512" r="164" fill="#252A27" fill-opacity=".06"/>
+  <path d="M0 452c126-70 246-84 362-34 118 51 258 63 438 8v174H0V452Z" fill="#D97757" fill-opacity=".12"/>
+  <g stroke="#252A27" stroke-opacity=".72" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M292 244h216l26 268H266l26-268Z"/>
+    <path d="M336 252v-38a64 64 0 0 1 128 0v38"/>
+    <path d="M266 336h268"/>
+    <path d="M386 372v62"/>
+  </g>
+  <path d="M0 452c126-70 246-84 362-34 118 51 258 63 438 8" stroke="#D97757" stroke-width="10" stroke-linecap="round"/>
+  <g fill="#D97757">
+    <circle cx="226" cy="180" r="10"/>
+    <circle cx="598" cy="338" r="7"/>
+    <circle cx="558" cy="150" r="5"/>
+  </g>
+  <path d="M84 214h96M132 166v96" stroke="#252A27" stroke-opacity=".18" stroke-width="6" stroke-linecap="round"/>
+  <path d="M650 430h78M689 391v78" stroke="#252A27" stroke-opacity=".18" stroke-width="6" stroke-linecap="round"/>
+</svg>
