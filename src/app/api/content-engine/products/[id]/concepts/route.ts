@@ -11,7 +11,7 @@ import { getProductTruth } from '@/lib/ai-engine/text/product-truth';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { z } from 'zod';
 
-const productIdSchema = z.string().uuid('Product ID invalide');
+const productIdSchema = z.string().guid('Product ID invalide');
 
 const conceptsBodySchema = z.object({
   platforms: z.enum(['tiktok', 'instagram', 'facebook', 'youtube']).array().min(1).max(4).optional(),

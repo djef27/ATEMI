@@ -6,7 +6,7 @@ Ce système de design est additif. Durant cette phase, ses variables et composan
 
 | Jeton | Valeur | Usage prévu |
 |---|---|---|
-| `atemi-forest` | `#252A27` | Alias historique identique à `atemi-charcoal` (la palette n’utilise plus de vert) ; actions principales, accents de marque, liens importants |
+| `atemi-forest` | `#252A27` | Alias historique vers `atemi-charcoal` ; actions principales, accents de marque, liens importants. Le vert sauge reste limité aux surfaces d’accent et ne domine pas l’interface. |
 | `atemi-ivory` | `#F7F5EF` | Fond chaud principal |
 | `atemi-terracotta` | `#D97757` | Accents décoratifs et grandes surfaces, pas de petit texte blanc |
 | `atemi-terracotta-text` | `#A64F36` | Texte terracotta accessible sur fond clair |

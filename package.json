@@ -3,10 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev-guard.mjs && next dev",
+    "dev:turbo": "node scripts/dev-guard.mjs && next dev --turbopack",
+    "dev:clean": "node scripts/clean-next-cache.mjs && node scripts/dev-guard.mjs && next dev",
     "build": "next build",
+    "build:clean": "node scripts/clean-next-cache.mjs && next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint src",
     "typecheck": "tsc --project tsconfig.typecheck.json --noEmit",
     "test": "jest --passWithNoTests",
     "test:watch": "jest --watch",
@@ -32,7 +35,7 @@
     "react-dom": "^18.3.0",
     "tailwind-merge": "^2.3.0",
     "world-countries": "^5.1.0",
-    "zod": "^3.23.0",
+    "zod": "^4.6.7",
     "zustand": "^4.5.0"
   },
   "devDependencies": {

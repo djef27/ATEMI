@@ -57,54 +57,54 @@ export default function VendorRegistrationPage() {
   const update = (field: string, value: string | PhoneCountry) => setForm((f) => ({ ...f, [field]: value }));
 
   return (
-    <main className="min-h-screen bg-[#FAFAF8]">
+    <main className="min-h-screen bg-atemi-ivory">
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
-        <Link href="/" className="inline-flex items-center gap-1 text-sm text-gray-600 hover:text-[#1A1919] mb-6">
+        <Link href="/" className="mb-6 inline-flex items-center gap-1 text-sm text-atemi-muted hover:text-atemi-forest">
           <ArrowLeft className="w-4 h-4" />
           Retour à l&apos;accueil
         </Link>
 
         <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-primary-100 flex items-center justify-center mx-auto mb-4">
-            <Store className="w-7 h-7 text-primary-700" />
+          <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-atemi-md bg-atemi-forest/10">
+            <Store className="size-7 text-atemi-forest" />
           </div>
-          <h1 className="font-serif text-3xl font-bold text-[#1A1919] mb-2">Devenir vendeur</h1>
-          <p className="text-gray-600">
+          <h1 className="mb-2 font-atemiDisplay text-3xl font-bold text-atemi-charcoal">Devenir vendeur</h1>
+          <p className="text-atemi-muted">
             Inscriptions ouvertes au Bénin — autres marchés progressivement.
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-primary-100 p-8 shadow-sm">
+        <div className="rounded-atemi-lg border border-atemi-sand bg-white p-6 shadow-atemi-card sm:p-8">
           {sent ? (
             <div className="text-center py-8">
-              <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-4" />
-              <h2 className="font-serif text-xl font-bold text-[#1A1919] mb-2">Demande envoyée</h2>
-              <p className="text-sm text-gray-600 mb-6">
-                Demande enregistrée — vérification sous 24-48 h.
+              <CheckCircle className="mx-auto mb-4 size-12 text-atemi-status-success" />
+              <h2 className="mb-2 font-atemiDisplay text-xl font-bold text-atemi-charcoal">Demande envoyée</h2>
+              <p className="mb-6 text-sm text-atemi-muted">
+                Votre demande a bien été enregistrée. L’équipe vous contactera pour la suite.
               </p>
-              <Link href="/" className="inline-block px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800">
+              <Link href="/" className="inline-flex min-h-11 items-center rounded-atemi-pill bg-atemi-forest px-6 py-3 font-semibold text-white hover:bg-atemi-charcoal">
                 Retour à l&apos;accueil
               </Link>
             </div>
           ) : (
             <>
-              <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-6">Informations du vendeur</h2>
+              <h2 className="mb-6 font-atemiDisplay text-lg font-semibold text-atemi-charcoal">Informations du vendeur</h2>
 
               {error && (
-                <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">{error}</div>
+                <div role="alert" className="mb-4 rounded-atemi-sm border border-atemi-status-error bg-atemi-status-error-surface p-3 text-sm text-atemi-status-error">{error}</div>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">Nom de la boutique *</label>
+                  <label htmlFor="name" className="mb-1 block text-sm font-medium text-atemi-charcoal">Nom de la boutique *</label>
                   <input id="name" type="text" required value={form.name} onChange={(e) => update('name', e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+                    className="min-h-11 w-full rounded-atemi-md border border-atemi-sand px-4 py-3 text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
                     placeholder="Ex: Boutique Élégance" />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
+                    <label htmlFor="phone" className="mb-1 block text-sm font-medium text-atemi-charcoal">Téléphone</label>
                     <PhoneInput
                       id="phone"
                       label="Téléphone"
@@ -116,7 +116,7 @@ export default function VendorRegistrationPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="whatsapp" className="block text-sm font-medium text-gray-700 mb-1">WhatsApp</label>
+                    <label htmlFor="whatsapp" className="mb-1 block text-sm font-medium text-atemi-charcoal">WhatsApp</label>
                     <PhoneInput
                       id="whatsapp"
                       label="WhatsApp"
@@ -131,28 +131,28 @@ export default function VendorRegistrationPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <label htmlFor="email" className="mb-1 block text-sm font-medium text-atemi-charcoal">Email</label>
                     <input id="email" type="email" value={form.email} onChange={(e) => update('email', e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+                      className="min-h-11 w-full rounded-atemi-md border border-atemi-sand px-4 py-3 text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
                       placeholder="contact@boutique.com" />
                   </div>
                   <div>
-                    <label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-1">Ville au Bénin *</label>
+                    <label htmlFor="city" className="mb-1 block text-sm font-medium text-atemi-charcoal">Ville au Bénin *</label>
                     <input id="city" type="text" required value={form.city} onChange={(e) => update('city', e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+                      className="min-h-11 w-full rounded-atemi-md border border-atemi-sand px-4 py-3 text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
                       placeholder="Cotonou" />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">Description de votre boutique</label>
+                  <label htmlFor="description" className="mb-1 block text-sm font-medium text-atemi-charcoal">Description de votre boutique</label>
                   <textarea id="description" rows={3} value={form.description} onChange={(e) => update('description', e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 resize-none"
+                    className="w-full resize-none rounded-atemi-md border border-atemi-sand px-4 py-3 text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
                     placeholder="Décrivez vos produits et votre spécialité (optionnel)" />
                 </div>
 
                 <button type="submit" disabled={loading}
-                  className="w-full py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-atemi-pill bg-atemi-forest py-3 font-semibold text-white transition-colors hover:bg-atemi-charcoal disabled:opacity-50">
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Store className="w-4 h-4" />}
                   Soumettre ma demande
                 </button>

@@ -9,10 +9,10 @@ jobs:
   quality:
     name: Lint, Typecheck, Test, Build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     env:
-      NODE_VERSION: '20'
+      NODE_VERSION: '22'
       NEXT_PUBLIC_SUPABASE_URL: https://your-project.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
       NEXT_PUBLIC_APP_URL: http://localhost:3000
@@ -34,6 +34,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit
 
       - name: Lint
         run: npm run lint

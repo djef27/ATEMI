@@ -26,14 +26,14 @@ const steps = [
 
 export default function CommentCaMarchePage() {
   return (
-    <main className="min-h-screen bg-[#FAFAF8]">
+    <main className="min-h-screen bg-atemi-ivory">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
         <div className="text-center mb-12">
-          <p className="tagline mb-2">Simple &amp; transparent</p>
-          <h1 className="section-heading mb-4">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-atemi-terracotta-text">Simple &amp; transparent</p>
+          <h1 className="mb-4 font-atemiDisplay text-3xl font-semibold tracking-tight text-atemi-charcoal sm:text-4xl">
             Comment ça marche&nbsp;?
           </h1>
-          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+          <p className="mx-auto max-w-2xl text-lg text-atemi-muted">
             De la sélection à la réception, en quatre étapes.
           </p>
         </div>
@@ -44,16 +44,16 @@ export default function CommentCaMarchePage() {
             return (
               <div
                 key={idx}
-                className="bg-white rounded-2xl border border-primary-100 p-6 flex gap-4 shadow-sm"
+                className="flex gap-4 rounded-atemi-lg border border-atemi-sand bg-white p-6 shadow-atemi-card"
               >
-                <div className="shrink-0 w-12 h-12 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center">
-                  <Icon className="w-5 h-5" />
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-atemi-md bg-atemi-forest/10 text-atemi-forest">
+                  <Icon className="size-5" />
                 </div>
                 <div>
-                  <h3 className="font-serif font-semibold text-[#1A1919] mb-1">
+                  <h3 className="mb-1 font-atemiDisplay font-semibold text-atemi-charcoal">
                     {idx + 1}. {step.title}
                   </h3>
-                  <p className="text-sm text-gray-600 leading-relaxed">
+                  <p className="text-sm leading-relaxed text-atemi-muted">
                     {step.description}
                   </p>
                 </div>
@@ -62,14 +62,14 @@ export default function CommentCaMarchePage() {
           })}
         </div>
 
-        <div className="bg-[#1A1919] rounded-2xl p-6 sm:p-8 text-center">
-          <h2 className="font-serif text-xl font-semibold text-white mb-2">Prêt à commander&nbsp;?</h2>
-          <p className="text-gray-400 mb-6">
+        <div className="rounded-atemi-lg bg-atemi-forest p-6 text-center sm:p-8">
+          <h2 className="mb-2 font-atemiDisplay text-xl font-semibold text-atemi-ivory">Prêt à commander&nbsp;?</h2>
+          <p className="mb-6 text-atemi-ivory/75">
             Parcourez le catalogue.
           </p>
           <Link
             href="/products"
-            className="inline-block px-6 py-3 rounded-lg bg-white text-[#1A1919] font-medium hover:bg-gray-100 transition-colors"
+            className="inline-flex min-h-11 items-center rounded-atemi-pill bg-atemi-ivory px-6 py-3 font-semibold text-atemi-forest transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-atemi-forest"
           >
             Voir le catalogue
           </Link>

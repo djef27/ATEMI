@@ -19,9 +19,16 @@ describe('KKiaPay payment provider', () => {
     delete process.env.PAYMENT_PROVIDER;
   });
 
-  it('does not expose the retained KKiaPay adapter in public checkout', () => {
+  it('exposes the KKiaPay adapter in public checkout for supported countries', () => {
     process.env.PAYMENT_PROVIDER = 'kkiapay';
-    expect(getPaymentMethods('BJ')).toBeNull();
+    expect(getPaymentMethods('BJ')).toMatchObject({
+      country: 'BJ',
+      currency: 'XOF',
+      provider: 'kkiapay',
+      paymentMethods: [
+        { id: 'mobile_money', displayName: 'Paiement via KKiaPay', enabled: true },
+      ],
+    });
   });
 
   it('verifies the transaction with the server SDK and normalizes its result', async () => {

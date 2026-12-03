@@ -32,7 +32,7 @@ export default function SearchBar() {
         <div className="relative flex-1">
           <svg
             aria-hidden="true"
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"
+            className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-atemi-muted"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -53,14 +53,14 @@ export default function SearchBar() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Rechercher un produit…"
-            className="w-full pl-10 pr-3 sm:pr-4 py-2.5 sm:py-3 rounded-xl border border-primary-200 bg-white text-[#1A1919] placeholder-gray-400 text-sm sm:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:border-transparent"
+            className="min-h-11 w-full rounded-atemi-md border border-atemi-sand bg-white py-2.5 pl-10 pr-3 text-sm text-atemi-charcoal placeholder:text-atemi-muted focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest sm:py-3 sm:pr-4 sm:text-base"
           />
         </div>
         <button
           type="submit"
           disabled={isPending}
           aria-label="Rechercher"
-          className="px-4 sm:px-5 py-2.5 sm:py-3 bg-primary-900 text-white rounded-xl font-medium text-sm sm:text-base hover:bg-primary-800 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+          className="min-h-11 rounded-atemi-md bg-atemi-forest px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest focus-visible:ring-offset-2 disabled:opacity-50 sm:px-5 sm:py-3 sm:text-base"
         >
           {isPending ? (
             <svg className="w-5 h-5 animate-spin motion-reduce:animate-none" fill="none" viewBox="0 0 24 24" aria-hidden="true">

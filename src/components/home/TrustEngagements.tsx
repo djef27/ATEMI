@@ -5,37 +5,36 @@ import { ScrollReveal } from './ScrollReveal';
 const engagements = [
   {
     icon: Truck,
-    title: 'Livraison fiable',
-    description: 'Zones et options indiquées au checkout.',
+    title: 'Options de réception',
+    description: 'Les options disponibles sont indiquées selon votre zone.',
   },
   {
     icon: CreditCard,
-    title: 'Paiement transparent',
-    description: 'Moyens de paiement indiqués au checkout.',
+    title: 'Paiement affiché',
+    description: 'Les moyens disponibles sont présentés avant validation.',
   },
   {
     icon: Shield,
-    title: 'Informations protégées',
-    description: 'Politique de confidentialité consultable à tout moment.',
+    title: 'Informations produit',
+    description: 'Consultez les détails fournis sur chaque fiche avant votre choix.',
   },
   {
     icon: MessageCircle,
-    title: 'Support WhatsApp',
-    description: 'Une question ? Écrivez-nous sur WhatsApp.',
+    title: 'Besoin d’aide ?',
+    description: 'Retrouvez les coordonnées de l’équipe sur la page contact.',
   },
 ];
 
 export default function TrustEngagements() {
   return (
-    <section className="relative py-16 sm:py-20 bg-[#FAFAF8] overflow-hidden">
-      {/* Subtle background accent */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary-100/30 rounded-full blur-[120px] pointer-events-none" />
+    <section className="relative overflow-hidden bg-atemi-ivory py-16 sm:py-20">
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 size-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-atemi-sand/40 blur-[120px]" />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 z-10">
         <ScrollReveal>
           <SectionHeader
-            tagline="Pourquoi nous"
-            title="Nos engagements"
+            tagline="Informations utiles"
+            title="À savoir avant de choisir"
             align="center"
           />
         </ScrollReveal>
@@ -45,14 +44,14 @@ export default function TrustEngagements() {
             const Icon = item.icon;
             return (
               <ScrollReveal key={idx} delay={idx * 100}>
-                <div className="text-center group p-6 rounded-2xl bg-white/50 backdrop-blur-sm border border-primary-100/50 hover:bg-white hover:shadow-lg hover:shadow-primary-200/20 transition-[background-color,box-shadow,transform] duration-300 motion-reduce:transition-none hover:-translate-y-1">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-100 to-primary-200 text-primary-800 flex items-center justify-center mx-auto mb-5 group-hover:from-primary-200 group-hover:to-primary-300 transition-[background-image,box-shadow] duration-300 motion-reduce:transition-none shadow-sm">
+                <div className="group rounded-atemi-lg border border-atemi-sand bg-white p-6 text-center transition-[box-shadow,transform] duration-atemi-base motion-reduce:transition-none hover:-translate-y-1 hover:shadow-atemi-card">
+                  <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-atemi-md bg-atemi-forest/10 text-atemi-forest transition-colors group-hover:bg-atemi-forest group-hover:text-white">
                     <Icon className="w-6 h-6" />
                   </div>
-                  <h3 className="font-serif font-semibold text-[#1A1919] mb-2">
+                  <h3 className="mb-2 font-atemiDisplay font-semibold text-atemi-charcoal">
                     {item.title}
                   </h3>
-                  <p className="text-sm text-gray-600 leading-relaxed">
+                  <p className="text-sm leading-relaxed text-atemi-muted">
                     {item.description}
                   </p>
                 </div>

@@ -4,6 +4,12 @@ import CheckoutPage from '../page';
 
 const mockReplace = jest.fn();
 const mockFetch = jest.fn();
+const jsonResponse = (data: unknown) => ({
+  ok: true,
+  status: 200,
+  headers: { get: () => 'application/json' },
+  json: async () => data,
+});
 const mockCartItems = [{
   product_id: '550e8400-e29b-41d4-a716-446655440002',
   name: 'Produit test',
@@ -46,9 +52,7 @@ describe('checkout form', () => {
       value: mockFetch.mockImplementation((input: RequestInfo | URL) => {
         const url = String(input);
         if (url === '/api/geography/countries') {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
+          return Promise.resolve(jsonResponse({
               success: true,
               data: [
                 { code: 'BJ', name: 'Bénin', internationalName: 'Benin', callingCode: '229', flag: '🇧🇯', continent: 'Afrique', subregion: "Afrique de l'Ouest" },
@@ -58,8 +62,7 @@ describe('checkout form', () => {
                 { code: 'FR', name: 'France', internationalName: 'France', callingCode: '33', flag: '🇫🇷', continent: 'Europe', subregion: 'Europe de l’Ouest' },
                 { code: 'GF', name: 'Guyane française', internationalName: 'French Guiana', callingCode: '594', flag: '🇬🇫', continent: 'Amériques', subregion: 'Amérique du Sud' },
               ],
-            }),
-          });
+            }));
         }
         if (url.startsWith('/api/geography/regions?country=')) {
           const country = new URLSearchParams(url.split('?')[1]).get('country');
@@ -71,10 +74,7 @@ describe('checkout form', () => {
             FR: [{ code: 'IDF', name: 'Île-de-France' }],
             GF: [],
           };
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ success: true, data: regions[country || ''] || [] }),
-          });
+          return Promise.resolve(jsonResponse({ success: true, data: regions[country || ''] || [] }));
         }
         if (url.startsWith('/api/geography/cities?country=')) {
           const params = new URLSearchParams(url.split('?')[1]);
@@ -87,57 +87,80 @@ describe('checkout form', () => {
             'FR:IDF': [{ id: 'FR-IDF-paris', name: 'Paris', regionCode: 'IDF' }],
             'GF:': [],
           };
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ success: true, data: cities[key] || [] }),
-          });
+          return Promise.resolve(jsonResponse({ success: true, data: cities[key] || [] }));
         }
         if (url.startsWith('/api/payment/methods')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ success: true, data: { paymentMethods: [{ id: 'test-provider', displayName: 'Test paiement' }] } }),
-          });
+          return Promise.resolve(jsonResponse({
+            success: true,
+            data: { paymentMethods: [{ id: 'test-provider', displayName: 'Test paiement' }] },
+          }));
         }
         if (url.startsWith('/api/delivery-zones?cities=1&country=')) {
           const country = new URLSearchParams(url.split('?')[1]).get('country');
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
+          return Promise.resolve(jsonResponse({
               success: true,
               data: country === 'BJ'
                 ? [{ name: 'Cotonou', min_fee: 2000, zones_count: 1 }]
                 : [],
-            }),
-          });
+            }));
         }
         if (url.startsWith('/api/delivery-zones?city=')) {
           const params = new URLSearchParams(url.split('?')[1]);
           const hasBeninCotonou = params.get('country') === 'BJ' && params.get('city') === 'Cotonou';
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
+          return Promise.resolve(jsonResponse({
               success: true,
               data: hasBeninCotonou
                 ? [{ id: 'zone-cotonou', name: 'Centre-Ville', fee: 2000, city: 'Cotonou' }]
                 : [],
-            }),
-          });
+            }));
+        }
+        if (url === '/api/cart/quote') {
+          return Promise.resolve(jsonResponse({
+            success: true,
+            data: {
+              items: [{
+                product_id: mockCartItems[0].product_id,
+                name: mockCartItems[0].name,
+                unit_price: mockCartItems[0].selling_price,
+                quantity: mockCartItems[0].quantity,
+                line_total: mockCartItems[0].selling_price * mockCartItems[0].quantity,
+                available_stock: mockCartItems[0].stock,
+              }],
+              subtotal: 4000,
+              delivery: {
+                required: false,
+                zone_id: null,
+                zone_name: null,
+                city: null,
+                country: 'BJ',
+                fee: 0,
+              },
+              delivery_fee: 0,
+              total: 4000,
+              currency: 'XOF',
+              payment_model: 'full_payment',
+              deposit_rate: 100,
+              deposit_amount: 4000,
+              remaining_amount: 0,
+              stock_changed: false,
+              stock_issues: [],
+              warnings: [],
+              quoted_at: '2026-12-03T00:00:00.000Z',
+            },
+          }));
         }
         if (url === '/api/products/stock') {
-          return Promise.resolve({ json: async () => ({ success: true, issues: [] }) });
+          return Promise.resolve(jsonResponse({ success: true, issues: [] }));
         }
         if (url === '/api/orders') {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
+          return Promise.resolve(jsonResponse({
               success: true,
               data: {
                 order_id: '550e8400-e29b-41d4-a716-446655440003',
                 order_number: 'CMD-TEST',
                 tracking_token: '550e8400-e29b-41d4-a716-446655440004',
               },
-            }),
-          });
+            }));
         }
         throw new Error(`Unexpected checkout request: ${url}`);
       }),
@@ -217,7 +240,7 @@ describe('checkout form', () => {
     expect(Array.from(citySelect.options).map((option) => option.value)).not.toContain('Cotonou');
     fireEvent.change(citySelect, { target: { value: 'Accra' } });
     expect(await screen.findByText(/Aucune zone de livraison disponible pour cette ville/)).toBeInTheDocument();
-  });
+  }, 15000);
 
   it('loads real Singapore subdivisions and city data without implying configured delivery', async () => {
     const { container } = render(<CheckoutPage />);

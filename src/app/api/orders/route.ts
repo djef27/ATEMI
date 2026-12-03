@@ -38,19 +38,19 @@ import { getClientIp } from '@/lib/request';
  */
 
 const orderItemSchema = z.object({
-  product_id: z.string({ invalid_type_error: 'Identifiant de produit invalide.' }).uuid('Identifiant de produit invalide.'),
-  quantity: z.number({ invalid_type_error: 'Quantité invalide.' }).int('Quantité invalide.').min(1, 'Quantité minimale : 1.').max(100, 'Quantité maximale : 100.'),
+  product_id: z.string({ error: 'Identifiant de produit invalide.' }).guid('Identifiant de produit invalide.'),
+  quantity: z.number({ error: 'Quantité invalide.' }).int('Quantité invalide.').min(1, 'Quantité minimale : 1.').max(100, 'Quantité maximale : 100.'),
 });
 
 const createOrderSchema = checkoutCustomerFieldsSchema.extend({
-  delivery_zone_id: z.string({ invalid_type_error: 'Zone de livraison invalide.' }).uuid('Zone de livraison invalide.').nullable().optional(),
-  delivery_required: z.boolean({ invalid_type_error: 'Mode de livraison invalide.' }).default(true),
+  delivery_zone_id: z.string({ error: 'Zone de livraison invalide.' }).guid('Zone de livraison invalide.').nullable().optional(),
+  delivery_required: z.boolean({ error: 'Mode de livraison invalide.' }).default(true),
   country: z.string()
     .trim()
     .transform((value) => value.toUpperCase())
     .pipe(z.string().regex(/^[A-Z]{2}$/, 'Veuillez choisir un pays valide.'))
     .default('BJ'),
-  items: z.array(orderItemSchema, { invalid_type_error: 'Le panier est invalide.' }).min(1, 'Panier vide').max(20, 'Trop d\'articles'),
+  items: z.array(orderItemSchema, { error: 'Le panier est invalide.' }).min(1, 'Panier vide').max(20, 'Trop d\'articles'),
 });
 
 export async function POST(request: NextRequest) {

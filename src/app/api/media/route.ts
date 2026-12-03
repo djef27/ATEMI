@@ -13,7 +13,7 @@ const mediaItemSchema = z.object({
 });
 
 const mediaInsertSchema = z.object({
-  product_id: z.string().uuid('product_id invalide'),
+  product_id: z.string().guid('product_id invalide'),
   media: z.array(mediaItemSchema).min(1, 'Au moins un média requis').max(10, 'Trop de médias'),
 });
 

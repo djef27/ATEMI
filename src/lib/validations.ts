@@ -7,7 +7,7 @@ import { z } from 'zod';
 export const paymentConfirmSchema = z.object({
   payment_id: z
     .string()
-    .uuid('payment_id invalide'),
+    .guid('payment_id invalide'),
 
   transaction_reference: z
     .string()
@@ -34,7 +34,7 @@ export type PaymentConfirmInput = z.infer<typeof paymentConfirmSchema>;
 // ---------------------------------------------------------------------------
 
 export const orderItemSchema = z.object({
-  product_id: z.string().uuid('product_id invalide'),
+  product_id: z.string().guid('product_id invalide'),
   quantity: z
     .number()
     .int('quantité invalide')
@@ -43,7 +43,7 @@ export const orderItemSchema = z.object({
 });
 
 const phoneNumberSchema = z
-  .string({ invalid_type_error: 'Veuillez saisir un numéro de téléphone valide.' })
+  .string({ error: 'Veuillez saisir un numéro de téléphone valide.' })
   .trim()
   .min(1, 'Veuillez saisir un numéro de téléphone valide.')
   .max(25, 'Le numéro de téléphone ne doit pas dépasser 25 caractères.')
@@ -55,7 +55,7 @@ const phoneNumberSchema = z
 
 export const checkoutCustomerFieldsSchema = z.object({
   customer_name: z
-    .string({ invalid_type_error: 'Veuillez saisir votre nom complet.' })
+    .string({ error: 'Veuillez saisir votre nom complet.' })
     .trim()
     .min(1, 'Veuillez saisir votre nom complet.')
     .max(100, 'Votre nom complet ne doit pas dépasser 100 caractères.'),
@@ -65,7 +65,7 @@ export const checkoutCustomerFieldsSchema = z.object({
   ),
   customer_whatsapp: phoneNumberSchema.nullable().optional(),
   customer_email: z
-    .string({ invalid_type_error: 'Veuillez saisir une adresse email valide.' })
+    .string({ error: 'Veuillez saisir une adresse email valide.' })
     .trim()
     .max(254, 'Votre adresse email ne doit pas dépasser 254 caractères.')
     .email('Veuillez saisir une adresse email valide.')
@@ -73,19 +73,19 @@ export const checkoutCustomerFieldsSchema = z.object({
     .optional()
     .or(z.literal('')),
   delivery_address: z
-    .string({ invalid_type_error: 'Votre adresse doit être du texte.' })
+    .string({ error: 'Votre adresse doit être du texte.' })
     .trim()
     .max(250, 'Votre adresse ne doit pas dépasser 250 caractères.')
     .nullable()
     .optional(),
   delivery_city: z
-    .string({ invalid_type_error: 'Le nom de la ville doit être du texte.' })
+    .string({ error: 'Le nom de la ville doit être du texte.' })
     .trim()
     .max(100, 'Le nom de la ville ne doit pas dépasser 100 caractères.')
     .nullable()
     .optional(),
   customer_notes: z
-    .string({ invalid_type_error: 'Les instructions de livraison doivent être du texte.' })
+    .string({ error: 'Les instructions de livraison doivent être du texte.' })
     .trim()
     .max(500, 'Les instructions de livraison ne doivent pas dépasser 500 caractères.')
     .nullable()
@@ -102,7 +102,7 @@ export const orderCreateSchema = z.object({
   p_delivery_zone_id: z
     .string()
     .trim()
-    .uuid('zone invalide')
+    .guid('zone invalide')
     .nullable()
     .optional(),
 
@@ -126,7 +126,7 @@ export const webhookEventSchema = z.object({
   id: z.string().min(1, 'event id requis'),
   type: z.string().min(1, 'event type requis'),
   data: z.object({
-    object: z.record(z.unknown()),
+    object: z.record(z.string(), z.unknown()),
   }),
   created: z.number().optional(),
   livemode: z.boolean().optional(),
@@ -227,11 +227,11 @@ export type CategoryCreateInput = z.infer<typeof categoryCreateSchema>;
 export const productCreateSchema = z.object({
   vendor_id: z
     .string()
-    .uuid('vendor_id invalide'),
+    .guid('vendor_id invalide'),
 
   category_id: z
     .string()
-    .uuid('category_id invalide'),
+    .guid('category_id invalide'),
 
   name: z
     .string()
@@ -299,7 +299,7 @@ export const productUpdateSchema = z.object({
 
   category_id: z
     .string()
-    .uuid('category_id invalide')
+    .guid('category_id invalide')
     .nullable()
     .optional(),
 
@@ -409,7 +409,7 @@ export type DeliveryZoneUpdateInput = z.infer<typeof deliveryZoneUpdateSchema>;
 
 export const paymentInitiateSchema = z.object({
   order_number: z.string().min(1, 'order_number requis').max(50),
-  tracking_token: z.string().uuid('tracking_token invalide'),
+  tracking_token: z.string().guid('tracking_token invalide'),
   country: z.string().length(2).optional(),
   payment_method: z.string().max(50).optional(),
 });

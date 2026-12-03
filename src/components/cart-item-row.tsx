@@ -3,6 +3,7 @@
 import { useCart } from '@/hooks/use-cart';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import type { CartItem } from '@/types';
 import { formatPrice } from '@/lib/utils';
 
@@ -12,75 +13,81 @@ interface CartItemRowProps {
 
 export default function CartItemRow({ item }: CartItemRowProps) {
   const { updateQuantity, removeItem } = useCart();
+  const productHref = `/products/${item.slug}`;
 
   return (
-    <div className="bg-white rounded-xl border border-gray-100 p-4 flex gap-4">
-      <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 relative">
-        {item.image ? (
-          <Image
-            src={item.image}
-            alt={item.name}
-            fill
-            sizes="96px"
-            className="object-cover"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-300">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+    <article className="flex flex-col gap-5 p-4 sm:flex-row sm:gap-7 sm:p-6">
+      <Link
+        href={productHref}
+        className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden rounded-atemi-lg bg-atemi-sand/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/50 sm:aspect-[4/5] sm:w-40 lg:w-52"
+        aria-label={`Voir ${item.name}`}
+      >
+        <Image
+          src={item.image || '/images/placeholders/product.svg'}
+          alt={item.name}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 160px, 208px"
+          className="object-cover"
+        />
+      </Link>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.14em] text-atemi-terracotta-text">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-atemi-terracotta" />
+              {item.vendor_name || 'Création Atémi'}
+            </p>
+            <h3 className="mt-1.5 font-atemiDisplay text-lg font-semibold leading-snug text-atemi-charcoal sm:text-xl">
+              <Link href={productHref} className="transition-colors hover:text-atemi-terracotta-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40">
+                {item.name}
+              </Link>
+            </h3>
+            <p className="mt-1.5 text-sm text-atemi-muted">
+              {formatPrice(item.selling_price)} l’unité
+            </p>
           </div>
-        )}
-      </div>
+          <p className="shrink-0 font-atemiDisplay text-lg font-semibold text-atemi-charcoal sm:text-xl">
+            {formatPrice(item.selling_price * item.quantity)}
+          </p>
+        </div>
 
-      <div className="flex-1 min-w-0">
-        <h3 className="font-semibold text-gray-900 text-sm sm:text-base line-clamp-1">
-          {item.name}
-        </h3>
-        {item.vendor_name && (
-          <p className="text-xs text-gray-500 mt-0.5">{item.vendor_name}</p>
-        )}
-        <p className="text-sm font-medium text-primary-600 mt-1">
-          {formatPrice(item.selling_price)}
-        </p>
-
-        <div className="flex items-center justify-between mt-3">
-          <div className="flex items-center border border-gray-200 rounded-lg">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-5">
+          <div className="flex items-center rounded-atemi-pill border border-atemi-sand bg-atemi-ivory/60 p-1">
             <button
+              type="button"
               onClick={() => updateQuantity(item.product_id, item.quantity - 1)}
-              className="p-1.5 text-gray-500 hover:text-gray-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-md"
+              className="flex size-8 items-center justify-center rounded-full text-atemi-muted transition-colors hover:bg-white hover:text-atemi-charcoal disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
               disabled={item.quantity <= 1}
               aria-label={`Diminuer la quantité de ${item.name}`}
             >
-              <Minus className="w-3 h-3" aria-hidden="true" />
+              <Minus className="size-3.5" aria-hidden="true" />
             </button>
-            <span className="w-8 text-center text-sm font-medium text-gray-900" aria-live="polite">
+            <span className="min-w-8 text-center text-sm font-semibold text-atemi-charcoal" aria-live="polite">
               {item.quantity}
             </span>
             <button
+              type="button"
               onClick={() => updateQuantity(item.product_id, item.quantity + 1)}
-              className="p-1.5 text-gray-500 hover:text-gray-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-md"
+              className="flex size-8 items-center justify-center rounded-full text-atemi-muted transition-colors hover:bg-white hover:text-atemi-charcoal disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
               disabled={item.quantity >= item.stock}
               aria-label={`Augmenter la quantité de ${item.name}`}
             >
-              <Plus className="w-3 h-3" aria-hidden="true" />
+              <Plus className="size-3.5" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold text-gray-900">
-              {formatPrice(item.selling_price * item.quantity)}
-            </span>
-            <button
-              onClick={() => removeItem(item.product_id)}
-              className="p-1.5 text-gray-400 hover:text-red-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-md"
-              aria-label={`Retirer ${item.name} du panier`}
-            >
-              <Trash2 className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => removeItem(item.product_id)}
+            className="inline-flex min-h-10 items-center gap-2 rounded-atemi-pill px-3 py-2 text-sm text-atemi-muted transition-colors hover:bg-atemi-sand/50 hover:text-atemi-terracotta-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
+            aria-label={`Retirer ${item.name} du panier`}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            Retirer
+          </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

@@ -10,7 +10,7 @@ import { getQueueItems } from '@/lib/ai-engine/queue/content-queue';
 import { z } from 'zod';
 
 const publishSchema = z.object({
-  queueItemId: z.string().uuid(),
+  queueItemId: z.string().guid(),
   videoPath: z.string().max(2000)
     .refine(
       (value) => value === ''

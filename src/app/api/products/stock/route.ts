@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 const stockCheckSchema = z.object({
   items: z.array(z.object({
-    product_id: z.string().uuid(),
+    product_id: z.string().guid(),
     quantity: z.number().int().min(1).max(100),
   })).min(1).max(100),
 });

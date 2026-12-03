@@ -14,8 +14,8 @@ export default async function CategoryGrid() {
   if (categories.length === 0) return null;
 
   return (
-    <section className="relative overflow-hidden bg-[#fbf8f3] py-16 sm:py-24">
-      <div aria-hidden="true" className="absolute -right-28 top-10 h-72 w-72 rounded-full border border-[#a9876a]/15 sm:h-[26rem] sm:w-[26rem]" />
+    <section className="relative overflow-hidden bg-atemi-ivory py-16 sm:py-24">
+      <div aria-hidden="true" className="absolute -right-28 top-10 size-72 rounded-full border border-atemi-forest/10 sm:size-[26rem]" />
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
         <ScrollReveal>
           <SectionHeader

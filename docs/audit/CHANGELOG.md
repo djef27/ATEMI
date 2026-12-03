@@ -128,6 +128,16 @@ Demande explicite du propriétaire : pousser sur GitHub puis déployer sur son c
 - **Déploiement preview final** : build `dpl_FNayPDntr6uZVuj8wbMGB68QbWQm` sur `21e04d5` → **READY**, alias `ecommerce-boutique-git-audit-hardening-refactor-atemi1.vercel.app`, URL `https://ecommerce-boutique-aye01auyk-atemi1.vercel.app`. Vérifications HTTP : `/` 200 (titre « Atémi — La marketplace des talents africains », Fraunces présent), `/cart`, `/products`, `/icon.svg` et les 4 SVG d'illustration → **200 partout**. Rendu navigateur : capture conforme à la fusion Velvety (serif Fraunces, fond forêt, accent corail, bouton sage) ; console : **zéro erreur applicative**, seul le script de feedback `vercel.live` est bloqué par notre propre CSP (attendu sur les previews).
 - **Non fait / non vérifié** : mise en production (`vercel --prod`), domaine DNS, migrations et RLS, rotation du `service_role`, Lighthouse complet, licences des images du kit.
 
+## 2026-12-03 — Remédiation locale complémentaire
+
+- **Dépendances** : `cross-spawn` mis à jour en `7.1.2`, `ws` en `8.23.1`, Zod en `4.6.7`; `npm audit` → **0 vulnérabilité**.
+- **Compatibilité Zod 4** : remplacement des options d’erreur Zod 3 par `error`, adaptation de `z.record` et utilisation de `guid()` pour préserver l’acceptation des identifiants UUID PostgreSQL non versionnés comme avant la mise à niveau. Test de validation ajouté pour conserver le message client attendu.
+- **Test Checkout** : mock de `/api/cart/quote` ajouté dans le test qui échouait; le test ciblé passe (5/5).
+- **CI/lint** : CI alignée sur Node 22, timeout augmenté, audit npm ajouté; script de lint passé de `next lint` déprécié à `eslint src`.
+- **Direction artistique** : documentation harmonisée autour d’une base charbon/ivoire, de la terracotta et du sable, avec la sauge réservée aux accents et surfaces limitées.
+- **Validation locale** : `npm run typecheck` (0), `npm run lint` (0), `npm test -- --runInBand --silent` (**129 suites / 792 tests**), `npm audit` (**0 avis**) et `npm run build` (**0**, 86 pages statiques et routes API générées).
+- **Non fait / non vérifié** : aucune migration Supabase appliquée, aucune rotation de secret, aucun test de paiement réel, aucune mise en production.
+
 ## À consigner lors des phases suivantes
 
 Pour chaque correctif : ID du constat, criticité, fichiers modifiés, test ajouté, commande de vérification exacte et sortie observée, puis statut dans `PLAN.md`.

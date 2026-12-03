@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { withAdminAuth } from '@/lib/auth-helpers';
 
 const notificationActionSchema = z.object({
-  order_id: z.string().uuid(),
+  order_id: z.string().guid(),
   action: z.enum(['read', 'processed']),
 });
 

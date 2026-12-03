@@ -1,6 +1,6 @@
 # ATEMI — Plan d’audit et de remédiation
 
-Statut global : **PHASES 2 À 6 TERMINÉES EN LOCAL — MIGRATIONS PRÉPARÉES MAIS NON APPLIQUÉES, AUCUN DÉPLOIEMENT**.
+Statut global : **PHASES 2 À 6 TERMINÉES EN LOCAL — MIGRATIONS PRÉPARÉES MAIS NON APPLIQUÉES, PREVIEW VERCEL DÉPLOYÉE, AUCUNE MISE EN PRODUCTION**.
 Branche : `audit/hardening-refactor`. Validation du propriétaire reçue le 2026-11-30. Aucune migration appliquée, aucun déploiement, aucune opération financière, aucune donnée modifiée.
 
 ## Principes de priorisation

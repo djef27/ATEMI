@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { GeographyCountry, GeographyCity, GeographySubdivision } from '@/lib/geography';
+import { readApiJson } from '@/lib/api-response';
 
 interface GeographyResult<T> {
   data: T[];
@@ -37,11 +38,11 @@ function useGeographyData<T>(url: string | null, errorMessage: string): Geograph
 
     fetch(url, { signal: controller.signal })
       .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok || !result.success || !Array.isArray(result.data)) {
-          throw new Error(result.error || errorMessage);
+        const result = await readApiJson<{ success: boolean; data: T[] }>(response, errorMessage);
+        if (!Array.isArray(result.data)) {
+          throw new Error(errorMessage);
         }
-        return result.data as T[];
+        return result.data;
       })
       .then(setData)
       .catch((fetchError: unknown) => {

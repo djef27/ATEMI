@@ -12,8 +12,8 @@ import { z } from 'zod';
 const contentPlatformSchema = z.enum(['tiktok', 'instagram', 'facebook', 'youtube']);
 
 const scheduleCreateSchema = z.object({
-  projectId: z.string().uuid(),
-  conceptId: z.string().uuid(),
+  projectId: z.string().guid(),
+  conceptId: z.string().guid(),
   platform: contentPlatformSchema,
 }).strict();
 

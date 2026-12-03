@@ -38,26 +38,24 @@ export default function NewsletterSignup() {
   };
 
   return (
-    <section className="relative py-16 sm:py-20 bg-[#1A1919] overflow-hidden texture-noise">
-      {/* Decorative gradient orbs */}
-      <div className="absolute top-0 right-1/4 w-72 h-72 bg-primary-800/20 rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-0 left-1/3 w-64 h-64 bg-accent-900/10 rounded-full blur-[80px] pointer-events-none" />
+    <section className="relative overflow-hidden bg-atemi-forest py-16 sm:py-20">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 size-80 rounded-full border border-atemi-ivory/10" />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 z-10">
         <ScrollReveal>
           <div className="max-w-xl mx-auto text-center">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-700 to-primary-900 text-primary-300 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-primary-900/30">
+            <div className="mx-auto mb-6 flex size-14 items-center justify-center rounded-atemi-md bg-atemi-ivory/10 text-atemi-terracotta">
               <Mail className="w-6 h-6" />
             </div>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-white mb-3">
               Restez informé(e)
             </h2>
             <p className="text-gray-300 mb-8">
-              Nouveautés et offres, directement par email.
+              Recevez les actualités et nouveautés d’Atémi par email.
             </p>
 
             {submitted ? (
-              <div role="status" className="flex items-center justify-center gap-2 text-primary-400">
+              <div role="status" className="flex items-center justify-center gap-2 text-atemi-ivory">
                 <CheckCircle className="w-5 h-5" aria-hidden="true" />
                 <span className="font-medium">Merci ! Inscrit(e).</span>
               </div>
@@ -65,7 +63,7 @@ export default function NewsletterSignup() {
               <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                 <label htmlFor={emailId} className="sr-only">Adresse email</label>
                 {error && (
-                  <p role="alert" className="text-sm text-rose-400 w-full">{error}</p>
+                  <p role="alert" className="w-full text-sm text-red-200">{error}</p>
                 )}
                 <div className="flex flex-col sm:flex-row gap-3">
                 <input
@@ -75,12 +73,12 @@ export default function NewsletterSignup() {
                   onChange={(e) => setValue(e.target.value)}
                   placeholder="Votre adresse email"
                   required
-                  className="flex-1 px-5 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:border-transparent text-sm transition-colors duration-300 focus-visible:bg-white/15"
+                  className="min-h-12 flex-1 rounded-atemi-pill border border-atemi-ivory/30 bg-white/10 px-5 py-3.5 text-sm text-white placeholder-atemi-ivory/60 transition-colors focus-visible:border-transparent focus-visible:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta"
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="px-6 py-3.5 rounded-xl bg-white text-[#1A1919] font-semibold text-sm hover:bg-gray-100 transition-[background-color,box-shadow] duration-300 hover:shadow-lg shrink-0 disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-atemi-pill bg-atemi-terracotta px-6 py-3.5 text-sm font-semibold text-atemi-charcoal transition-colors hover:bg-atemi-terracotta-text hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-ivory focus-visible:ring-offset-2 focus-visible:ring-offset-atemi-forest disabled:opacity-50"
                 >
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "S'inscrire"}
                 </button>

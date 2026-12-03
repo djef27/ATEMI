@@ -21,10 +21,13 @@ describe('active payment methods', () => {
     });
   });
 
-  it('does not expose KKiaPay in the public checkout', () => {
+  it('exposes KKiaPay checkout for supported countries', () => {
     process.env.PAYMENT_PROVIDER = 'kkiapay';
 
-    expect(getPaymentMethods('BJ')).toBeNull();
+    expect(getPaymentMethods('BJ')).toMatchObject({
+      provider: 'kkiapay',
+      paymentMethods: [{ id: 'mobile_money', displayName: 'Paiement via KKiaPay', enabled: true }],
+    });
   });
 
   it.each(['cinetpay', 'saspay'])('does not expose retired provider %s', (provider) => {

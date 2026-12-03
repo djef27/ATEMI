@@ -22,10 +22,10 @@ const queueQuerySchema = z.object({
 });
 
 const queueCreateSchema = z.object({
-  projectId: z.string().uuid(),
-  conceptId: z.string().uuid().optional(),
+  projectId: z.string().guid(),
+  conceptId: z.string().guid().optional(),
   platform: contentPlatformSchema,
-  mediaAssetId: z.string().uuid().optional(),
+  mediaAssetId: z.string().guid().optional(),
   caption: z.string().max(5000).optional(),
   hashtags: z.array(z.string().max(100)).max(30).optional(),
   scheduledAt: z.string().datetime().optional()

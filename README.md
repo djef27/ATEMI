@@ -62,6 +62,16 @@ npm run dev
 
 http://localhost:3000
 
+Un seul serveur de développement doit utiliser le port 3000 : le script `dev` refuse d'en démarrer un second (deux instances `next dev` se partagent `.next` et corrompent le cache webpack). Si le cache a déjà été corrompu (erreur `Cannot find module './vendor-chunks/...'`), repartir avec :
+
+```bash
+npm run dev:clean
+```
+
+`npm run dev:turbo` démarre le serveur avec Turbopack, nettement plus rapide sur les grosses compilations.
+
+Les images de produits proviennent de Supabase Storage et sont servies via `src/lib/image-loader.ts`. Les ressources locales (icônes, motifs et espaces réservés) restent dans `public/`; aucune image Unsplash ou Pexels n'est requise.
+
 ## Tests
 
 ```bash
@@ -109,22 +119,19 @@ Pour KKiaPay, renseigner `PAYMENT_PROVIDER=kkiapay` et les trois clés `KKIAPAY_
 | `/` | Accueil | Public |
 | `/products` | Catalogue | Public |
 | `/products/[slug]` | Détail produit | Public |
+| `/a-propos`, `/comment-ca-marche`, `/devenir-vendeur`, `/contact` | Informations et contact | Public |
+| `/cgv`, `/politique-de-confidentialite` | Documents légaux | Public |
 | `/cart` | Panier | Public |
-| `/checkout` | Passage de commande | Connecté |
-| `/paiement` | Paiement | Connecté |
-| `/confirmation` | Confirmation commande | Connecté |
-| `/suivi` | Suivi commande | Public |
-| `/recu` | Reçu | Connecté |
-| `/mes-commandes` | Commandes client | Connecté |
-| `/mon-compte` | Compte client | Connecté |
+| `/checkout`, `/paiement`, `/confirmation`, `/recu`, `/suivi` | Passage de commande, paiement et suivi | Le checkout ne requiert pas de compte; les données de commande sont contrôlées par les mécanismes du parcours |
+| `/mes-commandes`, `/mes-commandes/[id]`, `/mon-compte` | Commandes et compte client | Client connecté |
 | `/login` | Connexion | Public |
 | `/register` | Inscription | Public |
+| `/forgot-password`, `/reset-password` | Récupération du compte | Public avec jeton de réinitialisation |
 | `/admin` | Dashboard admin | Admin |
-| `/admin/commandes` | Commandes admin | Admin |
-| `/admin/paiements` | Paiements admin | Admin |
-| `/admin/vendeurs` | Gestion vendeurs | Admin |
-| `/admin/produits` | Gestion produits | Admin |
-| `/admin/categories` | Gestion catégories | Admin |
+| `/admin/commandes`, `/admin/paiements`, `/admin/vendeurs`, `/admin/produits`, `/admin/categories`, `/admin/livraison` | Gestion et opérations | Admin |
+| `/admin/content/*` | Outils de contenu | Admin |
 | `/vendor` | Dashboard vendeur | Vendeur |
-| `/vendor/commandes` | Commandes vendeur | Vendeur |
-| `/vendor/produits` | Produits vendeur | Vendeur |
+| `/vendor/commandes`, `/vendor/produits` | Gestion vendeur | Vendeur actif |
+| `/design-system`, `/mobile-preview` | Outils de démonstration | Voir les restrictions d'environnement propres à chaque page |
+
+La cartographie détaillée des 39 pages et 44 API, ainsi que les limites de vérification des accès, figure dans [`docs/audit/ADDENDUM-2026-12-03.md`](./docs/audit/ADDENDUM-2026-12-03.md).

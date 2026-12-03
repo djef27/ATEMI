@@ -11,7 +11,7 @@ import { createProductTruth } from '@/lib/ai-engine/text/product-truth';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { z } from 'zod';
 
-const productIdSchema = z.string().uuid('Product ID invalide');
+const productIdSchema = z.string().guid('Product ID invalide');
 
 export const POST = withContentAdminAuth(async (request: NextRequest) => {
   try {

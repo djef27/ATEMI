@@ -186,6 +186,18 @@ describe('Security: Input Validation', () => {
       expect(result.success).toBe(false);
     });
 
+    it('returns a customer-facing error when the customer name is not text', () => {
+      const result = orderCreateSchema.safeParse({
+        ...validOrder,
+        p_customer_name: 123,
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.message).toBe('Veuillez saisir votre nom complet.');
+      }
+    });
+
     it('rejects invalid phone format', () => {
       const result = orderCreateSchema.safeParse({
         ...validOrder,

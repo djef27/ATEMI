@@ -9,7 +9,7 @@ import { withContentAdminAuth } from '@/lib/ai-engine/config/feature-flag';
 import { runPipeline, getPipelineStatus } from '@/lib/ai-engine/pipeline/media-pipeline';
 import { z } from 'zod';
 
-const productIdSchema = z.string().uuid('productId invalide');
+const productIdSchema = z.string().guid('productId invalide');
 const pipelineBodySchema = z.object({ productId: productIdSchema }).strict();
 const pipelineQuerySchema = z.object({ productId: productIdSchema }).strict();
 

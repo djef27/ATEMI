@@ -21,6 +21,7 @@ build.log
 who.log
 
 # Répertoires et fichiers locaux non nécessaires au build
+.vercel.bak/
 .omo/
 .hermes/
 .agents/

@@ -17,14 +17,14 @@ import { normalizeCity } from '@/lib/delivery-zones';
 const FULL_PAYMENT_RATE = 100;
 
 const quoteItemSchema = z.object({
-  product_id: z.string().uuid('product_id invalide'),
+  product_id: z.string().guid('product_id invalide'),
   quantity: z.number().int('quantité invalide').min(1, 'quantité minimale: 1').max(999, 'quantité maximale: 999'),
 }).strict();
 
 const cartQuoteSchema = z.object({
   items: z.array(quoteItemSchema).min(1, 'panier vide').max(50, 'trop d\'articles'),
   delivery_required: z.boolean().default(true),
-  delivery_zone_id: z.string().uuid('zone invalide').nullable().optional(),
+  delivery_zone_id: z.string().guid('zone invalide').nullable().optional(),
   country: z.string().trim().length(2, 'pays invalide').toUpperCase().optional(),
   city: z.string().trim().max(100, 'ville invalide').nullable().optional(),
 }).strict();

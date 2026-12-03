@@ -12,13 +12,13 @@ const steps = [
   },
   {
     icon: CreditCard,
-    title: 'Payez en ligne',
-    description: 'Réglez 100 % du montant total en toute sécurité.',
+    title: 'Vérifiez les options',
+    description: 'Les moyens de paiement disponibles sont présentés avant validation.',
   },
   {
     icon: Truck,
-    title: 'Recevez à domicile',
-    description: 'Votre commande est préparée puis livrée.',
+    title: 'Choisissez la réception',
+    description: 'Livraison ou retrait selon les options de votre zone.',
   },
 ];
 
@@ -26,9 +26,8 @@ export default function HowItWorks() {
   const { ref, isVisible } = useScrollReveal();
 
   return (
-    <section className="relative py-16 sm:py-20 bg-primary-50 overflow-hidden texture-diagonal" ref={ref}>
-      {/* Decorative accent line */}
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary-300 via-accent-400 to-primary-300" />
+    <section className="relative overflow-hidden bg-atemi-sand/45 py-16 sm:py-20" ref={ref}>
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-atemi-forest via-atemi-terracotta to-atemi-forest" />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 z-10">
         <div className={`text-center mb-12 transition-[opacity,transform] duration-700 motion-reduce:transition-none ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
@@ -45,18 +44,18 @@ export default function HowItWorks() {
             return (
               <div
                 key={idx}
-                className={`text-center p-8 rounded-2xl bg-white/60 backdrop-blur-sm border border-primary-100/50 transition-[box-shadow,transform] duration-700 motion-reduce:transition-none hover:shadow-lg hover:shadow-primary-200/30 hover:-translate-y-1 ${
+                className={`rounded-atemi-lg border border-atemi-sand bg-white p-6 text-center transition-[box-shadow,transform] duration-700 motion-reduce:transition-none hover:-translate-y-1 hover:shadow-atemi-card sm:p-8 ${
                   isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
                 }`}
                 style={{ transitionDelay: `${idx * 150}ms` }}
               >
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-800 to-primary-900 text-primary-300 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-primary-900/20">
+                <div className="mx-auto mb-6 flex size-14 items-center justify-center rounded-atemi-md bg-atemi-forest text-atemi-ivory shadow-atemi-card sm:size-16">
                   <Icon className="w-7 h-7" />
                 </div>
-                <h3 className="font-serif font-semibold text-[#1A1919] mb-2 text-lg">
+                <h3 className="mb-2 font-atemiDisplay text-lg font-semibold text-atemi-charcoal">
                   {idx + 1}. {step.title}
                 </h3>
-                <p className="text-sm text-gray-600 leading-relaxed">
+                <p className="text-sm leading-relaxed text-atemi-muted">
                   {step.description}
                 </p>
               </div>
