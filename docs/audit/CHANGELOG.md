@@ -144,6 +144,7 @@ Demande explicite du propriétaire : pousser sur GitHub puis déployer sur son c
 - **Synchronisation** : après `git fetch origin`, la branche locale était en avance d’un commit et sans retard; `git push` a publié `audit/hardening-refactor` sur `origin` avec succès, sans réécriture d’historique.
 - **Exclusions** : les journaux de session locaux `.omo/` sont ignorés; `install-windows.ps1` (script d’installation Hex, sans lien avec ATEMI) a été laissé non suivi et non publié.
 - **Déploiement** : aucune commande de déploiement manuel ni mise en production effectuée. Un éventuel déploiement Preview automatique déclenché par GitHub n’a pas été vérifié.
+- **CI GitHub** : le premier push ne déclenchait pas le workflow car seuls `main`, `master` et `develop` étaient filtrés. Le motif `audit/**` a été ajouté; vérifier le run déclenché par le prochain push.
 
 ## À consigner lors des phases suivantes
 
