@@ -1,4 +1,29 @@
-.env
-.env.*
-**/.env
-**/.env.*
+# Sécurité du déploiement CLI Vercel — le CLI téléverse le répertoire de
+# travail et n'applique PAS .gitignore ; il n'ignore par défaut que
+# .env.local et .env.*.local. Ce fichier interdit explicitement tout fichier
+# d'environnement (valeurs secrètes) et l'outillage d'audit local.
+#
+# Voir : https://vercel.com/docs/deployments/vercel-ignore
+
+# Fichiers d'environnement (valeurs secrètes — jamais téléversées)
+.env*
+
+# Outils d'audit locaux (peuvent contenir des jetons)
+_audit.js
+audit-db.js
+pwbrowser.js
+
+# Exports de base de données et journaux locaux (données/projets sensibles)
+remote_data_backup.sql
+remote_schema_backup.sql
+*.log
+build.log
+who.log
+
+# Répertoires et fichiers locaux non nécessaires au build
+.omo/
+.hermes/
+.agents/
+.vscode/
+install-windows.ps1
+netlify.toml
