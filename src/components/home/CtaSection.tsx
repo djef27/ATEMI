@@ -1,39 +1,25 @@
 import Link from 'next/link';
-import Image from 'next/image';
-import { ScrollReveal } from './ScrollReveal';
+import { ArrowRight } from 'lucide-react';
 
 export default function CtaSection() {
   return (
-    <section className="py-16 sm:py-20 bg-[#FAFAF8]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <ScrollReveal>
-          <div className="relative bg-[#1A1919] rounded-2xl p-8 sm:p-12 lg:p-16 text-center overflow-hidden">
-            {/* Background image with overlay */}
-            <Image
-              src="https://images.unsplash.com/photo-1757140448494-ad45016d456a?w=1200&h=600&fit=crop&q=80"
-              alt=""
-              fill
-              className="object-cover opacity-15"
-              sizes="100vw"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#1A1919]/70 via-[#1A1919]/90 to-[#1A1919]" />
-
-            <div className="relative z-10">
-              <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white mb-4">
-                Prêt à commander ?
-              </h2>
-              <p className="text-gray-300 mb-8 max-w-lg mx-auto">
-                Parcourez le catalogue.
-              </p>
-              <Link
-                href="/products"
-                className="inline-block px-8 py-4 rounded-xl bg-white text-[#1A1919] font-semibold hover:bg-gray-100 transition-[background-color,box-shadow,transform] duration-300 motion-reduce:transition-none hover:shadow-lg hover:scale-[1.02]"
-              >
-                Voir le catalogue
-              </Link>
-            </div>
-          </div>
-        </ScrollReveal>
+    <section className="bg-atemi-ivory px-4 pb-16 sm:px-6 sm:pb-20">
+      <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-atemi-xl border border-atemi-sand bg-white p-6 sm:flex-row sm:items-center sm:p-9">
+        <div>
+          <h2 className="font-atemiDisplay text-xl font-semibold text-atemi-charcoal sm:text-2xl">
+            Une idée en tête ?
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-atemi-muted">
+            Retrouvez les produits proposés dans le catalogue.
+          </p>
+        </div>
+        <Link
+          href="/products"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-atemi-pill bg-atemi-forest px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest focus-visible:ring-offset-2"
+        >
+          Voir le catalogue
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
       </div>
     </section>
   );

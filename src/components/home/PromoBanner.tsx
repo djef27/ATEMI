@@ -1,37 +1,29 @@
 import Link from 'next/link';
-import Image from 'next/image';
+import { ArrowUpRight } from 'lucide-react';
 import { ScrollReveal } from './ScrollReveal';
 
 export default function PromoBanner() {
   return (
-    <section className="py-16 sm:py-20 bg-[#FAFAF8]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+    <section className="bg-atemi-ivory py-12 sm:py-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <ScrollReveal>
-          <div className="relative rounded-2xl overflow-hidden bg-[#1A1919] min-h-[400px] flex items-center">
-            <Image
-              src="https://images.unsplash.com/photo-1774380479597-5e659025a777?w=1400&h=500&fit=crop&q=80"
-              alt="Collection spéciale Atémi — Mode africaine contemporaine"
-              fill
-              className="object-cover opacity-40"
-              sizes="100vw"
-            />
-            {/* Gradient overlay for text readability */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#1A1919]/80 via-[#1A1919]/40 to-transparent" />
-            <div className="relative z-10 p-8 sm:p-12 lg:p-16 max-w-2xl">
-              <p className="tagline text-primary-400 mb-3">Édition spéciale</p>
-              <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white mb-4 leading-tight">
-                Nouvelle collection
-                <br />
-                disponible
+          <div className="relative isolate overflow-hidden rounded-[2rem] bg-atemi-charcoal px-6 py-10 text-atemi-ivory sm:px-10 sm:py-14 lg:px-16">
+            <div aria-hidden="true" className="absolute -right-16 -top-24 size-80 rounded-full border border-atemi-terracotta/40" />
+            <div aria-hidden="true" className="absolute right-16 top-0 h-full w-px rotate-12 bg-atemi-ivory/10" />
+            <div className="relative max-w-2xl">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-atemi-terracotta">Au fil des découvertes</p>
+              <h2 className="font-atemiDisplay text-3xl font-semibold leading-tight sm:text-4xl">
+                Votre prochain coup de cœur est peut-être ici.
               </h2>
-              <p className="text-gray-300 mb-8 max-w-md">
-                Mode, beauté et accessoires sélectionnés par nos vendeurs.
+              <p className="mt-4 max-w-xl leading-7 text-atemi-ivory/75">
+                Parcourez les créations proposées par les vendeurs et consultez les informations de chaque produit.
               </p>
               <Link
                 href="/products"
-                className="inline-block px-8 py-4 rounded-xl bg-white text-[#1A1919] font-semibold hover:bg-gray-100 transition-[background-color,box-shadow,transform] duration-300 motion-reduce:transition-none hover:shadow-lg hover:scale-[1.02]"
+                className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-atemi-pill bg-atemi-terracotta px-6 py-3 text-sm font-semibold text-atemi-charcoal transition-colors hover:bg-atemi-terracotta-text hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-ivory focus-visible:ring-offset-2 focus-visible:ring-offset-atemi-charcoal"
               >
-                Explorer maintenant
+                Parcourir le catalogue
+                <ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
