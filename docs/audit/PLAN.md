@@ -155,6 +155,15 @@ Chaque correctif ci-dessous a d’abord été couvert par un test échouant, pui
 - Livré : jetons sage (dont `#D2DDBF` relevé sur la capture), Fraunces (SIL OFL), hero accueil / sections / hero catalogue / fiche produit ; test `velvety-fusion.test.ts` (rouge observé puis 13/13), docs `DESIGN-SYSTEM.md` et `CREDITS.md` alignées.
 - Reste sous réserve d’accord : extension aux espaces compte/vendeur/admin/checkout, validation visuelle en navigateur.
 
+## Hors audit — Push GitHub et déploiement preview Vercel (2026-12-03)
+
+- Demandé explicitement par le propriétaire : pousser la branche puis déployer sur **son** compte Vercel.
+- Livré : branche `audit/hardening-refactor` poussée sur `github.com/djef27/ATEMI` ; projet Vercel `atemi1/ecommerce-boutique` lié au dépôt (build auto au push) ; variables de `.env.production` téléversées sur `preview` **et** `production` (valeurs jamais affichées) ; `.vercelignore` durci ; protection SSO des previews désactivée **avec accord du propriétaire**.
+- Correctifs de chemin committés (clone propre) : `607bcad` (modules non suivis), `aeaec42` (images Unsplash incompatibles loader/CSP), `ef73c39` + `21e04d5` (SVG non suivis → 404).
+- Résultat : preview **READY** sur `21e04d5` — `https://ecommerce-boutique-aye01auyk-atemi1.vercel.app` (+ alias `ecommerce-boutique-git-audit-hardening-refactor-atemi1.vercel.app`), rendu Velvety vérifié en navigateur, zéro erreur applicative console, tous les assets en 200.
+- Détails et commandes : `CHANGELOG.md` entrée « 2026-12-03 ».
+- Reste sous réserve d’accord : mise en production (`vercel --prod`), domaine DNS, migrations/RLS, rotation `service_role`.
+
 ## Actions nécessitant ton autorisation (récapitulatif)
 
 1. Application de toute migration touchant RLS, privilèges RPC, fonctions financières ou données existantes (DB-001 à DB-007, AUTH-001, PAY-003, `20261201090000_biz005_create_order_distinct_vendors`, `20261201100000_ux35_product_sales_counts`).
