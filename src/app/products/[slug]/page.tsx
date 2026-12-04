@@ -246,6 +246,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               src={primaryImageUrl}
               alt={images[0]?.alt_text || (images.length > 0 ? productName : '')}
               fill
+              unoptimized={primaryImageUrl.toLowerCase().endsWith('.svg')}
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover"
               priority

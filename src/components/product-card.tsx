@@ -24,6 +24,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             src={resolvedImage}
             alt=""
             fill
+            unoptimized={resolvedImage.toLowerCase().endsWith('.svg')}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className="object-cover transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none"
           />

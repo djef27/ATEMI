@@ -5,6 +5,8 @@ import type { HomeProduct } from '@/lib/supabase/queries';
 import { formatPrice } from '@/lib/utils';
 
 export default function HeroSection({ featuredProduct }: { featuredProduct?: HomeProduct }) {
+  const featuredImageUrl = featuredProduct?.image_url || '/images/placeholders/product.svg';
+
   return (
     <section className="relative isolate overflow-hidden bg-atemi-ivory">
       <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-full w-[42%] bg-atemi-sand/35" />
@@ -43,9 +45,10 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
         <figure className="relative mx-auto w-full max-w-[520px] lg:ml-auto">
           <div className="relative aspect-[4/5] overflow-hidden bg-atemi-sand">
             <Image
-              src={featuredProduct?.image_url || '/images/placeholders/product.svg'}
+              src={featuredImageUrl}
               alt={featuredProduct ? featuredProduct.name : ''}
               fill
+              unoptimized={featuredImageUrl.toLowerCase().endsWith('.svg')}
               priority
               sizes="(max-width: 1024px) 90vw, 42vw"
               className="object-cover"

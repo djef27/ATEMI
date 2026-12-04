@@ -14,6 +14,7 @@ interface CartItemRowProps {
 export default function CartItemRow({ item }: CartItemRowProps) {
   const { updateQuantity, removeItem } = useCart();
   const productHref = `/products/${item.slug}`;
+  const imageSrc = item.image || '/images/placeholders/product.svg';
 
   return (
     <article className="flex flex-col gap-5 p-4 sm:flex-row sm:gap-7 sm:p-6">
@@ -23,9 +24,10 @@ export default function CartItemRow({ item }: CartItemRowProps) {
         aria-label={`Voir ${item.name}`}
       >
         <Image
-          src={item.image || '/images/placeholders/product.svg'}
+          src={imageSrc}
           alt={item.name}
           fill
+          unoptimized={imageSrc.toLowerCase().endsWith('.svg')}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 160px, 208px"
           className="object-cover"
         />

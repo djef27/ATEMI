@@ -18,6 +18,7 @@ export default function ProductImage({ src, alt, sizes = DEFAULT_SIZES, classNam
       src={resolvedSrc}
       alt={alt}
       fill
+      unoptimized={resolvedSrc.toLowerCase().endsWith('.svg')}
       sizes={sizes}
       className={`object-cover ${className}`}
     />

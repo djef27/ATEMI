@@ -173,6 +173,7 @@ function PaiementForm() {
             (receipt.status === 'paid' || receipt.status === 'confirmed') &&
             (receipt.amounts?.paid ?? 0) > 0
           ) {
+            clearCart();
             window.location.href = `/recu?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}`;
             return;
           }
@@ -242,7 +243,6 @@ function PaiementForm() {
         }
 
         if (result.provider === 'kkiapay') {
-          clearCart();
           setKkiapayInit(result);
           const transactionId = result.transaction_id ||
             sessionStorage.getItem(`kkiapay:${orderNumber}`);
@@ -262,7 +262,6 @@ function PaiementForm() {
         }
 
         if (result.payment_url) {
-          clearCart();
           setPaymentState('redirecting');
           window.location.href = result.payment_url;
           return;
@@ -288,6 +287,7 @@ function PaiementForm() {
           setPaymentState('pending_confirmation');
           return;
         }
+        clearCart();
         sessionStorage.removeItem(`kkiapay:${orderNumber}`);
         window.location.href = `/recu?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}`;
       })
@@ -295,7 +295,7 @@ function PaiementForm() {
         setError(verificationError instanceof Error ? verificationError.message : 'La vérification du paiement a échoué.');
         setPaymentState('error');
       });
-  }, [orderNumber, pendingKkiapayTransactionId, trackingToken]);
+  }, [clearCart, orderNumber, pendingKkiapayTransactionId, trackingToken]);
 
   useEffect(() => {
     if (!kkiapayInit || !kkiapayScriptReady || successListenerRef.current) return;
@@ -323,6 +323,7 @@ function PaiementForm() {
             setPaymentState('pending_confirmation');
             return;
           }
+          clearCart();
           sessionStorage.removeItem(`kkiapay:${orderNumber}`);
           window.location.href = `/recu?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}`;
         })
@@ -332,7 +333,7 @@ function PaiementForm() {
         });
     });
     successListenerRef.current = true;
-  }, [kkiapayInit, kkiapayScriptReady, orderNumber, trackingToken]);
+  }, [clearCart, kkiapayInit, kkiapayScriptReady, orderNumber, trackingToken]);
 
   if (paymentState === 'loading' || paymentState === 'redirecting' || paymentState === 'verifying') {
     return (
@@ -486,8 +487,8 @@ function PaiementForm() {
           Paiement reçu, confirmation en cours
         </h1>
         <p className="text-gray-600 mb-8">
-          Votre paiement a été accepté. La confirmation finale et le reçu
-          seront disponibles après confirmation par le fournisseur.
+          Le prestataire a accepté la demande, mais la vérification finale est toujours en cours.
+          Le reçu sera disponible une fois le paiement confirmé.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link
@@ -495,12 +496,6 @@ function PaiementForm() {
             className="px-6 py-3 rounded-lg border border-primary-200 text-gray-700 font-medium hover:bg-[#FAFAF8] transition-colors"
           >
             Reprendre le paiement
-          </Link>
-          <Link
-            href={`/recu?order=${orderNumber}&token=${trackingToken}`}
-            className="px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800 transition-colors"
-          >
-            Ouvrir le reçu
           </Link>
           <Link
             href={`/suivi?order=${orderNumber}&token=${trackingToken}`}

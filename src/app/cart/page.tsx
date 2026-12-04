@@ -170,7 +170,7 @@ export default function CartPage() {
                 <span className="text-right text-atemi-muted">Calculés à l’étape suivante</span>
               </div>
               <div className="flex justify-between gap-4 border-t border-atemi-sand pt-4">
-                <span className="font-semibold text-atemi-charcoal">Total à payer intégralement</span>
+                <span className="font-semibold text-atemi-charcoal">Sous-total produits (hors livraison)</span>
                 <span className="text-lg font-bold text-atemi-charcoal">{formatPrice(subtotal)}</span>
               </div>
             </div>

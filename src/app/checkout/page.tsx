@@ -99,7 +99,7 @@ function generateIdempotencyToken(): string {
 }
 
 export default function CheckoutPage() {
-  const { items, getSubtotal, getVendorId } = useCart();
+  const { items, getVendorId } = useCart();
   const { user, profile } = useAuth();
   const router = useRouter();
   const countryCatalog = useGeographyCountries();
@@ -151,7 +151,10 @@ export default function CheckoutPage() {
   // BIZ-002: devis serveur autoritatif. Le panier n'est qu'une photographie ;
   // les prix affichés et le montant à payer viennent de /api/cart/quote.
   const [quote, setQuote] = useState<CartQuoteData | null>(null);
+  const [quoteSignature, setQuoteSignature] = useState('');
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(items.length > 0);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const errorRef = useRef<HTMLDivElement>(null);
 
   // Idempotency: reuse the SAME key for a given order payload so that a
@@ -190,7 +193,6 @@ export default function CheckoutPage() {
     idempotencyTokenRef.current = generateIdempotencyToken();
   }, [orderSignature]);
 
-  const localSubtotal = getSubtotal();
   const vendorId = getVendorId();
   const countryGroups = useMemo(
     () => groupCountriesByContinent(countryCatalog.data.filter((item) => {
@@ -461,33 +463,38 @@ export default function CheckoutPage() {
     return () => controller.abort();
   }, [items, stockCheckRetry]);
 
+  const quoteRequestBody = useMemo(() => ({
+    items: items.map((item) => ({ product_id: item.product_id, quantity: item.quantity })),
+    delivery_required: deliveryRequired,
+    delivery_zone_id: deliveryZoneId,
+    country,
+    city: city.trim() || null,
+  }), [items, deliveryRequired, deliveryZoneId, country, city]);
+  const quoteRequestSignature = JSON.stringify(quoteRequestBody);
+
   // BIZ-002 / PAY-007 : on ne fait jamais confiance aux prix du panier client.
   // Seuls les identifiants et les quantités sont envoyés ; le serveur relit
   // les prix produits et les frais de livraison dans la base.
   useEffect(() => {
     if (items.length === 0) {
       setQuote(null);
+      setQuoteSignature('');
       setQuoteError(null);
+      setQuoteLoading(false);
       return;
     }
 
     const controller = new AbortController();
     setQuote(null);
     setQuoteError(null);
-    const requestBody = {
-      items: items.map((item) => ({ product_id: item.product_id, quantity: item.quantity })),
-      delivery_required: deliveryRequired,
-      delivery_zone_id: deliveryZoneId,
-      country,
-      city: city.trim() || null,
-    };
+    setQuoteLoading(true);
 
     void (async () => {
       try {
         const response = await fetch('/api/cart/quote', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestBody),
+          body: JSON.stringify(quoteRequestBody),
           signal: controller.signal,
         });
         const result = await readApiJson<{ success: boolean; data: CartQuoteData }>(
@@ -497,35 +504,32 @@ export default function CheckoutPage() {
         if (!result.data || typeof result.data.total !== 'number' || !Array.isArray(result.data.items)) {
           throw new Error('La réponse du devis est invalide.');
         }
-        if (!controller.signal.aborted) setQuote(result.data);
+        if (!controller.signal.aborted) {
+          setQuote(result.data);
+          setQuoteSignature(quoteRequestSignature);
+        }
       } catch (quoteFetchError) {
         if ((quoteFetchError as { name?: string }).name !== 'AbortError' && !controller.signal.aborted) {
-          // Couche de rafraîchissement : la création de commande recalcule déjà
-          // les prix côté serveur. Un devis indisponible n'empêche donc pas la
-          // commande, mais il est signalé et le résumé reste local.
           setQuoteError(
             quoteFetchError instanceof Error ? quoteFetchError.message : 'Devis indisponible.'
           );
         }
+      } finally {
+        if (!controller.signal.aborted) setQuoteLoading(false);
       }
     })();
 
     return () => controller.abort();
-  }, [items, deliveryRequired, deliveryZoneId, country, city]);
+  }, [items.length, quoteRequestBody, quoteRequestSignature, quoteRetry]);
 
+  const currentQuote = quoteSignature === quoteRequestSignature ? quote : null;
   const selectedZone = currentDeliveryZones.find((z) => z.id === deliveryZoneId);
-  const subtotal = quote?.subtotal ?? localSubtotal;
-  const deliveryFee = quote
-    ? quote.delivery_fee
-    : deliveryRequired
-      ? selectedZone?.fee || 0
-      : 0;
-  const totalToPay = quote ? quote.total : subtotal + deliveryFee;
-  const deliveryLabel = quote?.delivery?.zone_name || selectedZone?.name;
+  const deliveryFee = currentQuote?.delivery_fee ?? 0;
+  const deliveryLabel = currentQuote?.delivery?.zone_name || selectedZone?.name;
   const quoteLineByProductId = new Map(
-    (quote?.items || []).map((line) => [line.product_id, line])
+    (currentQuote?.items || []).map((line) => [line.product_id, line])
   );
-  const priceChanged = Boolean(quote && quote.items.some((line) => {
+  const priceChanged = Boolean(currentQuote && currentQuote.items.some((line) => {
     const localItem = items.find((item) => item.product_id === line.product_id);
     return localItem && localItem.selling_price !== line.unit_price;
   }));
@@ -677,9 +681,14 @@ export default function CheckoutPage() {
     if (deliveryRequired && currentDeliveryZonesError) { setError(currentDeliveryZonesError); return; }
     if (deliveryRequired && currentDeliveryZones.length > 0 && !deliveryZoneId) { setError('Veuillez sélectionner une zone de livraison'); return; }
     if (deliveryRequired && city.trim() && currentDeliveryZones.length === 0 && !deliveryZoneId) { setError('Aucune zone de livraison disponible pour cette ville. Modifiez la ville ou choisissez le retrait.'); return; }
+    if (quoteLoading) { setError('Calcul du montant en cours. Veuillez patienter.'); return; }
+    if (!currentQuote) {
+      setError('Le montant exact n’a pas pu être vérifié. Réessayez le calcul avant de passer commande.');
+      return;
+    }
     if (stockCheckLoading) { setError('Vérification du stock en cours. Veuillez patienter.'); return; }
     if (stockCheckError) { setError(stockCheckError); return; }
-    if (quote?.stock_changed || stockIssues.length > 0) {
+    if (currentQuote.stock_changed || stockIssues.length > 0) {
       setError('Les stocks ont changé. Modifiez votre panier avant de poursuivre.');
       return;
     }
@@ -839,18 +848,18 @@ export default function CheckoutPage() {
         )}
 
         {/* BIZ-003: le devis serveur compare le stock réel au snapshot du panier. */}
-        {quote?.stock_changed && (
+        {currentQuote?.stock_changed && (
           <div role="alert" className="mb-4 rounded-atemi-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
             <div className="mb-2 flex items-center gap-2 font-medium">
               <AlertTriangle className="size-4" aria-hidden="true" />
               Les stocks ont changé depuis l’ajout au panier
             </div>
-            {quote.stock_issues.map((issue) => (
+            {currentQuote.stock_issues.map((issue) => (
               <p key={issue.product_id}>
                 {issue.name} — demandé: {issue.requested}, disponible: {issue.available}
               </p>
             ))}
-            {quote.warnings.map((warning, index) => (
+            {currentQuote.warnings.map((warning, index) => (
               <p key={`${warning}-${index}`}>{warning}</p>
             ))}
             <p className="mt-2">Modifiez votre panier avant de poursuivre.</p>
@@ -866,7 +875,7 @@ export default function CheckoutPage() {
             </div>
             <p>Le prix de vos articles a changé. Le résumé et le montant à payer ont été recalculés à partir du devis serveur.</p>
             <ul className="mt-2 space-y-1">
-              {quote?.items.map((line) => {
+              {currentQuote?.items.map((line) => {
                 const localItem = items.find((item) => item.product_id === line.product_id);
                 if (!localItem || localItem.selling_price === line.unit_price) return null;
                 return (
@@ -880,9 +889,19 @@ export default function CheckoutPage() {
         )}
 
         {quoteError && (
-          <p role="status" className="mb-4 rounded-atemi-lg border border-atemi-sand bg-white p-4 text-sm text-atemi-muted">
-            {quoteError}
-          </p>
+          <div role="alert" className="mb-4 rounded-atemi-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            <p>{quoteError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setQuoteRetry((attempt) => attempt + 1);
+              }}
+              className="mt-2 font-semibold underline underline-offset-2"
+            >
+              Réessayer le calcul
+            </button>
+          </div>
         )}
 
         {error && (
@@ -1269,26 +1288,35 @@ export default function CheckoutPage() {
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-atemi-terracotta-text">Votre sélection</p>
               <h2 className="mb-6 mt-1 font-atemiDisplay text-xl font-semibold text-atemi-charcoal">Résumé de la commande</h2>
               <div className="mb-6 max-h-[34rem] space-y-4 overflow-y-auto pr-1 text-sm">
-                {items.map((item) => (
-                  <div key={item.product_id} className="flex items-center gap-3">
-                    <div className="relative block size-12 shrink-0 overflow-hidden rounded-atemi-md border border-atemi-sand/70 bg-atemi-ivory sm:size-14">
-                      <Image
-                        src={item.image || '/images/placeholders/product.svg'}
-                        alt=""
-                        fill
-                        sizes="(max-width: 640px) 48px, 56px"
-                        className="object-cover"
-                      />
+                {items.map((item) => {
+                  const lineTotal = quoteLineByProductId.get(item.product_id)?.line_total;
+                  const imageSrc = item.image || '/images/placeholders/product.svg';
+                  return (
+                    <div key={item.product_id} className="flex items-center gap-3">
+                      <div className="relative block size-12 shrink-0 overflow-hidden rounded-atemi-md border border-atemi-sand/70 bg-atemi-ivory sm:size-14">
+                        <Image
+                          src={imageSrc}
+                          alt=""
+                          fill
+                          unoptimized={imageSrc.toLowerCase().endsWith('.svg')}
+                          sizes="(max-width: 640px) 48px, 56px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <span className="min-w-0 flex-1 text-atemi-muted">{item.name} × {item.quantity}</span>
+                      <span className="shrink-0 font-medium text-atemi-charcoal">
+                        {typeof lineTotal === 'number'
+                          ? formatPrice(lineTotal)
+                          : quoteLoading ? 'Calcul…' : '—'}
+                      </span>
                     </div>
-                    <span className="min-w-0 flex-1 text-atemi-muted">{item.name} × {item.quantity}</span>
-                    <span className="shrink-0 font-medium text-atemi-charcoal">
-                      {formatPrice((quoteLineByProductId.get(item.product_id)?.unit_price ?? item.selling_price) * item.quantity)}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
                 <div className="flex justify-between border-t border-atemi-sand/70 pt-4">
                   <span className="text-atemi-muted">Sous-total</span>
-                  <span className="font-medium text-atemi-charcoal">{formatPrice(subtotal)}</span>
+                  <span className="font-medium text-atemi-charcoal">
+                    {currentQuote ? formatPrice(currentQuote.subtotal) : quoteLoading ? 'Calcul…' : '—'}
+                  </span>
                 </div>
                 {deliveryRequired && deliveryFee > 0 && (
                   <div className="flex justify-between text-atemi-muted">
@@ -1298,16 +1326,18 @@ export default function CheckoutPage() {
                 )}
                 <div className="flex justify-between border-t border-atemi-sand/70 pt-4 text-atemi-charcoal">
                   <span className="font-semibold">Total à payer intégralement</span>
-                  <span className="font-bold text-lg">{formatPrice(totalToPay)}</span>
+                  <span className="font-bold text-lg">
+                    {currentQuote ? formatPrice(currentQuote.total) : quoteLoading ? 'Calcul…' : '—'}
+                  </span>
                 </div>
               </div>
 
-              <button type="submit" disabled={loading || stockCheckLoading || Boolean(stockCheckError) || stockIssues.length > 0 || Boolean(quote?.stock_changed) || paymentMethodsLoading || Boolean(currentDeliveryZonesLoading)}
+              <button type="submit" disabled={loading || quoteLoading || !currentQuote || stockCheckLoading || Boolean(stockCheckError) || stockIssues.length > 0 || Boolean(currentQuote?.stock_changed) || paymentMethodsLoading || Boolean(currentDeliveryZonesLoading)}
                 className="flex w-full items-center justify-center gap-2 rounded-atemi-pill bg-atemi-charcoal px-5 py-3.5 font-semibold text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 focus-visible:ring-offset-2 focus-visible:ring-offset-atemi-ivory disabled:cursor-not-allowed disabled:opacity-50">
                 {loading ? (
                   <span role="status" aria-live="polite" className="flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />Redirection vers le paiement…</span>
                 ) : (
-                  `Payer intégralement ${formatPrice(totalToPay)}`
+                  `Payer intégralement ${currentQuote ? formatPrice(currentQuote.total) : '—'}`
                 )}
               </button>
 

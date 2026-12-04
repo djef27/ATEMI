@@ -4,6 +4,7 @@ import CheckoutPage from '../page';
 
 const mockReplace = jest.fn();
 const mockFetch = jest.fn();
+let quoteUnavailable = false;
 const jsonResponse = (data: unknown) => ({
   ok: true,
   status: 200,
@@ -47,6 +48,7 @@ jest.mock('@/contexts/auth-context', () => ({
 describe('checkout form', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    quoteUnavailable = false;
     Object.defineProperty(globalThis, 'fetch', {
       configurable: true,
       value: mockFetch.mockImplementation((input: RequestInfo | URL) => {
@@ -115,6 +117,14 @@ describe('checkout form', () => {
             }));
         }
         if (url === '/api/cart/quote') {
+          if (quoteUnavailable) {
+            return Promise.resolve({
+              ok: false,
+              status: 503,
+              headers: { get: () => 'application/json' },
+              json: async () => ({ success: false, error: 'Devis indisponible.' }),
+            });
+          }
           return Promise.resolve(jsonResponse({
             success: true,
             data: {
@@ -201,6 +211,26 @@ describe('checkout form', () => {
       customer_phone: '+229 01 02 03 04',
       delivery_required: false,
     });
+  });
+
+  it('does not create an order when the authoritative server quote is unavailable', async () => {
+    quoteUnavailable = true;
+    const { container } = render(<CheckoutPage />);
+    fireEvent.click(screen.getByLabelText('Retrait'));
+    await screen.findByRole('radio', { name: 'Test paiement' });
+    await screen.findByText('Devis indisponible.');
+
+    fireEvent.change(screen.getByLabelText('Nom complet *'), {
+      target: { value: 'Jean-Baptiste Dupont' },
+    });
+    fireEvent.change(container.querySelector('#phone')!, { target: { value: '01020304' } });
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(await screen.findByText(
+      'Le montant exact n’a pas pu être vérifié. Réessayez le calcul avant de passer commande.'
+    )).toBeInTheDocument();
+    expect(mockFetch.mock.calls.some(([url]) => url === '/api/orders')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Réessayer le calcul' })).toBeInTheDocument();
   });
 
   it('shows only the selected country’s cities and does not imply Togo or Ghana delivery is configured', async () => {

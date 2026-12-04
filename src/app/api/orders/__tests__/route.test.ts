@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/orders/route';
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { checkIdempotencyKey, storeIdempotencyResponse } from '@/lib/idempotency';
+import { checkIdempotencyKey, releaseIdempotencyKey, storeIdempotencyResponse } from '@/lib/idempotency';
 
 jest.mock('@/lib/supabase/server', () => ({
   createAdminSupabaseClient: jest.fn(),
@@ -33,6 +33,7 @@ jest.mock('@/lib/idempotency', () => ({
   generateRequestHash: jest.fn(() => 'request-hash'),
   getIdempotencyKey: jest.fn(() => 'order-idempotency-key'),
   storeIdempotencyResponse: jest.fn(),
+  releaseIdempotencyKey: jest.fn(),
 }));
 
 jest.mock('@/lib/email', () => ({
@@ -98,6 +99,7 @@ describe('POST /api/orders', () => {
       existingResponse: null,
     });
     (storeIdempotencyResponse as jest.Mock).mockResolvedValue(undefined);
+    (releaseIdempotencyKey as jest.Mock).mockResolvedValue(undefined);
   });
 
   it('creates the order when the selected city matches even if the generated SQL city index is stale', async () => {
@@ -318,6 +320,33 @@ describe('POST /api/orders', () => {
       p_delivery_zone_id: zoneId,
       p_delivery_city: 'Cotonou',
     }));
+  });
+
+  it('releases the idempotency reservation when PostgREST confirms the order RPC is missing', async () => {
+    const rpc = mockSuccessfulOrderCreation();
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'PGRST202', message: 'Could not find the function in the schema cache' },
+    });
+
+    const response = await POST(createRequest(validPayload));
+
+    expect(response.status).toBe(503);
+    expect(releaseIdempotencyKey).toHaveBeenCalledWith('order-idempotency-key');
+    expect(storeIdempotencyResponse).not.toHaveBeenCalled();
+  });
+
+  it('keeps the idempotency reservation for order RPC errors with an ambiguous outcome', async () => {
+    const rpc = mockSuccessfulOrderCreation();
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'XX000', message: 'Unknown database error' },
+    });
+
+    const response = await POST(createRequest(validPayload));
+
+    expect(response.status).toBe(500);
+    expect(releaseIdempotencyKey).not.toHaveBeenCalled();
   });
 
   it.each([
