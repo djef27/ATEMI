@@ -14,44 +14,44 @@ export default function ProductCard({ product }: ProductCardProps) {
   const resolvedImage = imageUrl || GENERIC_PRODUCT_IMAGE;
 
   return (
-    <article className="group relative overflow-hidden rounded-atemi-lg border border-atemi-sand bg-white shadow-atemi-card transition-shadow duration-atemi-base hover:shadow-atemi-overlay motion-reduce:transition-none">
+    <article className="group relative min-w-0">
       <Link
         href={`/products/${product.slug}`}
         className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-atemi-forest"
       >
-        <div className="relative aspect-[3/4] overflow-hidden bg-atemi-sand">
+        <div className="relative mb-3 aspect-[4/5] overflow-hidden bg-atemi-sand">
           <Image
             src={resolvedImage}
             alt=""
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            className="object-cover transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none"
           />
           {product.stock <= 0 && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50">
-              <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-900">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-atemi-charcoal/25">
+              <span className="bg-atemi-ivory px-3 py-1.5 text-xs font-medium text-atemi-charcoal">
                 Rupture de stock
               </span>
             </div>
           )}
         </div>
 
-        <div className="p-4">
+        <div className="px-0.5 pb-2">
           {product.category && (
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-atemi-muted">
+            <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.16em] text-atemi-muted">
               {product.category.name}
             </p>
           )}
           {product.vendor_name && (
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-atemi-terracotta-text">
+            <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.16em] text-atemi-terracotta-text">
               {product.vendor_name}
             </p>
           )}
-          <h3 className="line-clamp-2 font-atemiDisplay text-sm font-semibold text-atemi-charcoal transition-colors group-hover:text-atemi-terracotta-text sm:text-base">
+          <h3 className="line-clamp-2 font-atemiSerif text-base font-medium text-atemi-charcoal transition-colors group-hover:text-atemi-terracotta-text sm:text-lg">
             {product.name}
           </h3>
-          <div className="mt-2">
-            <span className="text-base font-bold text-atemi-charcoal sm:text-lg">
+          <div className="mt-1.5">
+            <span className="text-sm font-semibold text-atemi-charcoal sm:text-base">
               {formatPrice(product.selling_price)}
             </span>
           </div>

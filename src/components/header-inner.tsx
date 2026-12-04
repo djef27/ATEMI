@@ -172,7 +172,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className={`flex items-center justify-between ${isCheckout ? 'h-14 sm:h-16' : 'h-16 sm:h-20'}`}>
             <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Atémi — accueil">
-              <span className="font-atemiDisplay text-2xl font-bold tracking-tight text-atemi-charcoal sm:text-3xl">
+              <span className="font-atemiSerif text-2xl font-medium tracking-tight text-atemi-charcoal sm:text-3xl">
                 Atémi
               </span>
               <span aria-hidden="true" className="mt-1 size-1.5 rounded-full bg-atemi-terracotta" />

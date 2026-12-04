@@ -4,6 +4,7 @@ import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import CategoryCard from '@/components/home/CategoryCard';
 import HeroSection from '@/components/home/HeroSection';
 import ProductGrid from '@/components/home/ProductGrid';
+import CatalogHero from '@/components/catalog-hero';
 import { CATEGORY_IMAGE_SLUGS, GENERIC_CATEGORY_IMAGE, getCategoryImage } from '@/lib/category-imagery';
 import type { HomeProduct } from '@/lib/supabase/queries';
 
@@ -61,6 +62,31 @@ describe('UX-23 — alt porteurs de sens', () => {
     const { container } = render(<HeroSection />);
     const image = container.querySelector('img');
     expect(image).toHaveAttribute('alt', '');
+  });
+
+  it('adapte le hero du catalogue avec une photo produit existante', () => {
+    render(
+      <CatalogHero
+        featuredProduct={{
+          name: 'Sac en tissu',
+          slug: 'sac-en-tissu',
+          selling_price: 15000,
+          image_url: '/images/product-a.png',
+        }}
+      />
+    );
+
+    expect(screen.getByRole('img', { name: 'Sac en tissu' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Découvrir Sac en tissu' })).toHaveAttribute(
+      'href',
+      '/products/sac-en-tissu'
+    );
+  });
+
+  it('garde le hero d’accueil clair et éditorial', () => {
+    const { container } = render(<HeroSection featuredProduct={product} />);
+    expect(container.querySelector('section')).toHaveClass('bg-atemi-ivory');
+    expect(container.querySelector('section')).not.toHaveClass('bg-atemi-forest');
   });
 });
 

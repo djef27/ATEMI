@@ -125,19 +125,22 @@ describe('Fusion — typographie éditoriale ouverte', () => {
   });
 });
 
-describe('Fusion — application aux pages clés', () => {
-  it('l’accueil utilise la serif éditoriale et un accent sage', () => {
+describe('Référence éditoriale — application aux pages clés', () => {
+  it('l’accueil utilise une base claire, une serif et des accents limités', () => {
     const hero = read('src/components/home/HeroSection.tsx');
     expect(hero).toMatch(/font-atemiSerif/);
-    expect(hero).toMatch(/atemi-sage/);
+    expect(hero).toMatch(/bg-atemi-ivory/);
+    expect(hero).toMatch(/text-atemi-terracotta-text/);
+    expect(hero).not.toMatch(/bg-atemi-forest text-atemi-ivory/);
 
     const sectionHeader = read('src/components/home/SectionHeader.tsx');
     expect(sectionHeader).toMatch(/font-atemiSerif/);
   });
 
-  it('le catalogue hérite de la surface sage et de la serif', () => {
+  it('le catalogue reprend une surface neutre et montre un vrai produit si disponible', () => {
     const catalogHero = read('src/components/catalog-hero.tsx');
-    expect(catalogHero).toMatch(/bg-atemi-sage-surface/);
+    expect(catalogHero).toMatch(/bg-atemi-sand\/30/);
+    expect(catalogHero).toMatch(/featuredProduct\?\.image_url/);
     expect(catalogHero).toMatch(/font-atemiSerif/);
   });
 

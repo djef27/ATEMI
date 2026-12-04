@@ -10,93 +10,112 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <main className="min-h-screen bg-atemi-ivory">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
-        {/* Hero */}
-        <div className="text-center mb-16">
-          <h1 className="mb-4 font-atemiDisplay text-3xl font-bold text-atemi-charcoal sm:text-4xl">
-            À propos d&apos;Atémi
-          </h1>
-          <p className="mx-auto max-w-2xl text-lg text-atemi-muted">
-            La marketplace des talents d&apos;Afrique — marché par marché.
-          </p>
-        </div>
-
-        {/* Mission */}
-        <section className="mb-16">
-          <h2 className="mb-4 font-atemiDisplay text-2xl font-bold text-atemi-charcoal">Notre mission</h2>
-          <div className="prose prose-gray max-w-none">
-            <p className="leading-relaxed text-atemi-muted">
-              Atémi aide les créateurs et vendeurs d&apos;Afrique à se faire découvrir, avec une
-              plateforme simple et fiable.
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-16 lg:py-20">
+        <section className="grid items-end gap-10 border-b border-atemi-sand pb-12 sm:pb-16 lg:grid-cols-[1.2fr_.8fr] lg:gap-16">
+          <div>
+            <p className="mb-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-atemi-terracotta-text">
+              Notre histoire
             </p>
-            <p className="mt-4 leading-relaxed text-atemi-muted">
-              Notre nom vient du fon : &ldquo;Atémi&rdquo; signifie &ldquo;beauté&rdquo;.
+            <h1 className="max-w-3xl font-atemiSerif text-5xl font-medium leading-[0.98] tracking-tight text-atemi-charcoal sm:text-6xl lg:text-7xl">
+              Le beau mérite
+              <span className="block italic text-atemi-terracotta-text">d’être découvert.</span>
+            </h1>
+          </div>
+          <div className="max-w-lg pb-1">
+            <p className="text-lg leading-8 text-atemi-muted">
+              Atémi est une marketplace qui aide les créateurs et vendeurs d&apos;Afrique à faire
+              découvrir leurs produits, simplement.
             </p>
+            <p className="mt-4 text-sm leading-7 text-atemi-muted">
+              Notre nom vient du fon : « Atémi » signifie « beauté ». Le Bénin est notre premier
+              marché, et chaque nouvelle étape se construit avec les vendeurs et les clients.
+            </p>
+            <Link
+              href="/products"
+              className="mt-6 inline-flex min-h-11 items-center rounded-atemi-pill bg-atemi-charcoal px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-atemi-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal focus-visible:ring-offset-2"
+            >
+              Explorer la boutique
+            </Link>
           </div>
         </section>
 
-        {/* Values */}
-        <section className="mb-16">
-          <h2 className="mb-8 font-atemiDisplay text-2xl font-bold text-atemi-charcoal">Nos valeurs</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <section className="grid gap-12 py-12 sm:py-16 lg:grid-cols-[.8fr_1.2fr] lg:gap-20">
+          <div>
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-atemi-terracotta-text">
+              Notre mission
+            </p>
+            <h2 className="font-atemiSerif text-3xl font-medium leading-tight text-atemi-charcoal sm:text-4xl">
+              Une rencontre entre les produits et celles et ceux qui les cherchent.
+            </h2>
+          </div>
+          <div className="grid gap-0 sm:grid-cols-2 sm:gap-x-10">
             {[
               {
-                title: 'Qualité',
-                description: 'Les informations produit sont fournies pour bien choisir.',
+                number: '01',
+                title: 'Des choix éclairés',
+                description: 'Les fiches présentent les informations disponibles pour choisir en connaissance de cause.',
               },
               {
-                title: 'Confiance',
-                description: 'Paiement et livraison précisés avant validation.',
+                number: '02',
+                title: 'La confiance',
+                description: 'Les modalités de paiement et de réception sont précisées avant la validation.',
               },
               {
-                title: 'Accessibilité',
-                description: 'Moyens de paiement et livraison selon les marchés ouverts.',
+                number: '03',
+                title: 'Un accès simple',
+                description: 'Parcourir la boutique et passer commande ne nécessite pas de créer un compte.',
               },
               {
-                title: 'Communauté',
-                description: 'Soutenir les entrepreneurs locaux, marché par marché.',
+                number: '04',
+                title: 'Marché par marché',
+                description: 'Les paiements et options de livraison dépendent du pays et de la zone sélectionnés.',
               },
             ].map((value) => (
-              <div key={value.title} className="rounded-atemi-lg border border-atemi-sand bg-white p-6 shadow-atemi-card">
-                <h3 className="mb-2 font-atemiDisplay font-semibold text-atemi-charcoal">{value.title}</h3>
-                <p className="text-sm text-atemi-muted">{value.description}</p>
-              </div>
+              <article key={value.number} className="border-t border-atemi-sand py-5 sm:py-6">
+                <p className="mb-5 text-xs font-medium tracking-[0.16em] text-atemi-terracotta-text">{value.number}</p>
+                <h3 className="font-atemiSerif text-xl font-medium text-atemi-charcoal">{value.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-atemi-muted">{value.description}</p>
+              </article>
             ))}
           </div>
         </section>
 
-        {/* How it works */}
-        <section className="mb-16">
-          <h2 className="mb-8 font-atemiDisplay text-2xl font-bold text-atemi-charcoal">Comment ça marche</h2>
-          <div className="space-y-6">
+        <section className="grid gap-8 border-t border-atemi-sand py-12 sm:py-16 lg:grid-cols-[.8fr_1.2fr] lg:items-start lg:gap-20">
+          <div>
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-atemi-terracotta-text">
+              Acheter sur Atémi
+            </p>
+            <h2 className="font-atemiSerif text-3xl font-medium text-atemi-charcoal sm:text-4xl">
+              De la découverte à la réception.
+            </h2>
+          </div>
+          <ol className="divide-y divide-atemi-sand border-y border-atemi-sand">
             {[
-              { step: '1', title: 'Choisissez vos produits', description: 'Parcourez le catalogue.' },
-              { step: '2', title: 'Payez le montant total', description: 'Le prix affiché est payé intégralement en ligne.' },
-              { step: '3', title: 'Choisissez une option disponible', description: 'Livraison ou retrait selon le pays et la zone.' },
-              { step: '4', title: 'Suivez la livraison', description: 'La commande est préparée puis livrée.' },
-            ].map((item) => (
-              <div key={item.step} className="flex items-start gap-4">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-atemi-forest font-bold text-white">
-                  {item.step}
-                </div>
+              { title: 'Parcourez le catalogue', description: 'Découvrez les produits proposés par les vendeurs.' },
+              { title: 'Vérifiez les options', description: 'Consultez le prix, les moyens de paiement et les options de réception disponibles.' },
+              { title: 'Suivez votre commande', description: 'Retrouvez les informations de suivi communiquées pour votre commande.' },
+            ].map((item, index) => (
+              <li key={item.title} className="grid gap-2 py-5 sm:grid-cols-[3rem_1fr] sm:gap-4">
+                <span className="font-atemiSerif text-xl text-atemi-terracotta-text">0{index + 1}</span>
                 <div>
-                  <h3 className="mb-1 font-semibold text-atemi-charcoal">{item.title}</h3>
-                  <p className="text-sm text-atemi-muted">{item.description}</p>
+                  <h3 className="font-semibold text-atemi-charcoal">{item.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-atemi-muted">{item.description}</p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
 
-        {/* CTA */}
-        <section className="rounded-atemi-lg bg-atemi-forest p-8 text-center sm:p-12">
-          <h2 className="mb-4 font-atemiDisplay text-2xl font-bold text-atemi-ivory">Prêt à découvrir Atémi ?</h2>
-          <p className="mb-6 text-atemi-ivory/75">Parcourez le catalogue.</p>
+        <section className="flex flex-col items-start justify-between gap-6 bg-atemi-sand/45 p-6 sm:flex-row sm:items-center sm:p-10">
+          <div>
+            <h2 className="font-atemiSerif text-2xl font-medium text-atemi-charcoal sm:text-3xl">À vous de découvrir.</h2>
+            <p className="mt-2 text-sm leading-6 text-atemi-muted">Parcourez les produits et les créations de la boutique.</p>
+          </div>
           <Link
             href="/products"
-            className="inline-flex min-h-11 items-center rounded-atemi-pill bg-atemi-ivory px-8 py-3 font-semibold text-atemi-forest transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-atemi-forest"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-atemi-pill bg-atemi-charcoal px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-atemi-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal focus-visible:ring-offset-2"
           >
-            Voir le catalogue
+            Voir la boutique
           </Link>
         </section>
       </div>

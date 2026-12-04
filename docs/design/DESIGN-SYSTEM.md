@@ -1,6 +1,6 @@
-# Système de design ATEMI — Phase 3
+# Système de design ATEMI — direction éditoriale
 
-Ce système de design est additif. Durant cette phase, ses variables et composants ne sont appliqués ni à la boutique existante ni aux espaces client, vendeur ou administrateur.
+Ce système de design guide la reprise progressive des pages publiques. La référence partagée inspire les compositions éditoriales et la place accordée aux vraies images produit; aucun visuel, texte ou composant de la maquette de référence n’est repris. Les espaces client, vendeur et administrateur gardent leurs interfaces historiques.
 
 ## Fondations de marque
 
@@ -60,4 +60,4 @@ Les composants de base se trouvent dans `src/components/design-system/primitives
 
 La route `/design-system` n’est accessible qu’en développement ; en dehors de cet environnement, elle renvoie une page introuvable. L’aperçu n’utilise aucun produit réel et est signalé comme référence réservée au développement. Les cas limites des primitives et le clavier des onglets sont couverts dans `src/components/design-system/__tests__/`.
 
-Les pages publiques d’accueil, de catalogue, de détail produit et d’information utilisent maintenant les jetons ATEMI. La fusion Velvety (2026-12-02) s’y applique : hero d’accueil et en-têtes de section en Fraunces avec accent sage, hero du catalogue sur `atemi-sage-surface`, titre de fiche produit en Fraunces. Les images produit continuent de provenir de la boutique ; un SVG abstrait local remplace toute photo manquante. Les parcours panier/paiement et les zones compte, vendeur et administration gardent leur logique et leur présentation historique. Aucune API ni logique métier de commande n’a été modifiée.
+L’accueil, le catalogue, les fiches produit et la page À propos adoptent une composition éditoriale, des fonds ivoire/sable, des titres Fraunces et des accents terracotta/sauge limités. Le hero du catalogue utilise un produit réel du résultat courant lorsqu’une photo existe. Les images produit continuent de provenir de la boutique; un SVG abstrait local remplace toute photo manquante. Le panier/paiement et les espaces compte, vendeur et administration gardent leur logique et leur présentation historique. Aucune API ni logique métier de commande n’a été modifiée.

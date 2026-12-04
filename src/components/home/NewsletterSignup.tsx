@@ -38,24 +38,23 @@ export default function NewsletterSignup() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-atemi-forest py-16 sm:py-20">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 size-80 rounded-full border border-atemi-ivory/10" />
+    <section className="relative overflow-hidden border-y border-atemi-sand bg-white py-16 sm:py-20">
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 z-10">
         <ScrollReveal>
           <div className="max-w-xl mx-auto text-center">
-            <div className="mx-auto mb-6 flex size-14 items-center justify-center rounded-atemi-md bg-atemi-ivory/10 text-atemi-terracotta">
+            <div className="mx-auto mb-6 flex size-14 items-center justify-center rounded-full bg-atemi-sand/60 text-atemi-terracotta-text">
               <Mail className="w-6 h-6" />
             </div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-white mb-3">
+            <h2 className="mb-3 font-atemiSerif text-3xl font-medium text-atemi-charcoal sm:text-4xl">
               Restez informé(e)
             </h2>
-            <p className="text-gray-300 mb-8">
+            <p className="mb-8 text-atemi-muted">
               Recevez les actualités et nouveautés d’Atémi par email.
             </p>
 
             {submitted ? (
-              <div role="status" className="flex items-center justify-center gap-2 text-atemi-ivory">
+              <div role="status" className="flex items-center justify-center gap-2 text-atemi-sage-text">
                 <CheckCircle className="w-5 h-5" aria-hidden="true" />
                 <span className="font-medium">Merci ! Inscrit(e).</span>
               </div>
@@ -63,7 +62,7 @@ export default function NewsletterSignup() {
               <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                 <label htmlFor={emailId} className="sr-only">Adresse email</label>
                 {error && (
-                  <p role="alert" className="w-full text-sm text-red-200">{error}</p>
+                  <p role="alert" className="w-full text-sm text-atemi-status-error">{error}</p>
                 )}
                 <div className="flex flex-col sm:flex-row gap-3">
                 <input
@@ -73,12 +72,12 @@ export default function NewsletterSignup() {
                   onChange={(e) => setValue(e.target.value)}
                   placeholder="Votre adresse email"
                   required
-                  className="min-h-12 flex-1 rounded-atemi-pill border border-atemi-ivory/30 bg-white/10 px-5 py-3.5 text-sm text-white placeholder-atemi-ivory/60 transition-colors focus-visible:border-transparent focus-visible:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta"
+                  className="min-h-12 flex-1 rounded-atemi-pill border border-atemi-sand bg-atemi-ivory px-5 py-3.5 text-sm text-atemi-charcoal placeholder-atemi-muted transition-colors focus-visible:border-transparent focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal"
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-atemi-pill bg-atemi-terracotta px-6 py-3.5 text-sm font-semibold text-atemi-charcoal transition-colors hover:bg-atemi-terracotta-text hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-ivory focus-visible:ring-offset-2 focus-visible:ring-offset-atemi-forest disabled:opacity-50"
+                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-atemi-pill bg-atemi-charcoal px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-atemi-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal focus-visible:ring-offset-2 disabled:opacity-50"
                 >
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "S'inscrire"}
                 </button>

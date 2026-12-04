@@ -19,7 +19,9 @@ Pour le petit texte terracotta sur fond clair, utiliser la variante accessible `
 ## Typographie et composition
 
 - Manrope 600/700 pour les titres et Inter 400–700 pour les interfaces et le corps du texte.
+- Fraunces pour les grands titres éditoriaux des pages publiques clés.
 - Grille éditoriale aérée, titres affirmés, marges généreuses et cartes sobres.
+- S’inspirer de la référence partagée : pages aérées, grand visuel produit, colonnes simples, fonds ivoire et détails de couleur contenus. Ne pas reprendre les aliments, portraits, textes ni composants spécifiques visibles dans la maquette.
 - La page d’accueil met en avant une vraie création du catalogue, puis les univers, nouveautés et meilleures ventes issus des données.
 - Le catalogue privilégie la recherche, les filtres et les photos authentiques des fiches produit.
 - Le détail produit conserve les informations, disponibilités et actions issues du fonctionnement existant.
@@ -40,4 +42,4 @@ Pour le petit texte terracotta sur fond clair, utiliser la variante accessible `
 
 ## Périmètre
 
-Cette direction s’applique aux pages publiques, au panier, au checkout et à l’en-tête. Les parcours compte, vendeurs et administration conservent leurs comportements métier et leur présentation historique.
+Cette reprise visuelle cible l’accueil, le catalogue, les fiches produit et la page À propos. Le panier, le checkout et les espaces compte, vendeur et administration conservent leurs comportements métier et ne sont pas inclus dans cette étape.

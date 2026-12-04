@@ -290,16 +290,16 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   return (
     <main className="min-h-screen bg-atemi-ivory">
-      <CatalogHero />
+      <CatalogHero featuredProduct={formattedProducts.find((product) => product.image_url) || undefined} />
 
-      <div id="products" className="mx-auto max-w-7xl scroll-mt-24 px-3 py-5 sm:px-6 sm:py-8">
+      <div id="products" className="mx-auto max-w-7xl scroll-mt-24 px-3 py-8 sm:px-6 sm:py-12">
         <Breadcrumbs
           items={[
             { label: 'Catalogue' },
             ...(activeCategory ? [{ label: activeCategory.name }] : []),
           ]}
         />
-        <p className="mb-3 text-sm text-atemi-muted sm:mb-4">
+        <p className="mb-4 text-sm text-atemi-muted sm:mb-5">
           {searchQuery
             ? `${formattedProducts.length} résultat${formattedProducts.length > 1 ? 's' : ''} pour « ${searchQuery} »`
             : formattedProducts.length > 0
@@ -321,15 +321,15 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         )}
 
         {/* Desktop: category pills + sort */}
-        <div className="hidden lg:flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div className="mb-7 hidden flex-wrap items-center justify-between gap-4 border-b border-atemi-sand pb-5 lg:flex">
           {categories.length > 0 && (
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/products"
                 className={`rounded-atemi-pill px-4 py-2 text-sm font-semibold transition-colors ${
                   !categorySlug
-                    ? 'bg-atemi-forest text-white'
-                    : 'border border-atemi-sand bg-white text-atemi-charcoal hover:bg-atemi-sand/50'
+                    ? 'bg-atemi-charcoal text-white'
+                    : 'border border-atemi-sand bg-transparent text-atemi-charcoal hover:bg-white'
                 }`}
               >
                 Tous
@@ -340,8 +340,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                   href={`/products?category=${cat.slug}${searchQuery ? `&q=${searchQuery}` : ''}${sortParam ? `&sort=${sortParam}` : ''}`}
                   className={`rounded-atemi-pill px-4 py-2 text-sm font-semibold transition-colors ${
                     categorySlug === cat.slug
-                      ? 'bg-atemi-forest text-white'
-                      : 'border border-atemi-sand bg-white text-atemi-charcoal hover:bg-atemi-sand/50'
+                      ? 'bg-atemi-charcoal text-white'
+                      : 'border border-atemi-sand bg-transparent text-atemi-charcoal hover:bg-white'
                   }`}
                 >
                   {cat.name}

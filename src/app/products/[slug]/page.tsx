@@ -230,7 +230,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           ),
         }}
       />
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
         <Breadcrumbs
           items={[
             { label: 'Catalogue', href: '/products' },
@@ -239,9 +239,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
           ]}
         />
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.05fr_.95fr] lg:gap-16">
           <div className="space-y-4">
-          <div className="relative aspect-square overflow-hidden rounded-atemi-lg border border-atemi-sand bg-atemi-sand shadow-atemi-card">
+          <div className="relative aspect-[4/5] overflow-hidden bg-atemi-sand">
             <Image
               src={primaryImageUrl}
               alt={images[0]?.alt_text || (images.length > 0 ? productName : '')}
@@ -255,23 +255,26 @@ export default async function ProductPage({ params }: ProductPageProps) {
             <ProductGallery images={images} videos={video ? [{ image_url: video.image_url, alt_text: video.alt_text }] : []} productName={productName} />
           </div>
 
-          <div className="flex flex-col">
-            {vendor && (
-              <p className="mb-2 text-sm text-atemi-muted">
-                {vendor.name}{vendor.city ? ` — ${vendor.city}` : ''}
-              </p>
-            )}
+          <div className="flex flex-col pt-1 lg:sticky lg:top-28 lg:self-start">
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-atemi-terracotta-text">
+              {category?.name || 'Sélection Atémi'}
+            </p>
 
-            <h1 className="mb-4 font-atemiSerif text-2xl font-bold text-atemi-charcoal sm:text-3xl">
+            <h1 className="mb-3 font-atemiSerif text-3xl font-medium leading-tight text-atemi-charcoal sm:text-4xl lg:text-5xl">
               {productName}
             </h1>
 
-            <div className="mb-6">
-              <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-bold text-atemi-forest">
-                  {formatPrice(productSellingPrice)}
-                </span>
-              </div>
+            {vendor && (
+              <p className="mb-6 text-sm text-atemi-muted">
+                Proposé par <span className="font-medium text-atemi-charcoal">{vendor.name}</span>
+                {vendor.city ? ` · ${vendor.city}` : ''}
+              </p>
+            )}
+
+            <div className="mb-6 border-y border-atemi-sand py-5">
+              <span className="text-2xl font-semibold tracking-tight text-atemi-charcoal sm:text-3xl">
+                {formatPrice(productSellingPrice)}
+              </span>
             </div>
 
             <div className="mb-6">
@@ -292,7 +295,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               </div>
             )}
 
-            <div className="mt-auto">
+            <div className="mt-2">
               {productStock > 0 ? (
                 <AddToCartButton product={productForCart} />
               ) : (
@@ -305,8 +308,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
               )}
             </div>
 
-            <div className="mt-6 rounded-atemi-md border border-atemi-sand bg-white p-4 text-sm text-atemi-muted">
-              <p>Prix final payable en totalité lors du paiement.</p>
+            <div className="mt-5 border-t border-atemi-sand pt-4 text-sm leading-6 text-atemi-muted">
+              <p>Le prix affiché est payable en totalité lors du paiement.</p>
+              <p className="mt-1">Les options de paiement et de réception sont précisées avant la validation de la commande.</p>
             </div>
           </div>
         </div>
@@ -381,21 +385,21 @@ async function SimilarProducts({
   return (
     <section className="mt-12">
       <h2 className="mb-6 font-atemiDisplay text-xl font-bold text-atemi-charcoal">Produits similaires</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
         {similarProducts.map((p) => (
           <Link
             key={p.id}
             href={`/products/${p.slug}`}
-            className="group block overflow-hidden rounded-atemi-lg border border-atemi-sand bg-white shadow-atemi-card transition-shadow hover:shadow-atemi-overlay motion-reduce:transition-none"
+            className="group block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal focus-visible:ring-offset-2"
           >
-            <div className="relative aspect-square overflow-hidden bg-atemi-sand">
+            <div className="relative mb-3 aspect-[4/5] overflow-hidden bg-atemi-sand">
               {p.image_url ? (
                 <Image
                   src={p.image_url}
                   alt={p.image_url ? p.name : ''}
                   fill
-                  sizes="(max-width: 639px) calc(50vw - 1rem), 25vw"
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
+                  sizes="(max-width: 639px) 50vw, 25vw"
+                  className="object-cover transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none"
                 />
               ) : (
                 <div className="flex size-full items-center justify-center text-atemi-muted">
@@ -403,9 +407,9 @@ async function SimilarProducts({
                 </div>
               )}
             </div>
-            <div className="p-3">
-              <h3 className="mb-1 line-clamp-2 font-atemiDisplay text-sm font-semibold text-atemi-charcoal">{p.name}</h3>
-              <p className="text-sm font-bold text-atemi-forest">{formatPrice(p.selling_price)}</p>
+            <div className="px-0.5">
+              <h3 className="mb-1 line-clamp-2 font-atemiSerif text-base font-medium text-atemi-charcoal transition-colors group-hover:text-atemi-terracotta-text">{p.name}</h3>
+              <p className="text-sm font-semibold text-atemi-charcoal">{formatPrice(p.selling_price)}</p>
             </div>
           </Link>
         ))}

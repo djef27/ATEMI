@@ -51,7 +51,7 @@ export default function ProductGrid({ tagline, title, products, viewAllHref }: P
                     href={`/products/${product.slug}`}
                     className="group block snap-start shrink-0 w-[260px] sm:w-auto"
                   >
-                    <div className="relative mb-3 aspect-[3/4] overflow-hidden rounded-atemi-lg border border-atemi-sand bg-atemi-sand shadow-atemi-card">
+                    <div className="relative mb-3 aspect-[4/5] overflow-hidden bg-atemi-sand">
                       <ProductImage
                         src={product.image_url}
                         alt={product.name}
@@ -72,7 +72,7 @@ export default function ProductGrid({ tagline, title, products, viewAllHref }: P
                           {product.vendor_city && ` · ${product.vendor_city}`}
                         </p>
                       )}
-                      <h3 className="line-clamp-2 font-atemiDisplay text-sm font-semibold text-atemi-charcoal transition-colors group-hover:text-atemi-terracotta-text sm:text-base">
+                      <h3 className="line-clamp-2 font-atemiSerif text-base font-medium text-atemi-charcoal transition-colors group-hover:text-atemi-terracotta-text sm:text-lg">
                         {product.name}
                       </h3>
                       <p className="mt-1 text-sm font-semibold text-atemi-charcoal">
