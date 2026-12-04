@@ -28,7 +28,7 @@ describe('garde statique — migration Phase 2 préparée (NON APPLIQUÉE)', () 
     const sql = readSql();
     expect(sql).toMatch(/CREATE\s+TRIGGER\s+trg_profiles_role_guard/i);
     expect(sql).toMatch(/BEFORE\s+INSERT\s+OR\s+UPDATE\s+ON\s+public\.profiles/i);
-    expect(sql).toMatch(/NEW\.role\s*:=\s*'customer'/i);
+    expect(sql).toMatch(/NEW\.role\s*:=\s*'customer'::public\.app_role/i);
     expect(sql).toMatch(/NEW\.is_active\s*:=\s*true/i);
     expect(sql).toMatch(/NEW\.role\s+IS\s+DISTINCT\s+FROM\s+OLD\.role/i);
     expect(sql).toMatch(/NEW\.is_active\s+IS\s+DISTINCT\s+FROM\s+OLD\.is_active/i);
@@ -67,12 +67,16 @@ describe('garde statique — migration Phase 2 préparée (NON APPLIQUÉE)', () 
     expect(sql).toMatch(/TO\s+service_role/i);
   });
 
-  it('DB-004 : get_my_vendor_id et is_driver retrouvent leurs conditions sources', () => {
+  it('DB-004 : helpers utilisent le statut actif du vendeur et du chauffeur lié', () => {
     const sql = readSql();
     expect(sql).toMatch(/CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.get_my_vendor_id/i);
     expect(sql).toMatch(/CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.is_driver/i);
     expect(sql).toMatch(/v\.status\s*=\s*'active'/i);
-    expect(sql).toMatch(/role\s*=\s*'driver'\s+AND\s+is_active\s*=\s*true/i);
+    expect(sql).toMatch(/FROM\s+public\.drivers\s+d\s+JOIN\s+public\.profiles\s+p\s+ON\s+p\.id\s*=\s*d\.profile_id/i);
+    expect(sql).toMatch(/d\.profile_id\s*=\s*auth\.uid\(\)/i);
+    expect(sql).toMatch(/d\.status\s*=\s*'active'/i);
+    expect(sql).toMatch(/p\.is_active\s*=\s*true/i);
+    expect(sql).not.toMatch(/role\s*=\s*'driver'/i);
   });
 
   it('DB-005 : les fonctions SECURITY DEFINER de notification/préparation sont révoquées', () => {

@@ -28,7 +28,7 @@ describe('BIZ-005 — create_order compte les vendeurs distincts (migration NON 
     );
   });
 
-  it('remplace public.create_order avec la même signature et les mêmes privilèges', () => {
+  it('remplace public.create_order en conservant ses privilèges serveur uniquement', () => {
     const sql = readSql();
     expect(sql).toMatch(/CREATE OR REPLACE FUNCTION public\.create_order\(/i);
     // Même signature (12 paramètres, mêmes valeurs par défaut) que la
@@ -38,8 +38,13 @@ describe('BIZ-005 — create_order compte les vendeurs distincts (migration NON 
     expect(sql).toMatch(/p_provider\s+text\s+DEFAULT NULL::text/i);
     expect(sql).toMatch(/RETURNS jsonb/i);
     expect(sql).toMatch(
-      /GRANT EXECUTE ON FUNCTION public\.create_order\(uuid,text,text,text,text,text,uuid,boolean,text,jsonb,text,text\) TO anon, authenticated, service_role/
+      /REVOKE ALL ON FUNCTION public\.create_order\([\s\S]*?\) FROM PUBLIC, anon, authenticated;/i
     );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.create_order\([\s\S]*?\) TO service_role;/i
+    );
+    expect(sql).toMatch(/has_function_privilege\(\s*'anon'[\s\S]*?'public\.create_order/);
+    expect(sql).toMatch(/has_function_privilege\(\s*'authenticated'[\s\S]*?'public\.create_order/);
     expect(sql).toMatch(/SECURITY DEFINER/i);
   });
 

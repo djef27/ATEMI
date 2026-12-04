@@ -46,7 +46,7 @@ BEGIN
       RETURN NEW;
     END IF;
     -- Client authentifié : les valeurs envoyées sont ignorées.
-    NEW.role := 'customer'::public.user_role;
+    NEW.role := 'customer'::public.app_role;
     NEW.is_active := true;
     RETURN NEW;
   END IF;
@@ -311,10 +311,11 @@ $phase2$;
 
 
 -- ============================================================================
--- F. DB-004 — rétablissement des conditions source des helpers RLS.
---    Source : supabase/migration_backup/20260827000000_initial_schema.sql
+-- F. DB-004 — helpers RLS alignés sur le schéma de production.
 --      get_my_vendor_id() : v.status = 'active'
---      is_driver()        : profil role='driver' ET is_active = true
+--      is_driver()        : driver actif lié au profil authentifié et profil actif
+--    Le type public.app_role de production ne contient pas la valeur 'driver' ;
+--    l'affectation chauffeur est portée par public.drivers.profile_id.
 --    Les droits existants sont conservés par CREATE OR REPLACE.
 -- ============================================================================
 
@@ -337,10 +338,11 @@ SET search_path = ''
 AS $fn$
   SELECT EXISTS (
     SELECT 1
-    FROM public.profiles
-    WHERE id = auth.uid()
-      AND role = 'driver'
-      AND is_active = true
+    FROM public.drivers d
+    JOIN public.profiles p ON p.id = d.profile_id
+    WHERE d.profile_id = auth.uid()
+      AND d.status = 'active'
+      AND p.is_active = true
   );
 $fn$;
 

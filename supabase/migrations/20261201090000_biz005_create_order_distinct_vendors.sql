@@ -524,5 +524,33 @@ end;
 
 $function$;
 
-GRANT EXECUTE ON FUNCTION public.create_order(uuid,text,text,text,text,text,uuid,boolean,text,jsonb,text,text) TO anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.create_order(uuid,text,text,text,text,text,uuid,boolean,text,jsonb,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_order(
+  uuid, text, text, text, text, text, uuid, boolean, text, jsonb, text, text
+) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_order(
+  uuid, text, text, text, text, text, uuid, boolean, text, jsonb, text, text
+) TO service_role;
+
+DO $$
+BEGIN
+  IF has_function_privilege(
+    'anon',
+    'public.create_order(uuid,text,text,text,text,text,uuid,boolean,text,jsonb,text,text)',
+    'EXECUTE'
+  ) OR has_function_privilege(
+    'authenticated',
+    'public.create_order(uuid,text,text,text,text,text,uuid,boolean,text,jsonb,text,text)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'create_order must not be executable by anon or authenticated';
+  END IF;
+
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.create_order(uuid,text,text,text,text,text,uuid,boolean,text,jsonb,text,text)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'service_role must be able to execute create_order';
+  END IF;
+END
+$$;
