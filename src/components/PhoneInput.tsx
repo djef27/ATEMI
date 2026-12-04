@@ -27,6 +27,8 @@ export interface PhoneInputProps {
   placeholder?: string;
   /** Whether the field is required */
   required?: boolean;
+  /** Explanatory text shown below the input */
+  helperText?: string;
   /** Disabled state */
   disabled?: boolean;
   /** Error message to display */
@@ -109,6 +111,7 @@ export default function PhoneInput({
   onCountryChange,
   placeholder,
   required = false,
+  helperText,
   disabled = false,
   error,
   className = '',
@@ -140,9 +143,29 @@ export default function PhoneInput({
 
   // Handle phone input change - strip non-digits
   const handlePhoneChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = parsePhoneNumber(e.target.value);
+    const rawValue = e.currentTarget.value.trim();
+    const digits = parsePhoneNumber(rawValue);
+    const internationalDigits = rawValue.startsWith('+')
+      ? digits
+      : rawValue.startsWith('00')
+        ? digits.slice(2)
+        : '';
+    const pastedCountry = internationalDigits
+      ? countries
+        .filter((candidate) => internationalDigits.startsWith(candidate.callingCode))
+        .sort((left, right) => right.callingCode.length - left.callingCode.length)[0]
+      : undefined;
+
+    if (pastedCountry) {
+      const nationalNumber = internationalDigits.slice(pastedCountry.callingCode.length);
+      setInternalCountry(pastedCountry);
+      onCountryChange?.(pastedCountry);
+      onChange(nationalNumber, pastedCountry);
+      return;
+    }
+
     onChange(digits, activeCountry);
-  }, [onChange, activeCountry]);
+  }, [activeCountry, countries, onChange, onCountryChange]);
 
   // Handle country selector
   const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
@@ -167,11 +190,17 @@ export default function PhoneInput({
 
   // Format value for display in input (with spacing)
   const displayValue = formatPhoneForDisplay(value, activeCountry);
+  const helperId = `${id || 'phone'}-hint`;
+  const errorId = `${id || 'phone'}-error`;
+  const describedBy = [
+    helperText ? helperId : null,
+    error ? errorId : null,
+  ].filter(Boolean).join(' ') || undefined;
 
   return (
     <div className={`w-full ${className}`}>
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor={id} className="mb-1 block text-sm font-medium text-atemi-charcoal">
           {label} {required && <span className="text-rose-500" aria-hidden="true">*</span>}
         </label>
       )}
@@ -179,19 +208,21 @@ export default function PhoneInput({
       <div className="relative">
         {/* Country selector button */}
         {showCountrySelector && (
-          <div className="absolute left-0 top-0 bottom-0 flex items-center border-r border-primary-200 bg-primary-50 rounded-l-lg z-10">
+          <div className="absolute bottom-0 left-0 top-0 z-10 flex items-center rounded-l-atemi-md border-r border-atemi-sand bg-atemi-ivory">
             <button
               type="button"
               onClick={() => setCountryDropdownOpen(!countryDropdownOpen)}
               disabled={disabled}
-              className="flex items-center gap-2 px-3 py-2.5 text-sm text-gray-900 hover:bg-primary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:border-transparent transition-colors rounded-l-lg"
+              className="flex min-h-12 items-center gap-1.5 rounded-l-atemi-md px-3 text-sm text-atemi-charcoal transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-atemi-charcoal disabled:cursor-not-allowed"
               aria-label="Sélectionner le pays"
               aria-expanded={countryDropdownOpen}
               aria-haspopup="listbox"
+              aria-controls={countryDropdownOpen ? `${id || 'phone'}-country-list` : undefined}
+              title={`${activeCountry.name} (+${activeCountry.callingCode})`}
             >
               <span className="text-base" aria-hidden="true">{activeCountry.flag}</span>
-              <span className="font-medium">+{activeCountry.callingCode}</span>
-              <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${countryDropdownOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <span className="font-semibold">+{activeCountry.callingCode}</span>
+              <ChevronDown className={`size-4 text-atemi-muted transition-transform ${countryDropdownOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
             
             {/* Country dropdown */}
@@ -202,11 +233,11 @@ export default function PhoneInput({
                   onClick={() => setCountryDropdownOpen(false)}
                   aria-hidden="true"
                 />
-                <div className="absolute left-0 top-full mt-1 w-64 bg-white rounded-xl shadow-xl border border-primary-100 py-2 z-50 overflow-hidden">
-                  <div className="p-2 border-b border-primary-100">
+                <div className="absolute left-0 top-full z-50 mt-1 w-64 overflow-hidden rounded-atemi-lg border border-atemi-sand bg-white py-2 shadow-xl">
+                  <div className="border-b border-atemi-sand p-2">
                     <label htmlFor={`${id || 'phone'}-country-search`} className="sr-only">Rechercher un pays</label>
                     <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                      <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-atemi-muted" aria-hidden="true" />
                       <input
                         id={`${id || 'phone'}-country-search`}
                         type="search"
@@ -214,11 +245,11 @@ export default function PhoneInput({
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Rechercher…"
                         autoFocus
-                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-primary-50 border border-primary-200 text-sm text-gray-900 placeholder-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+                        className="w-full rounded-atemi-md border border-atemi-sand bg-atemi-ivory py-2 pl-9 pr-3 text-sm text-atemi-charcoal placeholder:text-atemi-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal"
                       />
                     </div>
                   </div>
-                  <div className="max-h-60 overflow-y-auto">
+                  <div id={`${id || 'phone'}-country-list`} role="listbox" aria-label="Pays et indicatifs" className="max-h-60 overflow-y-auto">
                     {filteredCountries.map((c) => (
                       <button
                         key={c.code}
@@ -226,17 +257,20 @@ export default function PhoneInput({
                         onClick={() => handleCountrySelect(c)}
                         className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm transition-colors ${
                           c.code === activeCountry.code
-                            ? 'bg-red-50 text-red-700 font-medium'
-                            : 'text-gray-700 hover:bg-primary-50'
+                            ? 'bg-atemi-sand/60 font-medium text-atemi-charcoal'
+                            : 'text-atemi-charcoal hover:bg-atemi-ivory'
                         }`}
                         role="option"
                         aria-selected={c.code === activeCountry.code}
                       >
                         <span aria-hidden="true">{c.flag}</span>
                         <span className="flex-1">{c.name}</span>
-                        <span className="text-gray-500 font-mono">+{c.callingCode}</span>
+                        <span className="font-mono text-atemi-muted">+{c.callingCode}</span>
                       </button>
                     ))}
+                    {filteredCountries.length === 0 && (
+                      <p role="status" className="px-3 py-4 text-sm text-atemi-muted">Aucun pays correspondant.</p>
+                    )}
                   </div>
                 </div>
               </>
@@ -265,30 +299,30 @@ export default function PhoneInput({
             }, 0);
           }}
           placeholder={placeholder || (activeCountry.mask ? activeCountry.mask.replace(/#/g, '0') : '')}
-          className={`w-full ${
-            showCountrySelector ? 'pl-[80px]' : 'pl-4'
-          } pr-4 py-3 rounded-lg border border-primary-200 bg-white text-[#1A1919] placeholder-gray-400 
-          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 
-          focus-visible:border-transparent transition-colors
+          className={`w-full min-h-12 ${
+            showCountrySelector ? 'pl-[7.5rem]' : 'pl-[4.5rem]'
+          } rounded-atemi-md border border-atemi-sand bg-white py-3 pr-4 text-atemi-charcoal placeholder:text-atemi-muted
+          transition-colors focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal
           ${error ? 'border-rose-300 focus-visible:ring-rose-300' : ''}
-          ${disabled ? 'bg-gray-50 cursor-not-allowed' : ''}`}
+          ${disabled ? 'cursor-not-allowed bg-atemi-ivory' : ''}`}
           aria-invalid={error ? 'true' : 'false'}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={describedBy}
         />
         
         {/* Country code prefix display when selector is hidden */}
         {!showCountrySelector && (
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none" aria-hidden="true">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-atemi-muted" aria-hidden="true">
             +{activeCountry.callingCode}
           </span>
         )}
       </div>
       
       {error && (
-        <p id={`${id}-error`} className="mt-1.5 text-sm text-rose-600" role="alert">
+        <p id={errorId} className="mt-1.5 text-sm text-rose-600" role="alert">
           {error}
         </p>
       )}
+      {helperText && <p id={helperId} className="mt-1.5 text-xs leading-5 text-atemi-muted">{helperText}</p>}
     </div>
   );
 }

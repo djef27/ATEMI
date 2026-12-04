@@ -100,7 +100,7 @@ describe('checkout form', () => {
           return Promise.resolve(jsonResponse({
               success: true,
               data: country === 'BJ'
-                ? [{ name: 'Cotonou', min_fee: 2000, zones_count: 1 }]
+                ? [{ name: 'Cotonou', min_fee: 2000, zones_count: 1, region_code: 'LI' }]
                 : [],
             }));
         }
@@ -241,6 +241,32 @@ describe('checkout form', () => {
     fireEvent.change(citySelect, { target: { value: 'Accra' } });
     expect(await screen.findByText(/Aucune zone de livraison disponible pour cette ville/)).toBeInTheDocument();
   }, 15000);
+
+  it('finds a department when the customer searches for its delivery city', async () => {
+    const { container } = render(<CheckoutPage />);
+    const regionSelect = await screen.findByLabelText('Région / Département *') as HTMLSelectElement;
+    const regionSearch = screen.getByLabelText('Rechercher un département ou une ville');
+
+    fireEvent.change(regionSearch, { target: { value: 'Cotonou' } });
+    await waitFor(() => {
+      expect(Array.from(regionSelect.options).map((option) => option.value)).toContain('LI');
+    });
+
+    fireEvent.change(regionSelect, { target: { value: 'LI' } });
+    const citySelect = await screen.findByLabelText('Ville *') as HTMLSelectElement;
+    expect(Array.from(citySelect.options).map((option) => option.value)).toContain('Cotonou');
+    fireEvent.change(citySelect, { target: { value: 'Cotonou' } });
+    expect(await screen.findByText(/Livraison disponible à Cotonou/)).toBeInTheDocument();
+  });
+
+  it('keeps only essential contact fields and clarifies phone number entry', () => {
+    render(<CheckoutPage />);
+
+    expect(screen.getByLabelText('Email (facultatif)')).toBeInTheDocument();
+    expect(screen.getByText(/Indicatif \+229 — saisissez le numéro local/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('WhatsApp')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Instructions spéciales pour la commande')).not.toBeInTheDocument();
+  });
 
   it('loads real Singapore subdivisions and city data without implying configured delivery', async () => {
     const { container } = render(<CheckoutPage />);

@@ -108,9 +108,6 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState('');
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry | null>(null);
   const [phoneCountryManuallySelected, setPhoneCountryManuallySelected] = useState(false);
-  const [whatsapp, setWhatsapp] = useState('');
-  const [whatsappCountry, setWhatsappCountry] = useState<PhoneCountry | null>(null);
-  const [whatsappCountryManuallySelected, setWhatsappCountryManuallySelected] = useState(false);
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [country, setCountry] = useState('BJ');
@@ -127,7 +124,6 @@ export default function CheckoutPage() {
   );
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [paymentMethod, setPaymentMethod] = useState('');
-  const [notes, setNotes] = useState('');
   const [deliveryRequired, setDeliveryRequired] = useState(true);
   const [deliveryZoneId, setDeliveryZoneId] = useState<string | null>(null);
   const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>([]);
@@ -168,13 +164,11 @@ export default function CheckoutPage() {
         items: items.map((i) => [i.product_id, i.quantity]),
         fullName,
         phone,
-        whatsapp,
         email,
         address,
         city,
         country,
         paymentMethod,
-        notes,
         deliveryRequired,
         deliveryZoneId,
       }),
@@ -182,13 +176,11 @@ export default function CheckoutPage() {
       items,
       fullName,
       phone,
-      whatsapp,
       email,
       address,
       city,
       country,
       paymentMethod,
-      notes,
       deliveryRequired,
       deliveryZoneId,
     ]
@@ -229,10 +221,7 @@ export default function CheckoutPage() {
     if (!phoneCountryManuallySelected) {
       setPhoneCountry(phoneCountries.find((item) => item.code === country) || null);
     }
-    if (!whatsappCountryManuallySelected) {
-      setWhatsappCountry(phoneCountries.find((item) => item.code === country) || null);
-    }
-  }, [country, phoneCountries, phoneCountryManuallySelected, whatsappCountryManuallySelected]);
+  }, [country, phoneCountries, phoneCountryManuallySelected]);
   const knownRegionCodes = useMemo(
     () => new Set(geographyRegions.data.map((item) => item.code)),
     [geographyRegions.data]
@@ -305,6 +294,28 @@ export default function CheckoutPage() {
   const knownCity = availableCities.find(
     (c) => normalizeCity(c.name) === normalizeCity(city)
   );
+  const normalizedRegionSearch = normalizeCity(regionSearch);
+  const filteredRegions = useMemo(() => {
+    if (!normalizedRegionSearch) return availableRegions;
+
+    const matchingCityRegionCodes = new Set<string>();
+    let searchMatchesOtherRegion = false;
+    for (const deliveryCity of deliveryCities) {
+      if (!normalizeCity(deliveryCity.name).includes(normalizedRegionSearch)) continue;
+      if (deliveryCity.region_code && knownRegionCodes.has(deliveryCity.region_code)) {
+        matchingCityRegionCodes.add(deliveryCity.region_code);
+      } else {
+        searchMatchesOtherRegion = true;
+      }
+    }
+
+    return availableRegions.filter((item) =>
+      item.code === region ||
+      normalizeCity(item.name).includes(normalizedRegionSearch) ||
+      matchingCityRegionCodes.has(item.code) ||
+      (item.code === OTHER_DELIVERY_CITIES_REGION && searchMatchesOtherRegion)
+    );
+  }, [availableRegions, deliveryCities, knownRegionCodes, normalizedRegionSearch, region]);
 
   // Load only cities with active delivery zones for the selected country.
   useEffect(() => {
@@ -597,13 +608,11 @@ export default function CheckoutPage() {
     const customerFields = checkoutCustomerFieldsSchema.safeParse({
       customer_name: fullName,
       customer_phone: phoneCountry ? getFullPhoneNumber(phone, phoneCountry) : phone,
-      customer_whatsapp: whatsappCountry && whatsapp.trim()
-        ? getFullPhoneNumber(whatsapp, whatsappCountry)
-        : whatsapp.trim() || null,
+      customer_whatsapp: null,
       customer_email: email.trim() || null,
       delivery_address: address.trim() || null,
       delivery_city: city.trim() || null,
-      customer_notes: notes.trim() || null,
+      customer_notes: null,
     });
 
     if (!customerFields.success) {
@@ -698,12 +707,10 @@ export default function CheckoutPage() {
           delivery_address: address.trim() || null,
           delivery_city: city.trim() || null,
           items: items.map((item) => ({ product_id: item.product_id, quantity: item.quantity })),
-          customer_whatsapp: whatsappCountry && whatsapp.trim()
-            ? getFullPhoneNumber(whatsapp, whatsappCountry)
-            : whatsapp.trim() || null,
+          customer_whatsapp: null,
           delivery_zone_id: deliveryZoneId || null,
           delivery_required: deliveryRequired,
-          customer_notes: notes.trim() || null,
+          customer_notes: null,
           country,
           payment_method: paymentMethod,
         }),
@@ -913,7 +920,7 @@ export default function CheckoutPage() {
                   {fieldErrors.customer_name && <p id="fullName-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.customer_name}</p>}
                 </div>
                 <div>
-                  <label htmlFor="email" className={CHECKOUT_LABEL_CLASS}>Email</label>
+                  <label htmlFor="email" className={CHECKOUT_LABEL_CLASS}>Email (facultatif)</label>
                   <input id="email" name="email" type="email" autoComplete="email" spellCheck={false} value={email} onChange={(e) => {
                     setEmail(e.target.value);
                     setFieldErrors((current) => ({ ...current, customer_email: undefined }));
@@ -945,30 +952,7 @@ export default function CheckoutPage() {
                     required
                     error={fieldErrors.customer_phone}
                     autoComplete="tel"
-                    placeholder={undefined}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <PhoneInput
-                    className="atemi-phone-input"
-                    id="whatsapp"
-                    name="whatsapp"
-                    label="WhatsApp"
-                    value={whatsapp}
-                    onChange={(val, c) => {
-                      setWhatsapp(val);
-                      setWhatsappCountry(c);
-                      setFieldErrors((current) => ({ ...current, customer_whatsapp: undefined }));
-                    }}
-                    country={whatsappCountry?.code}
-                    onCountryChange={(selectedCountry) => {
-                      setWhatsappCountry(selectedCountry);
-                      setWhatsappCountryManuallySelected(true);
-                    }}
-                    countries={phoneCountries.length > 0 ? phoneCountries : AFRICAN_COUNTRIES}
-                    error={fieldErrors.customer_whatsapp}
-                    autoComplete="tel"
-                    placeholder="Optionnel — pour suivre votre commande via WhatsApp"
+                    helperText={`Indicatif +${phoneCountry?.callingCode || '229'} — saisissez le numéro local.`}
                   />
                 </div>
               </div>
@@ -1100,12 +1084,13 @@ export default function CheckoutPage() {
                   )}
                   {availableRegions.length > 0 && (
                     <div>
-                      <label htmlFor="region-search" className={CHECKOUT_LABEL_CLASS}>Rechercher une région</label>
+                      <label htmlFor="region-search" className={CHECKOUT_LABEL_CLASS}>Rechercher un département ou une ville</label>
                       <input id="region-search" type="search" value={regionSearch} onChange={(e) => setRegionSearch(e.target.value)}
-                        placeholder="Rechercher une région" className={CHECKOUT_SEARCH_CLASS} />
+                        placeholder="Ex. Littoral ou Cotonou" className={CHECKOUT_SEARCH_CLASS} />
                       <label htmlFor="region" className={CHECKOUT_LABEL_CLASS}>Région / Département *</label>
                       <select id="region" name="region" autoComplete="address-level1" required value={region} onChange={(e) => {
                         setRegion(e.target.value);
+                        setRegionSearch('');
                         setCity('');
                         setCitySearch('');
                         setZoneSearch('');
@@ -1117,15 +1102,18 @@ export default function CheckoutPage() {
                       }}
                         className={CHECKOUT_INPUT_CLASS}>
                         <option value="">Sélectionnez une région</option>
-                        {availableRegions
-                          .filter((item) =>
-                            item.code === region ||
-                            normalizeCity(item.name).includes(normalizeCity(regionSearch))
-                          )
-                          .map((item) => (
+                        {filteredRegions.map((item) => (
                             <option key={item.code} value={item.code}>{item.name}</option>
                           ))}
                       </select>
+                      {normalizedRegionSearch && filteredRegions.length === 0 && (
+                        <p role="status" className="mt-1.5 text-sm text-atemi-muted">
+                          Aucun département ni ville ne correspond à cette recherche.{' '}
+                          <button type="button" onClick={() => setRegionSearch('')} className="font-medium text-atemi-charcoal underline underline-offset-2">
+                            Effacer
+                          </button>
+                        </p>
+                      )}
                     </div>
                   )}
                   {geographyRegions.data.length > 0 && !region && !geographyRegions.loading && !geographyRegions.error && (
@@ -1271,22 +1259,6 @@ export default function CheckoutPage() {
                   )}
                 </div>
               )}
-            </div>
-
-            {/* Notes */}
-            <div className="rounded-atemi-xl border border-atemi-sand/70 bg-white p-5 shadow-atemi-card sm:p-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-atemi-terracotta-text">À votre attention</p>
-              <h2 className="mb-4 mt-1 font-atemiDisplay text-xl font-semibold text-atemi-charcoal">Notes</h2>
-              <textarea id="notes" name="order-notes" autoComplete="off" value={notes} onChange={(e) => {
-                setNotes(e.target.value);
-                setFieldErrors((current) => ({ ...current, customer_notes: undefined }));
-              }} rows={3}
-                aria-invalid={Boolean(fieldErrors.customer_notes)}
-                aria-describedby={fieldErrors.customer_notes ? 'notes-error' : undefined}
-                className={`${CHECKOUT_INPUT_CLASS} resize-none ${fieldErrors.customer_notes ? 'border-rose-300 focus-visible:ring-rose-400' : ''}`}
-                aria-label="Instructions spéciales pour la commande"
-                placeholder="Instructions spéciales (optionnel)" />
-              {fieldErrors.customer_notes && <p id="notes-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.customer_notes}</p>}
             </div>
 
             </div>
