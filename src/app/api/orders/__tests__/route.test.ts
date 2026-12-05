@@ -336,6 +336,23 @@ describe('POST /api/orders', () => {
     expect(storeIdempotencyResponse).not.toHaveBeenCalled();
   });
 
+  it('releases the idempotency reservation when a PostgreSQL type error rolls back the RPC', async () => {
+    const rpc = mockSuccessfulOrderCreation();
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: '42804',
+        message: 'could not determine polymorphic type because input has type unknown',
+      },
+    });
+
+    const response = await POST(createRequest(validPayload));
+
+    expect(response.status).toBe(500);
+    expect(releaseIdempotencyKey).toHaveBeenCalledWith('order-idempotency-key');
+    expect(storeIdempotencyResponse).not.toHaveBeenCalled();
+  });
+
   it('keeps the idempotency reservation for order RPC errors with an ambiguous outcome', async () => {
     const rpc = mockSuccessfulOrderCreation();
     rpc.mockResolvedValueOnce({

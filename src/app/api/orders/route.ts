@@ -297,10 +297,9 @@ export async function POST(request: NextRequest) {
     if (rpcError) {
       // Log the actual error for debugging (server-side only)
       console.error('[ORDER_RPC_ERROR]', rpcError.message, rpcError.code, rpcError.details);
-      if (rpcError.code === 'PGRST202') {
-        // PostgREST rejected the RPC before executing it, so no order exists.
-        // Release only this known-safe failure; other RPC errors may have an
-        // ambiguous outcome and must remain protected against duplicate orders.
+      if (rpcError.code === 'PGRST202' || rpcError.code === '42804') {
+        // PGRST202 is rejected before execution; PostgreSQL 42804 aborts the
+        // RPC transaction. Neither failure can leave a committed order.
         await releaseIdempotencyKey(idempotencyKey);
       }
       const failure = getOrderCreationError(rpcError);
