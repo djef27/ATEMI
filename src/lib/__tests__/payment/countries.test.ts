@@ -30,7 +30,16 @@ describe('active payment methods', () => {
     });
   });
 
-  it.each(['cinetpay', 'saspay'])('does not expose retired provider %s', (provider) => {
+  it('exposes SasPay checkout for supported countries', () => {
+    process.env.PAYMENT_PROVIDER = 'saspay';
+
+    expect(getPaymentMethods('BJ')).toMatchObject({
+      provider: 'saspay',
+      paymentMethods: [{ id: 'mobile_money', displayName: 'Paiement via SasPay', enabled: true }],
+    });
+  });
+
+  it.each(['cinetpay'])('does not expose retired provider %s', (provider) => {
     process.env.PAYMENT_PROVIDER = provider;
 
     expect(getPaymentMethods('BJ')).toBeNull();

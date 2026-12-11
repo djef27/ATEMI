@@ -122,7 +122,7 @@ describe('Payment Provider Abstraction', () => {
       const originalProvider = process.env.PAYMENT_PROVIDER;
 
       try {
-        for (const provider of ['unsupported', 'cinetpay', 'saspay']) {
+        for (const provider of ['unsupported', 'cinetpay', 'saspayx']) {
           process.env.PAYMENT_PROVIDER = provider;
           resetPaymentConfig();
           resetPaymentProvider();

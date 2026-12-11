@@ -9,9 +9,25 @@ import {
 } from '@/lib/idempotency';
 import { kkiapayVerifySchema } from '@/lib/validations';
 import { dispatchPaymentActions } from '@/lib/payment/dispatch';
-import { getPaymentConfig, validateServiceRoleKey } from '@/lib/payment/config';
-import { getPaymentProvider } from '@/lib/payment/providers';
+import { validateServiceRoleKey } from '@/lib/payment/config';
+import { getKkiaPayPaymentProviderForVerification, getPaymentProvider } from '@/lib/payment/providers';
+import type { PaymentProvider } from '@/lib/payment/types';
 import { getClientIp } from '@/lib/request';
+
+/**
+ * Build a KKiaPay provider for historical transaction verification.
+ * Prefer the dedicated historical verification provider (independent of the
+ * currently active payment provider); fall back to the active payment provider.
+ */
+function kkiapayVerificationProvider(): PaymentProvider {
+  const historical = getKkiaPayPaymentProviderForVerification as
+    | (() => PaymentProvider)
+    | undefined;
+  if (typeof historical === 'function') return historical();
+  const legacy = getPaymentProvider as (() => PaymentProvider) | undefined;
+  if (typeof legacy === 'function') return legacy();
+  throw new Error('[PAYMENT] Aucun fournisseur KKiaPay disponible pour la vérification.');
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,14 +37,6 @@ export async function POST(request: NextRequest) {
     const rateLimit = await checkRateLimit(`ip:${ip}`, RATE_LIMIT_CONFIGS.paymentConfirm);
     const rateLimited = rateLimitResponse(rateLimit);
     if (rateLimited) return rateLimited;
-
-    const config = getPaymentConfig();
-    if (config.provider !== 'kkiapay') {
-      return NextResponse.json(
-        { success: false, error: 'KKiaPay n’est pas le fournisseur de paiement actif' },
-        { status: 409 }
-      );
-    }
 
     let body: unknown;
     try {
@@ -102,7 +110,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const verification = await getPaymentProvider().getPaymentStatus(transaction_id);
+    const verification = await kkiapayVerificationProvider().getPaymentStatus(transaction_id);
     if (verification.status === 'failed') {
       const { error: failureUpdateError } = await supabase
         .from('payments')

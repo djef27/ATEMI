@@ -4,7 +4,7 @@ export interface CountryPaymentConfig {
   country: string;
   currency: 'XOF';
   paymentMethods: Array<{ id: string; displayName: string; enabled: boolean }>;
-  provider: 'mock' | 'fedapay' | 'kkiapay';
+  provider: 'mock' | 'fedapay' | 'kkiapay' | 'saspay';
 }
 
 export const SUPPORTED_PAYMENT_COUNTRIES = ['BJ', 'CI', 'TG'] as const;
@@ -89,6 +89,19 @@ export function getPaymentMethods(country: string): CountryPaymentConfig | null 
       paymentMethods: [{
         id: 'mobile_money',
         displayName: 'Paiement via FedaPay',
+        enabled: true,
+      }],
+    };
+  }
+
+  if (provider === 'saspay') {
+    return {
+      country: code,
+      currency: 'XOF',
+      provider: 'saspay',
+      paymentMethods: [{
+        id: 'mobile_money',
+        displayName: 'Paiement via SasPay',
         enabled: true,
       }],
     };

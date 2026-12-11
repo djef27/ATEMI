@@ -399,7 +399,7 @@ async function SimilarProducts({
                   src={p.image_url}
                   alt={p.image_url ? p.name : ''}
                   fill
-                  sizes="(max-width: 639px) 50vw, 25vw"
+                  sizes="(max-width: 639px) calc(50vw - 1rem), 25vw"
                   className="object-cover transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none"
                 />
               ) : (

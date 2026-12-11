@@ -7,10 +7,11 @@
  */
 
 import type { PaymentProvider } from '../types';
-import { getPaymentConfig } from '../config';
+import { getPaymentConfig, getKkiaPayVerificationConfig } from '../config';
 import { MockPaymentProvider } from './mock';
 import { FedaPayPaymentProvider } from './fedapay';
 import { KKiaPayPaymentProvider } from './kkiapay';
+import { SasPayPaymentProvider } from './saspay';
 
 let _realProvider: PaymentProvider | null = null;
 
@@ -45,14 +46,31 @@ export function getPaymentProvider(): PaymentProvider {
         sandbox: config.sandbox,
       });
       break;
+    case 'saspay':
+      _realProvider = new SasPayPaymentProvider({
+        apiSecret: config.apiSecret,
+        apiBaseUrl: config.apiBaseUrl,
+        webhookSecret: config.webhookSecret,
+        sandbox: config.sandbox,
+      });
+      break;
     default:
       throw new Error(
         `[PAYMENT] Provider non supporté: ${config.provider}. ` +
-        `Fournisseurs disponibles: mock, fedapay, kkiapay.`
+        `Fournisseurs disponibles: mock, fedapay, kkiapay, saspay.`
       );
   }
 
   return _realProvider;
+}
+
+/**
+ * Build a KKiaPay provider for verifying historical KKiaPay transactions,
+ * independently of the currently active payment provider.
+ */
+export function getKkiaPayPaymentProviderForVerification(): KKiaPayPaymentProvider {
+  const config = getKkiaPayVerificationConfig();
+  return new KKiaPayPaymentProvider(config);
 }
 
 /**
@@ -65,3 +83,4 @@ export function resetPaymentProvider(): void {
 export { MockPaymentProvider } from './mock';
 export { FedaPayPaymentProvider } from './fedapay';
 export { KKiaPayPaymentProvider } from './kkiapay';
+export { SasPayPaymentProvider } from './saspay';
