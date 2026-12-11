@@ -4,26 +4,26 @@
 
 :root {
   /* Fonts are loaded via a stylesheet in layout.tsx (offline-safe build). */
-  --font-atemi-display: 'Manrope';
+  --font-atemi-display: 'Cormorant Garamond';
   --font-atemi-body: 'Inter';
   /* Serif éditoriale ouverte (Fraunces, SIL OFL) : titres des pages clés. */
   --font-atemi-serif: 'Fraunces';
 
   /* Legacy alias kept for compatibility: the ATEMI palette no longer uses green. */
-  --atemi-forest: #252a27;
-  --atemi-forest-rgb: 37 42 39;
-  --atemi-ivory: #f7f5ef;
-  --atemi-ivory-rgb: 247 245 239;
-  --atemi-terracotta: #d97757;
-  --atemi-terracotta-rgb: 217 119 87;
-  --atemi-terracotta-text: #a64f36;
-  --atemi-terracotta-text-rgb: 166 79 54;
-  --atemi-sand: #e9e0d2;
-  --atemi-sand-rgb: 233 224 210;
-  --atemi-charcoal: #252a27;
-  --atemi-charcoal-rgb: 37 42 39;
-  --atemi-muted: #626963;
-  --atemi-muted-rgb: 98 105 99;
+  --atemi-forest: #2b1f1b;
+  --atemi-forest-rgb: 43 31 27;
+  --atemi-ivory: #f8f4ed;
+  --atemi-ivory-rgb: 248 244 237;
+  --atemi-terracotta: #bf6f5f;
+  --atemi-terracotta-rgb: 191 111 95;
+  --atemi-terracotta-text: #8e4a3d;
+  --atemi-terracotta-text-rgb: 142 74 61;
+  --atemi-sand: #e7dccb;
+  --atemi-sand-rgb: 231 220 203;
+  --atemi-charcoal: #2b1f1b;
+  --atemi-charcoal-rgb: 43 31 27;
+  --atemi-muted: #6c5b55;
+  --atemi-muted-rgb: 108 91 85;
   --atemi-white: #ffffff;
   --atemi-white-rgb: 255 255 255;
 
@@ -67,12 +67,12 @@
 
   --atemi-radius-sm: 0.5rem;
   --atemi-radius-md: 0.75rem;
-  --atemi-radius-lg: 1rem;
-  --atemi-radius-xl: 1.5rem;
+  --atemi-radius-lg: 1.25rem;
+  --atemi-radius-xl: 1.75rem;
   --atemi-radius-pill: 9999px;
 
-  --atemi-shadow-card: 0 2px 12px rgb(37 42 39 / 8%);
-  --atemi-shadow-overlay: 0 16px 48px rgb(37 42 39 / 20%);
+  --atemi-shadow-card: 0 4px 24px rgb(43 31 27 / 7%);
+  --atemi-shadow-overlay: 0 20px 60px rgb(43 31 27 / 18%);
 
   --atemi-z-header: 40;
   --atemi-z-overlay: 80;
@@ -300,5 +300,37 @@
 
   body {
     background: white !important;
+  }
+}
+
+/* ============ Premium cosmetics refonte — shared components ============ */
+@layer components {
+  .cosmetic-kicker {
+    @apply mb-4 inline-flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-atemi-terracotta-text;
+  }
+  .cosmetic-kicker::before {
+    content: "";
+    @apply h-px w-8 bg-atemi-terracotta;
+  }
+  .cosmetic-panel {
+    @apply rounded-[1.5rem] border border-atemi-sand bg-white p-6 shadow-atemi-card;
+  }
+  .cosmetic-section {
+    @apply mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-24;
+  }
+  .cosmetic-heading {
+    @apply font-atemiSerif text-3xl font-medium leading-tight tracking-tight text-atemi-charcoal sm:text-4xl lg:text-5xl;
+  }
+}
+
+@layer base {
+  body {
+    font-family: var(--font-atemi-body, Inter), system-ui, sans-serif;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline-color: var(--atemi-terracotta-text);
   }
 }

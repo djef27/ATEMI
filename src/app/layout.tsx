@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#F7F5EF',
+  themeColor: '#F8F4ED',
   colorScheme: 'light',
 };
 
@@ -65,8 +65,14 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&display=swap"
         />
+        {/* Display cosmetique premium (OFL). Requete separee pour garder les autres polices stables. */}
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap"
+        />
       </head>
-      <body className="font-sans">
+      <body className="font-atemiBody">
         <AuthProvider>
           <ToastProvider>
             <a

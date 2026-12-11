@@ -21,7 +21,7 @@ export default async function CategoryGrid() {
           <SectionHeader
             tagline="Par catégorie"
             title="Des envies, des univers"
-            description="Les sélections de nos vendeurs."
+            description="Explorez les sélections réelles proposées par les vendeurs d’Atémi."
             align="center"
           />
         </ScrollReveal>

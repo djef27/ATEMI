@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" role="img" aria-label="Atémi">
+  <rect width="64" height="64" rx="16" fill="#2B1F1B"/>
+  <path d="M18 46 32 18h4l14 28h-5l-3.4-7H26.4L23 46h-5Zm10.4-12h7.2L32 25.4 28.4 34Z" fill="#F8F4ED"/>
+  <circle cx="50" cy="22" r="3" fill="#BF6F5F"/>
+  <text x="78" y="41" font-family="Cormorant Garamond, Fraunces, Georgia, serif" font-size="32" font-weight="600" fill="#2B1F1B">Atémi</text>
+</svg>

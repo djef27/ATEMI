@@ -13,7 +13,7 @@ export default function CategoryCard({ name, slug, imageUrl }: CategoryCardProps
 
   return (
     <Link href={`/products?category=${slug}`} className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal focus-visible:ring-offset-2">
-      <div className="relative aspect-[3/4] overflow-hidden bg-atemi-sand transition-transform duration-atemi-base motion-reduce:transition-none group-hover:-translate-y-1">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-[1.25rem] bg-atemi-sand shadow-atemi-card transition-transform duration-300 motion-reduce:transition-none group-hover:-translate-y-1">
         <Image
           src={finalImage}
           alt={name}

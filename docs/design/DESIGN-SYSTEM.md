@@ -6,24 +6,24 @@ Ce système de design guide la reprise progressive des pages publiques. La réf�
 
 | Jeton | Valeur | Usage prévu |
 |---|---|---|
-| `atemi-forest` | `#252A27` | Alias historique vers `atemi-charcoal` ; actions principales, accents de marque, liens importants. Le vert sauge reste limité aux surfaces d’accent et ne domine pas l’interface. |
-| `atemi-ivory` | `#F7F5EF` | Fond chaud principal |
-| `atemi-terracotta` | `#D97757` | Accents décoratifs et grandes surfaces, pas de petit texte blanc |
-| `atemi-terracotta-text` | `#A64F36` | Texte terracotta accessible sur fond clair |
-| `atemi-sand` | `#E9E0D2` | Surfaces secondaires et séparateurs |
-| `atemi-charcoal` | `#252A27` | Texte principal |
-| `atemi-muted` | `#626963` | Texte secondaire |
+| `atemi-forest` | `#2B1F1B` | Alias historique vers `atemi-charcoal` ; actions principales, accents de marque, liens importants. Le vert sauge reste limité aux surfaces d’accent et ne domine pas l’interface. |
+| `atemi-ivory` | `#F8F4ED` | Fond chaud principal |
+| `atemi-terracotta` | `#BF6F5F` | Accents décoratifs et grandes surfaces, pas de petit texte blanc |
+| `atemi-terracotta-text` | `#8E4A3D` | Texte terracotta accessible sur fond clair |
+| `atemi-sand` | `#E7DCCB` | Surfaces secondaires et séparateurs |
+| `atemi-charcoal` | `#2B1F1B` | Texte principal |
+| `atemi-muted` | `#6C5B55` | Texte secondaire |
 | `atemi-sage` | `#D2DDBF` | Surface de marque fusionnée (référence Velvety) : fonds de section, sélecteurs actifs, filets sur fond sombre — jamais comme texte sur ivoire |
 | `atemi-sage-surface` | `#EEF2E6` | Fond de section très doux (hero du catalogue, encarts) |
 | `atemi-sage-text` | `#3F4F3C` | Texte ou libellé sur fond ivoire ou sage-surface (contraste ≥ 4,5:1 vérifié par `velvety-fusion.test.ts`) |
 
 Les trois jetons `sage` proviennent de la fusion avec la maquette de référence « Velvety » : seule la couleur `#D2DDBF` relevée sur la capture a été reprise ; aucun asset, composant ou police du kit n’a été copié (conditions et licence du kit `NON VÉRIFIÉES`). La surface et le texte sage sont des dérivés locaux, contrôlés par calcul de contraste WCAG.
 
-Les estimations de contraste utilisent la luminance relative WCAG en sRGB. Charbon/ivoire (`atemi-forest` et `atemi-charcoal`, valeurs identiques) : environ 13,5:1 ; terracotta d’origine/ivoire : 2,9:1 ; terracotta pour le texte/ivoire : 5,1:1. Avant d’intégrer ces jetons aux pages de production, vérifier chaque combinaison réelle de texte et de fond, les couleurs d’état, les indicateurs de focus et les états désactivés.
+Les estimations de contraste utilisent la luminance relative WCAG en sRGB. Charbon/ivoire (`atemi-forest` et `atemi-charcoal`, valeurs identiques) : environ 14,57:1 ; terracotta d’origine/ivoire : 3,39:1 ; terracotta pour le texte/ivoire : 5,99:1. Avant d’intégrer ces jetons aux pages de production, vérifier chaque combinaison réelle de texte et de fond, les couleurs d’état, les indicateurs de focus et les états désactivés.
 
 Les couleurs de premier plan et de surface pour les états de succès, d’erreur, d’avertissement et d’information sont définies séparément. Ces couleurs sémantiques doivent rester indépendantes de la palette de marque.
 
-Les alias typographiques réservent **Manrope 500/600/700** aux titres et **Inter 400/500/600/700** au texte courant et aux interfaces. Elles sont servies par une feuille Google Fonts (un `<link rel="stylesheet">` dans la mise en page racine), choix « offline-safe » qui évite le téléchargement à la compilation propre à `next/font` ; leurs classes sont appliquées aux pages publiques portant la nouvelle identité, tandis que le corps des espaces historiques conserve sa police système.
+Les alias typographiques réservent **Cormorant Garamond 500/600/700** aux titres et **Inter 400/500/600/700** au texte courant et aux interfaces. Elles sont servies par une feuille Google Fonts (un `<link rel="stylesheet">` dans la mise en page racine), choix « offline-safe » qui évite le téléchargement à la compilation propre à `next/font` ; leurs classes sont appliquées aux pages publiques portant la nouvelle identité, tandis que le corps des espaces historiques conserve sa police système.
 
 La fusion Velvety ajoute la serif éditoriale **Fraunces 500/600/700** (`--font-atemi-serif`, classe `font-atemiSerif`), chargée par une seconde feuille Google Fonts dans `src/app/layout.tsx` — l’API Google Fonts exige les familles dans l’ordre alphabétique dans une même URL. Fraunces est distribuée sous **SIL Open Font License** et sert de substitut ouvert à la police **IvyMode Light** de la maquette, dont la licence commerciale reste `NON VÉRIFIÉE` et qui n’est donc pas utilisée. `font-atemiSerif` est réservée aux titres des pages clés : hero d’accueil, en-têtes de section, hero du catalogue et titre de fiche produit.
 

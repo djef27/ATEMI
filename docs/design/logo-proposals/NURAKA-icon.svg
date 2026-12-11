@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NURAKA">
+  <rect width="64" height="64" rx="16" fill="#2B1F1B"/>
+  <path d="M17 47V17h4l13 19 13-19h4v30h-4V25.4L34.8 41h-3.6L21 25.4V47h-4Z" fill="#F8F4ED"/>
+  <circle cx="32" cy="47" r="3" fill="#BF6F5F"/>
+</svg>

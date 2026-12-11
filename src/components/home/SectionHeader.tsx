@@ -9,10 +9,10 @@ interface SectionHeaderProps {
 export default function SectionHeader({ tagline, title, description, align = 'left', light = false }: SectionHeaderProps) {
   return (
     <div className={`mb-8 sm:mb-12 ${align === 'center' ? 'text-center' : ''}`}>
-      <p className={`mb-2 text-xs font-semibold uppercase tracking-[0.18em] ${light ? 'text-atemi-terracotta' : 'text-atemi-terracotta-text'}`}>
+      <p className={`mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] ${light ? 'text-atemi-terracotta' : 'text-atemi-terracotta-text'}`}>
         {tagline}
       </p>
-      <h2 className={`font-atemiSerif text-2xl font-semibold tracking-tight sm:text-3xl ${light ? 'text-atemi-ivory' : 'text-atemi-charcoal'}`}>
+      <h2 className={`font-atemiSerif text-3xl font-medium leading-tight tracking-tight sm:text-4xl ${light ? 'text-atemi-ivory' : 'text-atemi-charcoal'}`}>
         {title}
       </h2>
       {description && (

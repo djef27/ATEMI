@@ -19,7 +19,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         href={`/products/${product.slug}`}
         className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-atemi-forest"
       >
-        <div className="relative mb-3 aspect-[4/5] overflow-hidden bg-atemi-sand">
+        <div className="relative mb-3 aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-atemi-sand shadow-atemi-card">
           <Image
             src={resolvedImage}
             alt=""
