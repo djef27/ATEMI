@@ -11,7 +11,10 @@ import type { Product, Vendor, Category, Profile } from './database';
 export type PublicProduct = Omit<Product, 'supplier_price'> & {
   category?: Pick<Category, 'id' | 'name' | 'slug'>;
   vendor_name?: string;
+  brand_name?: string | null;
   image_url?: string | null;
+  /** Second real product image (hover/focus crossfade); never invented. */
+  hover_image_url?: string | null;
 };
 
 /** Vendor data safe to expose publicly (no whatsapp, no phone) */
@@ -26,6 +29,9 @@ export type PublicProfile = Pick<Profile, 'id' | 'phone' | 'full_name' | 'role'>
 
 export interface CartItem {
   product_id: string;
+  /** Phase 2 cosmetic model: selected variant (display + stock guard). */
+  variant_id?: string | null;
+  variant_label?: string | null;
   name: string;
   slug: string;
   image: string | null;

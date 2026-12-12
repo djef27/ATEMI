@@ -114,6 +114,9 @@ export async function PATCH(
     }
 
     if (updates.description !== undefined) updateData.description = updates.description;
+    if (updates.brand_id) updateData.brand_id = updates.brand_id;
+    if (updates.compare_at_price != null) updateData.compare_at_price = updates.compare_at_price;
+    if (updates.ingredients != null) updateData.ingredients = updates.ingredients;
     if (updates.supplier_price !== undefined) updateData.supplier_price = updates.supplier_price;
     if (updates.stock !== undefined) updateData.stock = updates.stock;
     if (updates.status !== undefined) updateData.status = updates.status;

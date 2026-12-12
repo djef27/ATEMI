@@ -244,6 +244,11 @@ export const productCreateSchema = z.object({
     .nullable()
     .optional(),
 
+  // Cosmetic catalog model (migration 20261212120000, additive/nullable).
+  brand_id: z.string().guid('marque invalide').nullable().optional(),
+  compare_at_price: z.number().int().nonnegative('prix barré invalide').nullable().optional(),
+  ingredients: z.string().max(4000, 'ingrédients trop longs').nullable().optional(),
+
   supplier_price: z
     .number()
     .positive('prix fournisseur invalide'),
@@ -297,6 +302,10 @@ export const productUpdateSchema = z.object({
     .nullable()
     .optional(),
 
+  brand_id: z.string().guid('marque invalide').nullable().optional(),
+  compare_at_price: z.number().int().nonnegative('prix barré invalide').nullable().optional(),
+  ingredients: z.string().max(4000, 'ingrédients trop longs').nullable().optional(),
+
   category_id: z
     .string()
     .guid('category_id invalide')
@@ -340,6 +349,33 @@ export const productUpdateSchema = z.object({
 });
 
 export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
+
+// ---------------------------------------------------------------------------
+// Product variants (cosmetic catalog model)
+// ---------------------------------------------------------------------------
+
+export const productVariantSchema = z.object({
+  sku: z.string().trim().max(64).nullable().optional(),
+  name: z.string().trim().min(1, 'nom de variante requis').max(120),
+  shade_label: z.string().trim().max(80).nullable().optional(),
+  shade_hex: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'teinte hex invalide')
+    .nullable()
+    .optional(),
+  length_label: z.string().trim().max(80).nullable().optional(),
+  texture_label: z.string().trim().max(80).nullable().optional(),
+  density_label: z.string().trim().max(80).nullable().optional(),
+  lace_type_label: z.string().trim().max(80).nullable().optional(),
+  capacity_label: z.string().trim().max(80).nullable().optional(),
+  selling_price: z.number().int().nonnegative('prix invalide'),
+  compare_at_price: z.number().int().nonnegative().nullable().optional(),
+  stock: z.number().int().nonnegative('stock invalide').default(0),
+  is_active: z.boolean().default(true),
+  sort_order: z.number().int().default(0),
+});
+
+export type ProductVariantInput = z.infer<typeof productVariantSchema>;
 
 // ---------------------------------------------------------------------------
 // Delivery zone management (admin)

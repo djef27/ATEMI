@@ -103,6 +103,11 @@ export interface Product {
   id: string;
   vendor_id: string;
   category_id: string;
+  /** Cosmetic catalog model (migration 20261212100000, additive, nullable). */
+  brand_id?: string | null;
+  brand_name?: string | null;
+  compare_at_price?: number | null;
+  ingredients?: string | null;
   name: string;
   slug: string;
   description: string | null;
@@ -130,6 +135,83 @@ export interface ProductImage {
   is_primary: boolean;
   media_type: string;
   created_at: string;
+}
+
+export interface Brand {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  logo_url: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CategoryAttribute {
+  id: string;
+  category_id: string;
+  code: string;
+  label: string;
+  kind: 'select' | 'boolean' | 'number';
+  is_filterable: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface AttributeValue {
+  id: string;
+  attribute_definition_id: string;
+  code: string;
+  label: string;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface ProductAttributeValue {
+  product_id: string;
+  attribute_value_id: string;
+}
+
+export interface ProductVariant {
+  id: string;
+  product_id: string;
+  sku: string | null;
+  name: string;
+  shade_label: string | null;
+  shade_hex: string | null;
+  length_label: string | null;
+  texture_label: string | null;
+  density_label: string | null;
+  lace_type_label: string | null;
+  capacity_label: string | null;
+  selling_price: number;
+  compare_at_price: number | null;
+  stock: number;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductReview {
+  id: string;
+  product_id: string;
+  order_id: string | null;
+  customer_id: string | null;
+  author_name: string | null;
+  rating: number;
+  title: string | null;
+  body: string | null;
+  is_verified_purchase: boolean;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductDeliveryZone {
+  product_id: string;
+  delivery_zone_id: string;
 }
 
 export interface Order {
@@ -297,6 +379,13 @@ export interface Database {
       categories: { Row: Category; Insert: Partial<Category> & Pick<Category, 'name'>; Update: Partial<Category> };
       products: { Row: Product; Insert: Partial<Product> & Pick<Product, 'vendor_id' | 'name' | 'selling_price' | 'deposit_amount' | 'remaining_amount'>; Update: Partial<Product> };
       product_images: { Row: ProductImage; Insert: Partial<ProductImage> & Pick<ProductImage, 'product_id' | 'image_url'>; Update: Partial<ProductImage> };
+      brands: { Row: Brand; Insert: Partial<Brand> & Pick<Brand, 'name' | 'slug'>; Update: Partial<Brand> };
+      category_attributes: { Row: CategoryAttribute; Insert: Partial<CategoryAttribute> & Pick<CategoryAttribute, 'category_id' | 'code' | 'label'>; Update: Partial<CategoryAttribute> };
+      attribute_values: { Row: AttributeValue; Insert: Partial<AttributeValue> & Pick<AttributeValue, 'attribute_definition_id' | 'code' | 'label'>; Update: Partial<AttributeValue> };
+      product_attribute_values: { Row: ProductAttributeValue; Insert: ProductAttributeValue; Update: Partial<ProductAttributeValue> };
+      product_variants: { Row: ProductVariant; Insert: Partial<ProductVariant> & Pick<ProductVariant, 'product_id' | 'name' | 'selling_price'>; Update: Partial<ProductVariant> };
+      product_reviews: { Row: ProductReview; Insert: Partial<ProductReview> & Pick<ProductReview, 'product_id' | 'rating'>; Update: Partial<ProductReview> };
+      product_delivery_zones: { Row: ProductDeliveryZone; Insert: ProductDeliveryZone; Update: Partial<ProductDeliveryZone> };
       orders: { Row: Order; Insert: Partial<Order> & Pick<Order, 'order_number' | 'customer_name' | 'customer_phone' | 'delivery_address' | 'subtotal' | 'total_amount' | 'deposit_amount'>; Update: Partial<Order> };
       order_items: { Row: OrderItem; Insert: Partial<OrderItem> & Pick<OrderItem, 'order_id' | 'product_id' | 'vendor_id' | 'product_name' | 'unit_price' | 'quantity' | 'line_total'>; Update: Partial<OrderItem> };
       payments: { Row: Payment; Insert: Partial<Payment> & Pick<Payment, 'order_id' | 'amount' | 'payment_type'>; Update: Partial<Payment> };

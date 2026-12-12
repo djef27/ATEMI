@@ -22,6 +22,8 @@ interface AddToCartButtonProps {
     stock: number;
     vendor_id: string;
     vendor_name: string;
+    variant_id?: string | null;
+    variant_label?: string | null;
   };
 }
 
@@ -82,7 +84,7 @@ export default function AddToCartButton({ product }: AddToCartButtonProps) {
         type="button"
         onClick={handleAdd}
         disabled={product.stock <= 0}
-        className={`min-h-12 w-full rounded-atemi-pill px-6 py-3 font-semibold transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`min-h-12 w-full rounded-atemi-pill px-6 py-3 font-semibold transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${added ? 'atemi-added-pop' : ''} ${
           added
             ? 'bg-atemi-status-success text-white'
             : 'bg-atemi-forest text-white hover:bg-atemi-charcoal'

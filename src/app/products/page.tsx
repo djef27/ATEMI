@@ -22,7 +22,14 @@ export const metadata: Metadata = {
 };
 
 interface ProductsPageProps {
-  searchParams: Promise<{ q?: string; category?: string; sort?: string; page?: string; availability?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+interface FacetDefinition {
+  defId: string;
+  code: string;
+  label: string;
+  values: Array<{ id: string; label: string; count: number; selected: boolean }>;
 }
 
 function escapeSearchTerm(term: string): string {
@@ -34,11 +41,24 @@ function escapeSearchTerm(term: string): string {
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
   const resolvedSearchParams = await searchParams;
-  const searchQuery = resolvedSearchParams.q?.trim() || '';
-  const categorySlug = resolvedSearchParams.category?.trim() || '';
-  const sortParam = resolvedSearchParams.sort?.trim() || '';
-  const availabilityParam = resolvedSearchParams.availability?.trim() === 'in-stock' ? 'in-stock' : '';
-  const requestedPage = Number.parseInt(resolvedSearchParams.page || '1', 10);
+  const paramStr = (key: string): string => {
+    const v = resolvedSearchParams[key];
+    return typeof v === 'string' ? v.trim() : '';
+  };
+  const searchQuery = paramStr('q');
+  const categorySlug = paramStr('category');
+  const sortParam = paramStr('sort');
+  const availabilityParam = paramStr('availability') === 'in-stock' ? 'in-stock' : '';
+  const newParam = paramStr('new') === '1' ? '1' : '';
+  const brandParam = paramStr('brand');
+  // Dynamic cosmetic facets: f_<code>=<valueId,valueId> (see CosmeticFacets below).
+  const facetParams = new Map<string, string[]>();
+  for (const [key, value] of Object.entries(resolvedSearchParams)) {
+    if (!key.startsWith('f_') || typeof value !== 'string') continue;
+    const ids = value.split(',').map((v) => v.trim()).filter((v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v));
+    if (ids.length > 0) facetParams.set(key.slice(2), ids.slice(0, 20));
+  }
+  const requestedPage = Number.parseInt(paramStr('page') || '1', 10);
   const pageSize = 24;
   const maxPage = Math.floor(Number.MAX_SAFE_INTEGER / (pageSize + 1));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= maxPage
@@ -77,6 +97,92 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     }
   })();
 
+  // Probe for the additive cosmetic columns (pre-migration they do not exist;
+  // probing keeps the main catalogue query untouched in that case).
+  let cosmeticColumnsAvailable = false;
+  let brandIdParam = '';
+  try {
+    const probe = await supabase.from('products').select('brand_id').limit(1);
+    if (!probe.error) {
+      cosmeticColumnsAvailable = true;
+      if (brandParam) {
+        const { data: brandRow } = await supabase.from('brands').select('id').eq('slug', brandParam).maybeSingle();
+        brandIdParam = brandRow?.id || '';
+        if (!brandRow) cosmeticColumnsAvailable = false;
+      }
+    }
+  } catch {
+    cosmeticColumnsAvailable = false;
+  }
+
+  // --- Cosmetic facets (best-effort: hidden entirely until the additive
+  // migration is applied and real attribute data exists). Counts are computed
+  // over active products in the current category scope (before attribute
+  // selection), capped queries; no facet is ever fabricated.
+  const facets: FacetDefinition[] = [];
+  let facetProductIds: string[] | null = null;
+  try {
+    const { data: activeCat } = categorySlug
+      ? await supabase.from('categories').select('id').eq('slug', categorySlug).eq('is_active', true).single()
+      : { data: null };
+    let defsQuery = supabase
+      .from('category_attributes')
+      .select('id, code, label, sort_order')
+      .eq('is_filterable', true)
+      .order('sort_order');
+    if (activeCat?.id) defsQuery = defsQuery.eq('category_id', activeCat.id);
+    const { data: defs, error: defsError } = await defsQuery.limit(12);
+    if (!defsError && defs && defs.length > 0) {
+      const defIds = defs.map((d: { id: string }) => d.id);
+      const { data: values } = await supabase
+        .from('attribute_values')
+        .select('id, attribute_definition_id, label, sort_order')
+        .in('attribute_definition_id', defIds)
+        .order('sort_order');
+      // Scope product ids for counts + filtering.
+      let scopeQuery = supabase.from('products').select('id').eq('status', 'active').limit(5000);
+      if (activeCat?.id) scopeQuery = scopeQuery.eq('category_id', activeCat.id);
+      const { data: scopeRows } = await scopeQuery;
+      const scopeIds = (scopeRows || []).map((r: { id: string }) => r.id);
+      const { data: pavRows } = scopeIds.length
+        ? await supabase.from('product_attribute_values').select('product_id, attribute_value_id').in('product_id', scopeIds)
+        : { data: [] };
+      const countByValue = new Map<string, number>();
+      const productsByValue = new Map<string, Set<string>>();
+      for (const row of pavRows || []) {
+        countByValue.set(row.attribute_value_id, (countByValue.get(row.attribute_value_id) || 0) + 1);
+        if (!productsByValue.has(row.attribute_value_id)) productsByValue.set(row.attribute_value_id, new Set());
+        productsByValue.get(row.attribute_value_id)?.add(row.product_id);
+      }
+      // AND across selected attributes, OR within one attribute.
+      let intersection: Set<string> | null = null;
+      for (const def of defs) {
+        const selected = facetParams.get(def.code) || [];
+        if (selected.length === 0) continue;
+        const union: Set<string> = new Set();
+        for (const vid of selected) productsByValue.get(vid)?.forEach((pid) => union.add(pid));
+        intersection = intersection ? new Set([...intersection].filter((pid: string) => union.has(pid))) : union;
+      }
+      facetProductIds = intersection ? [...intersection] : null;
+      for (const def of defs) {
+        const defValues = (values || [])
+          .filter((v: { attribute_definition_id: string }) => v.attribute_definition_id === def.id)
+          .map((v: { id: string; label: string }) => ({
+            id: v.id,
+            label: v.label,
+            count: countByValue.get(v.id) || 0,
+            selected: (facetParams.get(def.code) || []).includes(v.id),
+          }))
+          .filter((v: { count: number }) => v.count > 0);
+        if (defValues.length > 0) {
+          facets.push({ defId: def.id, code: def.code, label: def.label, values: defValues });
+        }
+      }
+    }
+  } catch {
+    // Cosmetic tables absent (pre-migration): facets simply stay hidden.
+  }
+
   let products: Array<{
     id: string;
     name: string;
@@ -108,7 +214,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         .filter(Boolean)
         .slice(0, 5);
       if (searchTerms.length > 0) {
-        const conditions = searchTerms.flatMap((term) => [
+        const conditions = searchTerms.flatMap((term: string) => [
           `name.ilike.%${term}%`,
           `description.ilike.%${term}%`,
           `slug.ilike.%${term}%`,
@@ -119,6 +225,22 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
     if (availabilityParam === 'in-stock') {
       query = query.gt('stock', 0);
+    }
+
+    if (newParam === '1') {
+      // « Nouveautés » = produits créés sur les 30 derniers jours (donnée réelle).
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      query = query.gte('created_at', since);
+    }
+
+    if (brandParam && cosmeticColumnsAvailable && brandIdParam) {
+      query = query.eq('brand_id', brandIdParam);
+    }
+
+    if (facetProductIds !== null) {
+      query = facetProductIds.length > 0
+        ? query.in('id', facetProductIds)
+        : query.eq('id', '00000000-0000-0000-0000-000000000000');
     }
 
     if (categorySlug) {
@@ -250,6 +372,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     loadCategories(),
   ]);
 
+  const hoverImages = new Map<string, string>();
   if (mediaRows) {
     const grouped = new Map<string, Array<{ product_id: string; image_url: string; is_primary: boolean; sort_order: number }>>();
     for (const row of mediaRows) {
@@ -265,6 +388,35 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         return a.sort_order - b.sort_order;
       });
       primaryImages.set(pid, sorted[0].image_url);
+      if (sorted[1]) hoverImages.set(pid, sorted[1].image_url);
+    }
+  }
+
+  // Cosmetic overlay (brand + prix barré): separate best-effort query so the
+  // catalogue keeps working before the additive migration is applied.
+  const cosmeticByProduct = new Map<string, { brand_name: string | null; compare_at_price: number | null }>();
+  if (cosmeticColumnsAvailable && productIds.length > 0) {
+    try {
+      const { data: cosmeticRows, error: cosmeticError } = await supabase
+        .from('products')
+        .select('id, brand_id, compare_at_price')
+        .in('id', productIds);
+      if (!cosmeticError && cosmeticRows) {
+        const brandIds = Array.from(new Set(cosmeticRows.map((r: { brand_id: string | null }) => r.brand_id).filter(Boolean))) as string[];
+        const brandNames = new Map<string, string>();
+        if (brandIds.length > 0) {
+          const { data: brandRows } = await supabase.from('brands').select('id, name').in('id', brandIds);
+          for (const b of brandRows || []) brandNames.set(b.id, b.name);
+        }
+        for (const row of cosmeticRows) {
+          cosmeticByProduct.set(String(row.id), {
+            brand_name: row.brand_id ? brandNames.get(row.brand_id) || null : null,
+            compare_at_price: row.compare_at_price != null ? Number(row.compare_at_price) : null,
+          });
+        }
+      }
+    } catch {
+      // Pre-migration: overlay stays empty, cards render as before.
     }
   }
 
@@ -298,7 +450,10 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     updated_at: '',
     category: categoryMap.get(p.category_id) || undefined,
     vendor_name: vendorMap.get(p.vendor_id) || undefined,
+    brand_name: cosmeticByProduct.get(String(p.id))?.brand_name ?? null,
+    compare_at_price: cosmeticByProduct.get(String(p.id))?.compare_at_price ?? null,
     image_url: primaryImages.get(String(p.id)) || null,
+    hover_image_url: hoverImages.get(String(p.id)) || null,
   }));
 
   const activeCategory = categories.find(c => c.slug === categorySlug);
@@ -308,10 +463,63 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     if (categorySlug) params.set('category', categorySlug);
     if (sortParam) params.set('sort', sortParam);
     if (availabilityParam) params.set('availability', availabilityParam);
+    if (newParam) params.set('new', newParam);
+    if (brandParam) params.set('brand', brandParam);
+    for (const [code, ids] of facetParams) params.set(`f_${code}`, ids.join(','));
     if (targetPage > 1) params.set('page', String(targetPage));
     const queryString = params.toString();
     return queryString ? `/products?${queryString}` : '/products';
   };
+
+  const facetHref = (code: string, valueId: string) => {
+    const params = new URLSearchParams();
+    if (searchQuery) params.set('q', searchQuery);
+    if (categorySlug) params.set('category', categorySlug);
+    if (sortParam) params.set('sort', sortParam);
+    if (availabilityParam) params.set('availability', availabilityParam);
+    if (newParam) params.set('new', newParam);
+    if (brandParam) params.set('brand', brandParam);
+    for (const [c, ids] of facetParams) {
+      const next = c === code ? ids.filter((id) => id !== valueId) : ids;
+      if (next.length > 0) params.set(`f_${c}`, next.join(','));
+    }
+    const current = facetParams.get(code) || [];
+    if (!current.includes(valueId)) {
+      const next = [...current, valueId];
+      params.set(`f_${code}`, next.join(','));
+    }
+    const qs = params.toString();
+    return qs ? `/products?${qs}` : '/products';
+  };
+
+  const facetBlock = facets.length > 0 ? (
+    <div className="mb-7 grid gap-5 rounded-atemi-lg border border-atemi-sand bg-white/60 p-4 sm:grid-cols-2 lg:grid-cols-3 lg:p-5">
+      {facets.map((facet) => (
+        <fieldset key={facet.defId}>
+          <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-atemi-charcoal">
+            {facet.label}
+          </legend>
+          <div className="flex flex-wrap gap-1.5">
+            {facet.values.map((value) => (
+              <Link
+                key={value.id}
+                href={facetHref(facet.code, value.id)}
+                aria-pressed={value.selected}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-atemi-pill px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest ${
+                  value.selected
+                    ? 'bg-atemi-charcoal text-atemi-ivory'
+                    : 'border border-atemi-sand bg-white text-atemi-charcoal hover:bg-atemi-ivory'
+                }`}
+              >
+                {value.label}
+                <span className={value.selected ? 'text-atemi-ivory/70' : 'text-atemi-muted'}>({value.count})</span>
+              </Link>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+    </div>
+  ) : null;
 
   return (
     <main className="min-h-screen bg-atemi-ivory">
@@ -343,6 +551,16 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               <MobileFilterBar categories={categories} />
             </Suspense>
           </div>
+        )}
+
+        {/* Mobile: attribute facets in a native collapsible panel */}
+        {facetBlock && (
+          <details className="mb-4 lg:hidden">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-atemi-pill border border-atemi-sand bg-white px-4 py-2 text-sm font-semibold text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest">
+              Affiner par caractéristiques
+            </summary>
+            <div className="pt-3">{facetBlock}</div>
+          </details>
         )}
 
         {/* Desktop: category pills + sort */}
@@ -389,10 +607,36 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             >
               En stock
             </Link>
+            <Link
+              href={newParam === '1'
+                ? `/products${searchQuery || categorySlug || sortParam || availabilityParam ? `?${new URLSearchParams({ ...(searchQuery ? { q: searchQuery } : {}), ...(categorySlug ? { category: categorySlug } : {}), ...(sortParam ? { sort: sortParam } : {}), ...(availabilityParam ? { availability: availabilityParam } : {}) }).toString()}` : ''}`
+                : `/products?new=1${categorySlug ? `&category=${categorySlug}` : ''}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''}${sortParam ? `&sort=${sortParam}` : ''}${availabilityParam ? `&availability=${availabilityParam}` : ''}`}
+              aria-pressed={newParam === '1'}
+              className={`rounded-atemi-pill px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest ${
+                newParam === '1'
+                  ? 'bg-atemi-terracotta text-white'
+                  : 'border border-atemi-sand bg-transparent text-atemi-charcoal hover:bg-white'
+              }`}
+            >
+              Nouveautés (30 j)
+            </Link>
             <Suspense fallback={<div className="h-9 w-40 animate-pulse rounded-atemi-md bg-atemi-sand" />}>
               <SortSelect />
             </Suspense>
           </div>
+        </div>
+
+        {/* Desktop: dynamic attribute facets (real data only; hidden pre-migration) */}
+        <div className="hidden lg:block">{facetBlock}</div>
+
+        <div className="mb-5 flex flex-wrap items-center gap-2 lg:hidden">
+          <Link
+            href={newParam === '1' ? '/products' : `/products?new=1${categorySlug ? `&category=${categorySlug}` : ''}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''}`}
+            aria-pressed={newParam === '1'}
+            className={`rounded-atemi-pill px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest ${newParam === '1' ? 'bg-atemi-terracotta text-white' : 'border border-atemi-sand bg-white text-atemi-charcoal'}`}
+          >
+            Nouveautés (30 j)
+          </Link>
         </div>
 
         {queryError && (
@@ -458,8 +702,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
         {formattedProducts.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
-            {formattedProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
+            {formattedProducts.map((product, index) => (
+              <ProductCard key={product.id} product={product} index={index} />
             ))}
           </div>
         )}

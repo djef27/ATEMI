@@ -2,6 +2,8 @@ import { createPublicServerSupabaseClient } from '@/lib/supabase/server';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import AddToCartButton from '@/components/add-to-cart-button';
+import VariantPurchase from '@/components/variant-purchase';
+import type { ProductVariant } from '@/types/database';
 import ProductGallery from '@/components/product-gallery';
 import Breadcrumbs from '@/components/breadcrumbs';
 import Image from 'next/image';
@@ -170,11 +172,123 @@ export default async function ProductPage({ params }: ProductPageProps) {
     }
   })();
 
-  const [mediaRows, vendor, category] = await Promise.all([
+  // --- Cosmetic model (best-effort): each fetch degrades to empty when the
+  // additive migration is not applied yet. Nothing is fabricated.
+  const cosmeticPromise = (async () => {
+    try {
+      const { data } = await db
+        .from('products')
+        .select('brand_id, compare_at_price, ingredients')
+        .eq('id', String(product.id))
+        .maybeSingle();
+      return data as { brand_id: string | null; compare_at_price: number | null; ingredients: string | null } | null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const variantsPromise = (async (): Promise<ProductVariant[]> => {
+    try {
+      const { data, error } = await db
+        .from('product_variants')
+        .select('*')
+        .eq('product_id', String(product.id))
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true });
+      if (error) return [];
+      return (data || []) as ProductVariant[];
+    } catch {
+      return [];
+    }
+  })();
+
+  const attributesPromise = (async (): Promise<Array<{ label: string; value: string }>> => {
+    try {
+      const { data: pav } = await db
+        .from('product_attribute_values')
+        .select('attribute_value_id')
+        .eq('product_id', String(product.id));
+      if (!pav || pav.length === 0) return [];
+      const { data: values } = await db
+        .from('attribute_values')
+        .select('id, attribute_definition_id, label')
+        .in('id', pav.map((r: { attribute_value_id: string }) => r.attribute_value_id));
+      if (!values || values.length === 0) return [];
+      const { data: defs } = await db
+        .from('category_attributes')
+        .select('id, label')
+        .in('id', Array.from(new Set(values.map((v: { attribute_definition_id: string }) => v.attribute_definition_id))));
+      const defLabels = new Map((defs || []).map((d: { id: string; label: string }) => [d.id, d.label]));
+      return values.map((v: { attribute_definition_id: string; label: string }) => ({
+        label: defLabels.get(v.attribute_definition_id) || 'Caractéristique',
+        value: v.label,
+      }));
+    } catch {
+      return [];
+    }
+  })();
+
+  const reviewsPromise = (async () => {
+    try {
+      const { data, error } = await db
+        .from('product_reviews')
+        .select('id, rating, title, body, author_name, is_verified_purchase, created_at')
+        .eq('product_id', String(product.id))
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) return [];
+      return data || [];
+    } catch {
+      return [];
+    }
+  })();
+
+  const deliveryZonesPromise = (async (): Promise<string[]> => {
+    try {
+      const { data: links } = await db
+        .from('product_delivery_zones')
+        .select('delivery_zone_id')
+        .eq('product_id', String(product.id));
+      if (!links || links.length === 0) return [];
+      const { data: zones } = await db
+        .from('delivery_zones')
+        .select('city, zone_name, is_active')
+        .in('id', links.map((l: { delivery_zone_id: string }) => l.delivery_zone_id));
+      return (zones || [])
+        .filter((z: { is_active: boolean }) => z.is_active)
+        .map((z: { city: string; zone_name: string }) => `${z.city} — ${z.zone_name}`);
+    } catch {
+      return [];
+    }
+  })();
+
+  const [mediaRows, vendor, category, cosmetic, variants, attributeLabels, reviews, zoneNames] = await Promise.all([
     mediaPromise,
     vendorPromise,
     categoryPromise,
+    cosmeticPromise,
+    variantsPromise,
+    attributesPromise,
+    reviewsPromise,
+    deliveryZonesPromise,
   ]);
+
+  let brandName: string | null = null;
+  if (cosmetic?.brand_id) {
+    try {
+      const { data: brand } = await db.from('brands').select('name').eq('id', cosmetic.brand_id).maybeSingle();
+      brandName = brand?.name || null;
+    } catch {
+      brandName = null;
+    }
+  }
+  const compareAtPrice = cosmetic?.compare_at_price != null && Number(cosmetic.compare_at_price) > Number(product.selling_price || 0)
+    ? Number(cosmetic.compare_at_price)
+    : null;
+  const reviewAverage = reviews.length > 0
+    ? reviews.reduce((sum: number, r: { rating: number }) => sum + Number(r.rating), 0) / reviews.length
+    : null;
 
   const images = mediaRows
     .filter(m => m.media_type === 'image')
@@ -241,7 +355,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.05fr_.95fr] lg:gap-16">
           <div className="space-y-4">
-          <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-atemi-sand shadow-atemi-card">
+          <div
+            className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-atemi-sand shadow-atemi-card"
+            style={{ viewTransitionName: `product-${String(product.slug || slug).replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'item'}` } as React.CSSProperties}
+          >
             <Image
               src={primaryImageUrl}
               alt={images[0]?.alt_text || (images.length > 0 ? productName : '')}
@@ -272,10 +389,21 @@ export default async function ProductPage({ params }: ProductPageProps) {
               </p>
             )}
 
-            <div className="mb-6 border-y border-atemi-sand py-5">
+            {brandName && (
+              <p className="mb-2 text-sm text-atemi-muted">
+                Marque : <span className="font-medium text-atemi-charcoal">{brandName}</span>
+              </p>
+            )}
+
+            <div className="mb-6 flex flex-wrap items-baseline gap-x-3 border-y border-atemi-sand py-5">
               <span className="text-2xl font-semibold tracking-tight text-atemi-charcoal sm:text-3xl">
                 {formatPrice(productSellingPrice)}
               </span>
+              {compareAtPrice && (
+                <span className="text-base text-atemi-muted line-through" aria-label={`Prix avant réduction : ${formatPrice(compareAtPrice)}`}>
+                  {formatPrice(compareAtPrice)}
+                </span>
+              )}
             </div>
 
             <div className="mb-6">
@@ -297,7 +425,21 @@ export default async function ProductPage({ params }: ProductPageProps) {
             )}
 
             <div className="mt-2">
-              {productStock > 0 ? (
+              {variants.length > 0 ? (
+                <VariantPurchase
+                  base={{
+                    product_id: productForCart.product_id,
+                    name: productForCart.name,
+                    slug: productForCart.slug,
+                    image: productForCart.image,
+                    supplier_price: productForCart.supplier_price,
+                    deposit_rate: productForCart.deposit_rate,
+                    vendor_id: productForCart.vendor_id,
+                    vendor_name: productForCart.vendor_name,
+                  }}
+                  variants={variants}
+                />
+              ) : productStock > 0 ? (
                 <AddToCartButton product={productForCart} />
               ) : (
                 <button
@@ -320,6 +462,73 @@ export default async function ProductPage({ params }: ProductPageProps) {
             </div>
           </div>
         </div>
+
+        {/* Cosmetic details: rendered only when real data exists. */}
+        {attributeLabels.length > 0 && (
+          <section aria-labelledby="product-attributes-title" className="atemi-scroll-reveal mt-12 rounded-[1.5rem] border border-atemi-sand bg-white p-6 shadow-atemi-card">
+            <h2 id="product-attributes-title" className="mb-4 font-atemiSerif text-xl text-atemi-charcoal">Caractéristiques</h2>
+            <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              {attributeLabels.map((attr, i) => (
+                <div key={`${attr.label}-${i}`} className="flex items-baseline justify-between gap-4 border-b border-atemi-sand/70 pb-2">
+                  <dt className="text-sm text-atemi-muted">{attr.label}</dt>
+                  <dd className="text-sm font-medium text-atemi-charcoal">{attr.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        {cosmetic?.ingredients && (
+          <section aria-labelledby="product-ingredients-title" className="mt-8 rounded-[1.5rem] border border-atemi-sand bg-white p-6 shadow-atemi-card">
+            <h2 id="product-ingredients-title" className="mb-3 font-atemiSerif text-xl text-atemi-charcoal">Ingrédients</h2>
+            <p className="whitespace-pre-line text-sm leading-6 text-atemi-muted">{cosmetic.ingredients}</p>
+          </section>
+        )}
+
+        {zoneNames.length > 0 && (
+          <section aria-labelledby="product-delivery-title" className="mt-8 rounded-[1.5rem] border border-atemi-sand bg-white p-6 shadow-atemi-card">
+            <h2 id="product-delivery-title" className="mb-3 font-atemiSerif text-xl text-atemi-charcoal">Livraison possible vers</h2>
+            <ul className="space-y-1.5 text-sm text-atemi-muted">
+              {zoneNames.map((zone) => (
+                <li key={zone}>{zone}</li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs leading-5 text-atemi-muted">
+              Les frais exacts sont calculés au paiement selon votre adresse.
+            </p>
+          </section>
+        )}
+
+        {reviews.length > 0 && reviewAverage !== null && (
+          <section aria-labelledby="product-reviews-title" className="atemi-scroll-reveal mt-8 rounded-[1.5rem] border border-atemi-sand bg-white p-6 shadow-atemi-card">
+            <div className="mb-4 flex flex-wrap items-baseline gap-x-3">
+              <h2 id="product-reviews-title" className="font-atemiSerif text-xl text-atemi-charcoal">Avis clients</h2>
+              <span className="text-sm font-semibold text-atemi-charcoal">
+                {reviewAverage.toFixed(1).replace('.', ',')} / 5
+              </span>
+              <span className="text-sm text-atemi-muted">({reviews.length} avis approuvé{reviews.length > 1 ? 's' : ''})</span>
+            </div>
+            <ul className="divide-y divide-atemi-sand/70">
+              {reviews.map((review: { id: string; rating: number; title: string | null; body: string | null; author_name: string | null; is_verified_purchase: boolean }) => (
+                <li key={review.id} className="py-4">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-sm font-semibold text-atemi-charcoal" aria-label={`Note : ${review.rating} sur 5`}>
+                      {'★'.repeat(Number(review.rating))}{'☆'.repeat(5 - Number(review.rating))}
+                    </span>
+                    {review.is_verified_purchase && (
+                      <span className="rounded-atemi-pill bg-atemi-status-success-surface px-2 py-0.5 text-[11px] font-semibold text-atemi-status-success">
+                        Achat vérifié
+                      </span>
+                    )}
+                    {review.author_name && <span className="text-sm text-atemi-muted">{review.author_name}</span>}
+                  </div>
+                  {review.title && <p className="mt-1.5 text-sm font-medium text-atemi-charcoal">{review.title}</p>}
+                  {review.body && <p className="mt-1 text-sm leading-6 text-atemi-muted">{review.body}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Similar products */}
         <SimilarProducts

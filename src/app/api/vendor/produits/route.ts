@@ -92,6 +92,11 @@ export async function POST(request: NextRequest) {
         name: parsed.data.name,
         slug,
         description: parsed.data.description ?? null,
+        // Cosmetic fields: only sent when provided (columns arrive with the
+        // additive migration; pre-migration behaviour is unchanged).
+        ...(parsed.data.brand_id ? { brand_id: parsed.data.brand_id } : {}),
+        ...(parsed.data.compare_at_price != null ? { compare_at_price: parsed.data.compare_at_price } : {}),
+        ...(parsed.data.ingredients ? { ingredients: parsed.data.ingredients } : {}),
         supplier_price: parsed.data.supplier_price,
         selling_price,
         // BIZ-001: full_payment uniquement — les colonnes historiques restent alignées.

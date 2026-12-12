@@ -18,6 +18,9 @@ interface ProductWithVendor extends Product {
 interface EditForm {
   name: string;
   description: string;
+  brand_id: string;
+  compare_at_price: number;
+  ingredients: string;
   category_id: string;
   supplier_price: number;
   selling_price: number;
@@ -40,6 +43,9 @@ const emptyForm: ProductCreateInput = {
   category_id: '',
   name: '',
   description: null,
+  brand_id: null,
+  compare_at_price: null,
+  ingredients: null,
   supplier_price: 0,
   selling_price: 0,
   deposit_rate: 0,
@@ -60,6 +66,7 @@ export default function AdminProduitsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Array<{ id: string; name: string }>>([]);
   const [createdProductId, setCreatedProductId] = useState<string | null>(null);
   const [media, setMedia] = useState<UploadedMedia[]>([]);
   const [mediaSaving, setMediaSaving] = useState(false);
@@ -98,6 +105,13 @@ export default function AdminProduitsPage() {
       }
       setVendors((vendorsRes.data as Vendor[]) || []);
       setCategories((categoriesRes.data as Category[]) || []);
+      // Brands table arrives with the cosmetic migration; tolerate absence.
+      try {
+        const { data: brandRows } = await supabase.from('brands').select('id, name').eq('is_active', true).order('name');
+        setBrands((brandRows as Array<{ id: string; name: string }>) || []);
+      } catch {
+        setBrands([]);
+      }
     } catch (err) {
       console.error('Error fetching form data:', err);
     }
@@ -192,6 +206,9 @@ export default function AdminProduitsPage() {
     setEditForm({
       name: product.name,
       description: product.description || '',
+      brand_id: product.brand_id || '',
+      compare_at_price: Number(product.compare_at_price || 0),
+      ingredients: product.ingredients || '',
       category_id: product.category_id,
       supplier_price: product.supplier_price,
       selling_price: product.selling_price,
@@ -215,6 +232,9 @@ export default function AdminProduitsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...editForm,
+          brand_id: editForm.brand_id || null,
+          compare_at_price: editForm.compare_at_price > 0 ? editForm.compare_at_price : null,
+          ingredients: editForm.ingredients || null,
           description: editForm.description || null,
         }),
       });
@@ -498,6 +518,46 @@ export default function AdminProduitsPage() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="admin-brand" className="block text-sm font-medium text-gray-700 mb-1">Marque</label>
+                    <select
+                      id="admin-brand"
+                      value={form.brand_id || ''}
+                      onChange={(e) => setForm({ ...form, brand_id: e.target.value || null })}
+                      className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    >
+                      <option value="">Aucune marque</option>
+                      {brands.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="admin-compare" className="block text-sm font-medium text-gray-700 mb-1">Prix barré (FCFA, optionnel)</label>
+                    <input
+                      id="admin-compare"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={form.compare_at_price ?? ''}
+                      onChange={(e) => setForm({ ...form, compare_at_price: e.target.value === '' ? null : Number(e.target.value) })}
+                      className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="admin-ingredients" className="block text-sm font-medium text-gray-700 mb-1">Ingrédients (optionnel)</label>
+                    <input
+                      id="admin-ingredients"
+                      type="text"
+                      value={form.ingredients || ''}
+                      onChange={(e) => setForm({ ...form, ingredients: e.target.value || null })}
+                      placeholder="Laisser vide si non renseigné"
+                      className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    />
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Frais divers (FCFA)</label>
@@ -702,6 +762,46 @@ export default function AdminProduitsPage() {
                     value={editForm.logistics_fee}
                     onChange={(e) => setEditForm({ ...editForm, logistics_fee: Number(e.target.value) })}
                     className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="admin-edit-brand" className="block text-sm font-medium text-gray-700 mb-1">Marque</label>
+                  <select
+                    id="admin-edit-brand"
+                    value={editForm.brand_id}
+                    onChange={(e) => setEditForm({ ...editForm, brand_id: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                  >
+                    <option value="">Aucune marque</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="admin-edit-compare" className="block text-sm font-medium text-gray-700 mb-1">Prix barré (FCFA, 0 = aucun)</label>
+                  <input
+                    id="admin-edit-compare"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={editForm.compare_at_price || ''}
+                    onChange={(e) => setEditForm({ ...editForm, compare_at_price: Number(e.target.value) })}
+                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="admin-edit-ingredients" className="block text-sm font-medium text-gray-700 mb-1">Ingrédients (optionnel)</label>
+                  <input
+                    id="admin-edit-ingredients"
+                    type="text"
+                    value={editForm.ingredients}
+                    onChange={(e) => setEditForm({ ...editForm, ingredients: e.target.value })}
+                    placeholder="Laisser vide si non renseigné"
+                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                   />
                 </div>
               </div>
