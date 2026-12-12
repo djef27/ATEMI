@@ -210,4 +210,72 @@ describe('POST /api/payment/initiate — SasPay hosted checkout', () => {
     expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
     expect(insertCalls).toEqual([]);
   });
+
+  it('fails safe (502) and marks the session unknown when the provider call fails', async () => {
+    mockCreateCheckoutSession.mockRejectedValueOnce(new Error('provider down'));
+    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { POST } = await import('@/app/api/payment/initiate/route');
+      const response = await POST(createRequest());
+      expect(response.status).toBe(502);
+      const body = await response.json();
+      expect(body.success).toBe(false);
+      // The ambiguous session is locked for reconciliation, never silently reused as paid.
+      expect(updateCalls).toContainEqual([
+        'saspay_checkout_sessions',
+        expect.objectContaining({ status: 'unknown' }),
+      ]);
+    } finally {
+      consoleSpy.mockRestore();
+    }
+  });
+
+  it('returns 202 pending_confirmation for an in-flight session without a second provider call', async () => {
+    existingSession = {
+      id: 'session-row-creating',
+      provider_session_id: null,
+      checkout_url: null,
+      status: 'creating',
+      description: 'ATEMI-payment-1',
+    };
+    const { POST } = await import('@/app/api/payment/initiate/route');
+    const response = await POST(createRequest());
+    expect(response.status).toBe(202);
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      provider: 'saspay',
+      pending_confirmation: true,
+    });
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+    expect(insertCalls).toEqual([]);
+  });
+
+  it('rejects non-BJ countries before any provider call (adapter is BJ-only)', async () => {
+    const { POST } = await import('@/app/api/payment/initiate/route');
+    const response = await POST(createRequest('CI'));
+    // Rejected by the upstream country validation (400) before the provider call.
+    expect(response.status).toBe(400);
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+    expect(insertCalls).toEqual([]);
+  });
+
+  it('always charges the persisted payment amount, never a client-supplied amount', async () => {
+    const { POST } = await import('@/app/api/payment/initiate/route');
+    const request = new NextRequest('http://localhost/api/payment/initiate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'Idempotency-Key': 'test-idempotency-key' },
+      body: JSON.stringify({
+        order_number: 'ATM-TEST',
+        tracking_token: '550e8400-e29b-41d4-a716-446655440004',
+        country: 'BJ',
+        payment_method: 'mobile_money',
+        amount: 1,
+      }),
+    });
+    const response = await POST(request);
+    expect(response.status).toBe(200);
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 5000 })
+    );
+  });
 });
