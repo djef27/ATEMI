@@ -18,11 +18,11 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
           <p className="cosmetic-kicker">Beauté · Cheveux · Parfums</p>
 
           <h1 className="max-w-xl font-atemiSerif text-5xl font-medium leading-[1.02] tracking-tight text-atemi-charcoal sm:text-6xl lg:text-[4.5rem]">
-            Votre rituel,
-            <span className="block italic text-atemi-terracotta-text">bien composé.</span>
+            <span className="atemi-hero-line">Votre rituel,</span>
+            <span className="atemi-hero-line atemi-hero-line-delay italic text-atemi-terracotta-text">bien composé.</span>
           </h1>
 
-          <p className="mt-6 max-w-lg text-base leading-7 text-atemi-muted sm:text-lg sm:leading-8">
+          <p className="atemi-hero-fade mt-6 max-w-lg text-base leading-7 text-atemi-muted sm:text-lg sm:leading-8">
             Perruques, extensions et soins capillaires, maquillage, soins du visage et du corps,
             parfums et accessoires — une sélection de vendeurs indépendants, avec les informations
             de chaque produit avant l’achat.
@@ -51,7 +51,7 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
           </div>
         </div>
 
-        <figure className="group relative mx-auto w-full max-w-[560px] lg:ml-auto">
+        <figure className="atemi-hero-parallax group relative mx-auto w-full max-w-[560px] lg:ml-auto">
           <div className="absolute -left-4 -top-4 hidden size-24 border border-atemi-terracotta/30 sm:block" aria-hidden="true" />
           <div className="absolute -bottom-4 -right-4 hidden size-32 rounded-[2rem] bg-atemi-sand/50 sm:block" aria-hidden="true" />
 

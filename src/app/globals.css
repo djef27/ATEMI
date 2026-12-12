@@ -81,6 +81,16 @@
 
   --atemi-motion-fast: 150ms;
   --atemi-motion-base: 200ms;
+  /* Phase 2 motion system (docs/design/MOTION.md). CSS-first: 0 JS added. */
+  --atemi-motion-page: 320ms;
+  --atemi-motion-card: 450ms;
+  --atemi-motion-drawer: 260ms;
+  --atemi-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --atemi-ease-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141 6.1%, 0.281 11.4%, 0.723 22.5%, 0.938 28.1%,
+    1.017 31.5%, 1.057 36.1%, 1.047 40.6%, 0.99 47.2%, 0.958 53.1%, 0.967 59.9%,
+    1.007 71.6%, 1.003 83.7%, 1
+  );
 }
 
 .atemi-dialog::backdrop {
@@ -275,6 +285,100 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ============ Phase 2 motion (CSS-first, progressive enhancement) ============ */
+/* Content is always visible without these animations: every effect below is
+   gated behind @supports or an explicit class added on mount, animates only
+   transform/opacity, and is neutralised by the reduced-motion block above. */
+
+@keyframes atemi-hero-line {
+  from { opacity: 0; transform: translateY(0.55em); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.atemi-hero-line {
+  display: block;
+  animation: atemi-hero-line 700ms var(--atemi-ease-out) both;
+}
+.atemi-hero-line-delay { animation-delay: 120ms; }
+.atemi-hero-fade {
+  animation: atemi-hero-line 700ms var(--atemi-ease-out) 240ms both;
+}
+
+@keyframes atemi-card-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.atemi-card-in {
+  animation: atemi-card-in var(--atemi-motion-card) var(--atemi-ease-out) both;
+  animation-delay: calc(min(var(--atemi-card-index, 0), 11) * 45ms);
+}
+
+@keyframes atemi-pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.atemi-pop-in { animation: atemi-pop-in 220ms var(--atemi-ease-out) both; transform-origin: top center; }
+
+@keyframes atemi-drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes atemi-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.atemi-drawer-in { animation: atemi-drawer-in var(--atemi-motion-drawer) var(--atemi-ease-out) both; }
+.atemi-backdrop-in { animation: atemi-fade-in var(--atemi-motion-drawer) ease-out both; }
+.atemi-menu-in { animation: atemi-drawer-in var(--atemi-motion-drawer) var(--atemi-ease-out) both; }
+
+@keyframes atemi-media-in {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+.atemi-media-in { animation: atemi-media-in 280ms var(--atemi-ease-out) both; }
+
+@keyframes atemi-added-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+.atemi-added-pop { animation: atemi-added-pop 320ms var(--atemi-ease-spring); }
+
+@keyframes atemi-qty-pop {
+  from { opacity: 0.2; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.atemi-qty-pop { display: inline-block; animation: atemi-qty-pop 180ms var(--atemi-ease-out) both; }
+
+/* Scroll-driven reveals/parallax: Chromium-class browsers only. Unsupported
+   browsers keep the IntersectionObserver reveals (ScrollReveal) untouched. */
+@supports (animation-timeline: view()) {
+  .atemi-scroll-reveal {
+    animation: atemi-card-in 600ms var(--atemi-ease-out) both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+  .atemi-hero-parallax {
+    animation: atemi-hero-drift 1ms linear both;
+    animation-timeline: scroll(root block);
+  }
+  @keyframes atemi-hero-drift {
+    from { transform: translateY(0); }
+    to { transform: translateY(14px); }
+  }
+}
+
+/* Page + shared-element transitions (driven by view-transition-router.tsx,
+   feature-detected; without the API this CSS is inert). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--atemi-motion-page);
+  animation-timing-function: ease-out;
+}
+::view-transition-group(*.atemi-shared-image) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--atemi-ease-out);
 }
 
 @media print {

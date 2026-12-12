@@ -93,7 +93,7 @@ export default function CartDrawer({
     <>
       <div
         data-testid="cart-drawer-backdrop"
-        className="fixed inset-0 z-[70] bg-atemi-charcoal/35"
+        className="atemi-backdrop-in fixed inset-0 z-[70] bg-atemi-charcoal/35"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -104,7 +104,7 @@ export default function CartDrawer({
         aria-labelledby="cart-drawer-title"
         tabIndex={-1}
         onKeyDown={trapFocus}
-        className="fixed inset-y-0 right-0 z-[80] flex w-full max-w-md flex-col border-l border-atemi-sand bg-atemi-ivory shadow-atemi-overlay"
+        className="atemi-drawer-in fixed inset-y-0 right-0 z-[80] flex w-full max-w-md flex-col border-l border-atemi-sand bg-atemi-ivory shadow-atemi-overlay"
       >
         <div className="flex items-center justify-between border-b border-atemi-sand px-5 py-4">
           <div>
@@ -196,7 +196,7 @@ export default function CartDrawer({
                             <Minus className="size-3.5" aria-hidden="true" />
                           </button>
                           <output className="min-w-8 text-center text-sm font-semibold text-atemi-charcoal" aria-live="polite">
-                            {item.quantity}
+                            <span key={item.quantity} className="atemi-qty-pop">{item.quantity}</span>
                           </output>
                           <button
                             type="button"

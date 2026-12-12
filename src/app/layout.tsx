@@ -5,6 +5,7 @@ import { ToastProvider } from '@/components/toast-provider';
 import Header from '@/components/header';
 import Footer from '@/components/footer';
 import ScrollToTop from '@/components/scroll-to-top';
+import ViewTransitionRouter from '@/components/view-transition-router';
 import { getAppUrl } from '@/lib/app-url';
 
 export const metadata: Metadata = {
@@ -75,6 +76,7 @@ export default function RootLayout({
             >
               Aller au contenu principal
             </a>
+            <ViewTransitionRouter />
             <Header />
             <div id="main-content" tabIndex={-1}>
               {children}

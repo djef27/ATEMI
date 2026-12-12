@@ -209,7 +209,8 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
 
                 {shopOpen && (
                   <div className="absolute left-1/2 top-full -translate-x-1/2 pt-3">
-                    <div className="min-w-[220px] rounded-atemi-lg border border-atemi-sand bg-white py-3 shadow-atemi-overlay">
+                    <div className="atemi-pop-in flex min-w-[340px] overflow-hidden rounded-atemi-lg border border-atemi-sand bg-white shadow-atemi-overlay">
+                    <div className="min-w-[220px] py-3">
                       <Link
                         href="/products"
                         className="block px-5 py-2.5 text-sm font-medium text-atemi-charcoal transition-colors hover:bg-atemi-ivory"
@@ -230,6 +231,17 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
                           </Link>
                         );
                       })}
+                    </div>
+                    {categories.find((cat) => cat.image_url) && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={categories.find((cat) => cat.image_url)?.image_url || ''}
+                        alt=""
+                        aria-hidden="true"
+                        className="hidden w-36 shrink-0 object-cover lg:block"
+                        loading="lazy"
+                      />
+                    )}
                     </div>
                   </div>
                 )}
@@ -469,7 +481,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
         <>
           <div
             data-testid="mobile-menu-backdrop"
-            className="fixed inset-0 z-40 bg-atemi-charcoal/30 lg:hidden"
+            className="atemi-backdrop-in fixed inset-0 z-40 bg-atemi-charcoal/30 lg:hidden"
             onClick={() => setMenuOpen(false)}
             aria-hidden="true"
           />
@@ -482,7 +494,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
             aria-labelledby="mobile-menu-title"
             tabIndex={-1}
             onKeyDown={trapMenuFocus}
-            className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-sm flex-col border-l border-atemi-sand bg-atemi-ivory lg:hidden"
+            className="atemi-menu-in fixed inset-y-0 right-0 z-[60] flex w-full max-w-sm flex-col border-l border-atemi-sand bg-atemi-ivory lg:hidden"
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-atemi-sand bg-atemi-ivory px-4 py-3">
               <h2 id="mobile-menu-title" className="text-sm font-semibold text-atemi-charcoal">Menu</h2>

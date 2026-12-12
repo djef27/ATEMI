@@ -146,7 +146,7 @@ export default function ProductGallery({ images, videos, productName }: ProductG
               {/* Scrollable content area - uses dynamic viewport height for mobile browsers */}
               <nav className="flex-1 overflow-y-auto overscroll-contain py-4 space-y-1 pb-safe max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-3rem)]">
                 {/* Media display */}
-                <div className="relative w-full max-w-3xl aspect-square mx-4 sm:mx-auto" onClick={(e) => e.stopPropagation()}>
+                <div key={`${selectedMediaType}-${selectedIndex}`} className="atemi-media-in relative w-full max-w-3xl aspect-square mx-4 sm:mx-auto" onClick={(e) => e.stopPropagation()}>
                   {selectedMediaType === 'image' ? (
                     <>
                       <Image
