@@ -540,6 +540,26 @@ export default function CheckoutPage() {
     errorRef.current?.focus({ preventScroll: true });
   }, [error]);
 
+  const focusFirstFieldError = (errors: Partial<Record<CheckoutCustomerField, string>>) => {
+    const orderedFields: Array<{ field: CheckoutCustomerField; id: string }> = [
+      { field: 'customer_name', id: 'fullName' },
+      { field: 'customer_email', id: 'email' },
+      { field: 'customer_phone', id: 'phone' },
+      { field: 'delivery_city', id: 'city' },
+      { field: 'delivery_address', id: 'address' },
+    ];
+    for (const { field, id } of orderedFields) {
+      if (!errors[field]) continue;
+      const element = document.getElementById(id);
+      if (!element) continue;
+      element.focus();
+      if (typeof element.scrollIntoView === 'function') {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     setPaymentMethodsLoading(true);
@@ -628,10 +648,13 @@ export default function CheckoutPage() {
         }
       }
       setFieldErrors(validationErrors);
+      focusFirstFieldError(validationErrors);
       return;
     }
     if (deliveryRequired && !address.trim()) {
-      setFieldErrors({ delivery_address: 'L’adresse de livraison est requise.' });
+      const addressError = { delivery_address: 'L’adresse de livraison est requise.' };
+      setFieldErrors(addressError);
+      focusFirstFieldError(addressError);
       return;
     }
     if (deliveryRequired && countryCatalog.loading) {
@@ -670,7 +693,9 @@ export default function CheckoutPage() {
       return;
     }
     if (deliveryRequired && !city.trim()) {
-      setFieldErrors({ delivery_city: 'La ville est requise.' });
+      const cityError = { delivery_city: 'La ville est requise.' };
+      setFieldErrors(cityError);
+      focusFirstFieldError(cityError);
       return;
     }
     if (deliveryRequired && !availableCities.some((c) => normalizeCity(c.name) === normalizeCity(city))) {

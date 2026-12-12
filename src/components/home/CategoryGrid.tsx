@@ -3,10 +3,43 @@ import CategoryCard from './CategoryCard';
 import SectionHeader from './SectionHeader';
 import { ScrollReveal } from './ScrollReveal';
 
+const BEAUTY_CATEGORY_PRIORITY = [
+  'beaute',
+  'perruques',
+  'extensions',
+  'cheveux',
+  'maquillage',
+  'soins-visage',
+  'soins-du-visage',
+  'soins-corps',
+  'parfums',
+  'onglerie',
+  'accessoires-beaute',
+  'accessoires',
+  'bijoux',
+  'sacs',
+] as const;
+
+function normalizeCategorySlug(slug: string): string {
+  return slug
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function prioritizeBeautyCategories(categories: HomeCategory[]): HomeCategory[] {
+  const rank = (slug: string) => {
+    const index = BEAUTY_CATEGORY_PRIORITY.indexOf(normalizeCategorySlug(slug) as never);
+    return index === -1 ? BEAUTY_CATEGORY_PRIORITY.length : index;
+  };
+  return [...categories].sort((a, b) => rank(a.slug) - rank(b.slug));
+}
+
 export default async function CategoryGrid() {
   let categories: HomeCategory[] = [];
   try {
-    categories = await getHomeCategories();
+    categories = prioritizeBeautyCategories(await getHomeCategories());
   } catch {
     return null;
   }

@@ -24,7 +24,7 @@ export default function CatalogHero({ featuredProduct }: { featuredProduct?: Cat
             <span className="block italic text-atemi-terracotta-text">à découvrir.</span>
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-atemi-muted sm:text-base sm:leading-7">
-            Mode, beauté et accessoires proposés par les vendeurs de la marketplace Atémi.
+            Perruques, extensions, soins, maquillage, parfums et accessoires proposés par des vendeurs indépendants.
           </p>
           <Link
             href="#products"
