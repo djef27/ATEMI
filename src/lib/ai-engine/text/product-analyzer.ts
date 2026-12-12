@@ -135,7 +135,7 @@ Analyse le produit et fournis une analyse marketing complète en JSON.`;
       colors: ['UNKNOWN'],
       materials: ['UNKNOWN'],
       visibleFeatures: [],
-      targetAudience: 'Femmes 18-45 ans, Afrique de l\'Ouest',
+      targetAudience: 'Femmes 18-45 ans',
       style: 'UNKNOWN',
       marketingAngles: ['Qualité', 'Style', 'Prix accessible'],
       allowedClaims: ['Produit de qualité', 'Livraison disponible'],

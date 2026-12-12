@@ -198,7 +198,7 @@ export function generateHashtags(truth: ProductTruth, platform: string): string[
   const base = ['#atemi'];
 
   const categoryMap: Record<string, string[]> = {
-    'Mode': ['#mode', '#fashion', '#style', '#modeafricaine', '#createursafricains'],
+    'Mode': ['#mode', '#fashion', '#style', '#createurs'],
     'Perruques': ['#perruque', '#wig', '#hair', '#beauté'],
     'Accessoires': ['#accessoire', '#bijoux', '#style'],
     'Chaussures': ['#chaussures', '#shoes', '#mode'],

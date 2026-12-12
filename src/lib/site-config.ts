@@ -77,7 +77,7 @@ export function getSocialLinks(): SiteSocialLinks {
 /** Site metadata */
 export const SITE_METADATA = {
   name: 'Atémi',
-  description: 'Une marketplace qui met en lumière les vendeurs et les créations d\'Afrique.',
+  description: 'Une boutique de beauté qui met en lumière des vendeurs indépendants et leurs créations.',
   url: process.env.NEXT_PUBLIC_APP_URL || 'https://atemi.com',
   defaultCountry: 'BJ' as const,
   supportedCountries: ['BJ', 'CI', 'TG', 'SN', 'GH', 'NG'] as const,

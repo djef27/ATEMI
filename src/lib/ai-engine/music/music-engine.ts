@@ -43,7 +43,7 @@ const ROYALTY_FREE_LIBRARY: Array<{
   genre: string;
   licenseStatus: 'verified' | 'royalty_free';
 }> = [
-  { id: 'track_001', title: 'African Vibes', mood: 'upbeat', durationSeconds: 30, bpm: 120, genre: 'afrobeat', licenseStatus: 'royalty_free' },
+  { id: 'track_001', title: 'Solar Grooves', mood: 'upbeat', durationSeconds: 30, bpm: 120, genre: 'groove', licenseStatus: 'royalty_free' },
   { id: 'track_002', title: 'Sunset Glow', mood: 'calm', durationSeconds: 30, bpm: 90, genre: 'ambient', licenseStatus: 'royalty_free' },
   { id: 'track_003', title: 'Fashion Walk', mood: 'energetic', durationSeconds: 20, bpm: 128, genre: 'house', licenseStatus: 'royalty_free' },
   { id: 'track_004', title: 'Elegant', mood: 'dramatic', durationSeconds: 30, bpm: 100, genre: 'cinematic', licenseStatus: 'royalty_free' },
