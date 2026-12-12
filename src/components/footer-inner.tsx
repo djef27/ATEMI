@@ -35,7 +35,7 @@ export default function FooterInner({ categories, contact, social }: FooterInner
         foreground: 'text-atemi-ivory',
         muted: 'text-atemi-ivory/70',
         subtle: 'text-atemi-ivory/55',
-        accent: 'text-atemi-terracotta',
+        accent: 'text-atemi-sand',
         border: 'border-atemi-ivory/15',
         hover: 'hover:text-atemi-terracotta',
       }
