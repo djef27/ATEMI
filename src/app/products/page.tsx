@@ -15,14 +15,21 @@ import { fetchSalesCounts } from '@/lib/catalog/sales-ranking';
 export const metadata: Metadata = {
   title: 'Catalogue',
   description:
-    'Mode, beauté et accessoires : parcourez les créations de nos vendeurs d’Afrique, avec livraison au Bénin.',
+    'Parcourez la boutique : perruques, extensions, soins, maquillage, parfums et accessoires proposés par des vendeurs indépendants.',
   // Filtres, tri et pagination ne créent pas de pages canoniques distinctes :
   // toutes les variantes pointent vers l'URL stable du catalogue.
   alternates: { canonical: `${getAppUrl()}/products` },
 };
 
 interface ProductsPageProps {
-  searchParams: Promise<{ q?: string; category?: string; sort?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; sort?: string; page?: string; availability?: string }>;
+}
+
+function escapeSearchTerm(term: string): string {
+  return term
+    .replace(/[\\%_]/g, (char) => `\\${char}`)
+    .replace(/[,()]/g, ' ')
+    .trim();
 }
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
@@ -30,6 +37,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const searchQuery = resolvedSearchParams.q?.trim() || '';
   const categorySlug = resolvedSearchParams.category?.trim() || '';
   const sortParam = resolvedSearchParams.sort?.trim() || '';
+  const availabilityParam = resolvedSearchParams.availability?.trim() === 'in-stock' ? 'in-stock' : '';
   const requestedPage = Number.parseInt(resolvedSearchParams.page || '1', 10);
   const pageSize = 24;
   const maxPage = Math.floor(Number.MAX_SAFE_INTEGER / (pageSize + 1));
@@ -94,7 +102,23 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       .eq('status', 'active');
 
     if (searchQuery) {
-      query = query.ilike('name', `%${searchQuery}%`);
+      const searchTerms = searchQuery
+        .split(/\s+/)
+        .map(escapeSearchTerm)
+        .filter(Boolean)
+        .slice(0, 5);
+      if (searchTerms.length > 0) {
+        const conditions = searchTerms.flatMap((term) => [
+          `name.ilike.%${term}%`,
+          `description.ilike.%${term}%`,
+          `slug.ilike.%${term}%`,
+        ]);
+        query = query.or(conditions.join(','));
+      }
+    }
+
+    if (availabilityParam === 'in-stock') {
+      query = query.gt('stock', 0);
     }
 
     if (categorySlug) {
@@ -283,6 +307,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     if (searchQuery) params.set('q', searchQuery);
     if (categorySlug) params.set('category', categorySlug);
     if (sortParam) params.set('sort', sortParam);
+    if (availabilityParam) params.set('availability', availabilityParam);
     if (targetPage > 1) params.set('page', String(targetPage));
     const queryString = params.toString();
     return queryString ? `/products?${queryString}` : '/products';
@@ -337,7 +362,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               {categories.map((cat) => (
                 <Link
                   key={cat.id}
-                  href={`/products?category=${cat.slug}${searchQuery ? `&q=${searchQuery}` : ''}${sortParam ? `&sort=${sortParam}` : ''}`}
+                  href={`/products?category=${cat.slug}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''}${sortParam ? `&sort=${sortParam}` : ''}${availabilityParam ? `&availability=${availabilityParam}` : ''}`}
                   className={`rounded-atemi-pill px-4 py-2 text-sm font-semibold transition-colors ${
                     categorySlug === cat.slug
                       ? 'bg-atemi-charcoal text-white'
@@ -350,7 +375,20 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={availabilityParam === 'in-stock'
+                ? `/products${searchQuery || categorySlug || sortParam ? `?${new URLSearchParams({ ...(searchQuery ? { q: searchQuery } : {}), ...(categorySlug ? { category: categorySlug } : {}), ...(sortParam ? { sort: sortParam } : {}) }).toString()}` : ''}`
+                : `/products?availability=in-stock${categorySlug ? `&category=${categorySlug}` : ''}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''}${sortParam ? `&sort=${sortParam}` : ''}`}
+              aria-pressed={availabilityParam === 'in-stock'}
+              className={`rounded-atemi-pill px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest ${
+                availabilityParam === 'in-stock'
+                  ? 'bg-atemi-terracotta text-white'
+                  : 'border border-atemi-sand bg-transparent text-atemi-charcoal hover:bg-white'
+              }`}
+            >
+              En stock
+            </Link>
             <Suspense fallback={<div className="h-9 w-40 animate-pulse rounded-atemi-md bg-atemi-sand" />}>
               <SortSelect />
             </Suspense>
@@ -367,6 +405,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               {searchQuery && <input type="hidden" name="q" value={searchQuery} />}
               {categorySlug && <input type="hidden" name="category" value={categorySlug} />}
               {sortParam && <input type="hidden" name="sort" value={sortParam} />}
+              {availabilityParam && <input type="hidden" name="availability" value={availabilityParam} />}
               {page > 1 && <input type="hidden" name="page" value={page} />}
               <button
                 type="submit"
@@ -390,9 +429,30 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             </h2>
             <p className="text-atemi-muted">
               {searchQuery
-                ? 'Essayez avec d\'autres mots-clés.'
+                ? 'Essayez avec d\'autres mots-clés ou parcourez les univers ci-dessous.'
                 : 'Les produits seront bientôt disponibles.'}
             </p>
+            {(searchQuery || categories.length > 0) && (
+              <div className="mx-auto mt-6 flex max-w-xl flex-wrap items-center justify-center gap-2">
+                {searchQuery && (
+                  <Link
+                    href="/products"
+                    className="rounded-atemi-pill bg-atemi-charcoal px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-atemi-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
+                  >
+                    Tout le catalogue
+                  </Link>
+                )}
+                {categories.slice(0, 6).map((cat) => (
+                  <Link
+                    key={cat.id}
+                    href={`/products?category=${cat.slug}`}
+                    className="rounded-atemi-pill border border-atemi-sand bg-white px-4 py-2 text-sm font-semibold text-atemi-charcoal transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
+                  >
+                    {cat.name}
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

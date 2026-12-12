@@ -5,7 +5,7 @@ import type { HomeProduct } from '@/lib/supabase/queries';
 import { formatPrice } from '@/lib/utils';
 
 export default function HeroSection({ featuredProduct }: { featuredProduct?: HomeProduct }) {
-  const featuredImageUrl = featuredProduct?.image_url || '/images/hero-catalogue.webp';
+  const featuredImageUrl = featuredProduct?.image_url || '/images/placeholders/product.svg';
 
   return (
     <section className="relative isolate overflow-hidden bg-atemi-ivory">
@@ -15,16 +15,17 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
 
       <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-18 lg:min-h-[720px] lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:py-24">
         <div className="max-w-2xl py-4 lg:py-10">
-          <p className="cosmetic-kicker">Modern African Beauty Luxury</p>
+          <p className="cosmetic-kicker">Beauté · Cheveux · Parfums</p>
 
           <h1 className="max-w-xl font-atemiSerif text-5xl font-medium leading-[1.02] tracking-tight text-atemi-charcoal sm:text-6xl lg:text-[4.5rem]">
-            Le beau se révèle.
-            <span className="block italic text-atemi-terracotta-text">Rituels inspirés par l’Afrique.</span>
+            Votre rituel,
+            <span className="block italic text-atemi-terracotta-text">bien composé.</span>
           </h1>
 
           <p className="mt-6 max-w-lg text-base leading-7 text-atemi-muted sm:text-lg sm:leading-8">
-            Découvrez des soins, une beauté et des accessoires sélectionnés auprès des vendeurs d’Afrique.
-            Une expérience épurée pour construire votre routine, au Bénin d’abord.
+            Perruques, extensions et soins capillaires, maquillage, soins du visage et du corps,
+            parfums et accessoires — une sélection de vendeurs indépendants, avec les informations
+            de chaque produit avant l’achat.
           </p>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -44,8 +45,8 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
           </div>
 
           <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-atemi-sand pt-6 text-xs text-atemi-muted">
-            <span>Catalogue au Bénin</span>
             <span>Informations produit vérifiées</span>
+            <span>Paiement affiché avant validation</span>
             <span>Livraison selon votre zone</span>
           </div>
         </div>

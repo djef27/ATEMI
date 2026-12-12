@@ -3,7 +3,7 @@ import { getAppUrl } from '@/lib/app-url';
 
 export const metadata: Metadata = {
   title: 'Devenir Vendeur',
-  description: 'Rejoignez Atémi, une marketplace qui met en lumière les vendeurs africains. Les inscriptions vendeurs débutent au Bénin.',
+  description: 'Rejoignez Atémi comme vendeur. Les inscriptions et zones actuellement desservies sont indiquées sur le formulaire.',
   alternates: { canonical: `${getAppUrl()}/devenir-vendeur` },
 };
 

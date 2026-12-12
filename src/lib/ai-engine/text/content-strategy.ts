@@ -77,7 +77,7 @@ export async function generateContentPlan(
 ): Promise<ContentPlan> {
   const router = getAIRouter();
 
-  const systemPrompt = `Tu es directeur de contenu créatif pour Atémi, une marketplace africaine dont le lancement s'effectue au Bénin.
+  const systemPrompt = `Tu es directeur de contenu créatif pour Atémi, une boutique beauté et accessoires opérée par des vendeurs indépendants.
 Tu crées des concepts de contenu pour produits e-commerce.
 
 Pour CHAQUE concept, fournis:
@@ -170,7 +170,7 @@ function generateFallbackPlan(truth: ProductTruth, projectId: string): ContentPl
         voiceDirection: 'Féminin, enthousiaste, naturel',
         cta: 'Lien en bio pour commander',
         caption: `${truth.name} chez Atémi - ${truth.price} FCFA`,
-        hashtags: ['#atemi', '#decouverte', '#mode', '#modeafricaine', '#fashion'],
+        hashtags: ['#atemi', '#decouverte', '#beaute', '#soins', '#style'],
         durationSeconds: 15,
         platform: 'tiktok',
         priority: 1,
@@ -198,7 +198,7 @@ function generateFallbackPlan(truth: ProductTruth, projectId: string): ContentPl
         voiceDirection: 'Féminin, chaleureux, inspirant',
         cta: 'Découvrez la collection',
         caption: `Le style au quotidien avec Atémi`,
-        hashtags: ['#atemi', '#quotidien', '#style', '#lifestyle', '#modeafricaine'],
+        hashtags: ['#atemi', '#quotidien', '#style', '#lifestyle', '#beaute'],
         durationSeconds: 20,
         platform: 'tiktok',
         priority: 3,
@@ -212,7 +212,7 @@ function generateFallbackPlan(truth: ProductTruth, projectId: string): ContentPl
         voiceDirection: 'Féminin, rassurant, confiant',
         cta: 'Solution Atémi',
         caption: `Le ${truth.category.toLowerCase()} que vous attendiez`,
-        hashtags: ['#atemi', '#solution', '#mode', '#modeafricaine', '#fashion'],
+        hashtags: ['#atemi', '#solution', '#beaute', '#soins', '#style'],
         durationSeconds: 20,
         platform: 'facebook',
         priority: 4,
@@ -235,12 +235,12 @@ function generateFallbackPlan(truth: ProductTruth, projectId: string): ContentPl
         conceptType: 'premium_commercial',
         hook: `Atémi - ${truth.name}`,
         angle: 'Publicité premium classe',
-        script: `${truth.name} par Atémi. ${truth.verifiedFeatures.join('. ')}. Découvrez-le à ${truth.price} FCFA. Atémi, les talents d’Afrique.`,
+        script: `${truth.name} par Atémi. ${truth.verifiedFeatures.join('. ')}. Découvrez-le à ${truth.price} FCFA.`,
         visualDirection: 'Format publicitaire, transitions fluides, branding',
         voiceDirection: 'Féminin, professionnel, premium',
         cta: 'ate.bj',
-        caption: `Atémi — Les talents d’Afrique`,
-        hashtags: ['#atemi', '#premium', '#modeafricaine', '#createursafricains', '#beauté'],
+        caption: `Atémi — Beauté, soins et accessoires`,
+        hashtags: ['#atemi', '#premium', '#beaute', '#soins', '#accessoires'],
         durationSeconds: 30,
         platform: 'all',
         priority: 6,

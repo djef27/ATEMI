@@ -1,11 +1,22 @@
 # Phase 3/4 — Recherche visuelle et directions artistiques
 
-**Statut de recherche :** captures navigateur réelles en cours. À ce stade, observations directes confirmées :
+**Statut de recherche :** captures navigateur réelles effectuées avec Playwright/Chromium (desktop 1440px ; mobile 390px sur un sous-ensemble). Résultats bruts dans `reference-audit-v2.json` de la session de recherche ; captures locales conservées hors dépôt pour les sites accessibles.
 
 - **Sephora : inaccessible depuis l’environnement de capture** — page « Access Denied » (Akamai/EdgeSuite). Aucune observation d’interface Sephora ne sera inventée.
 - **Ulta : accessible** — header utilitaire dense, navigation Shop/New/Brands/Deals/Discover/Services, recherche visible, compte/panier ; hero promotionnel très saturé ; popup Rewards visible dès l’accueil ; zones produit en squelettes au moment de capture.
 - **Glossier : accessible** — header fin avec catégories Fragrance/Makeup/Skincare/Balms/Body/Goods/Sets/Shop All, recherche, compte, bag ; campagne bleu électrique très démonstrative, typographie XXL, promotion dominante.
-- Enseignements Baymard et Luvme Hair fournis dans le brief : à confirmer/compléter avec le JSON de captures final avant validation définitive de la recherche.
+- **UNice : accessible desktop** — navigation par types de perruques/closures/extensions/accessoires ; réassurance livraison/retours visible ; hero en placeholder au moment de capture.
+- **Color Wow : accessible desktop** (capture image non conservée) — navigation par collections/concerns ; 10 images cassées relevées automatiquement sur la page capturée.
+- **Fold by Fold : accessible desktop** — bibliothèque de sections e-commerce : homepage, PDP, PLP, cart drawer, featured products, badges.
+- **Awwwards : accessible desktop** — galerie de références créatives ; scroll horizontal détecté sur la page galerie.
+- **Dribbble : page chargée sans contenu extrait exploitable** — aucune observation visuelle retenue.
+- **Luvme Hair : mobile accessible** (desktop timeout) — hero photo plein écran, CTA immédiat, navigation par textures, preuves presse, produits/UGC visibles.
+- **OUAI : mobile accessible** (desktop timeout) — header mobile menu/recherche/cart/rewards ; hero produit plein écran ; « Best Sellers » immédiat.
+- **Aesop : mobile = vérification de sécurité Cloudflare ; desktop = timeout evaluate** — ne pas inventer d’observation Aesop.
+- **CHANEL Beauty : page « Access Denied »** — inaccessible depuis cet environnement.
+- **Huda Beauty, Fenty Beauty, Rare Beauty, Rhode, Jones Road, Wigs.com, Amika : timeout de navigation desktop** dans le délai imparti — inaccessibles dans cette passe ; aucune observation supposée.
+- **Behance : erreur HTTP de réponse** — inaccessible dans cette passe.
+- Enseignements Baymard et Luvme fournis dans le brief, corroborés partiellement par les captures directes accessibles : recherche/filtres/checkout comme avantage concurrentiel ; navigation par attributs pour perruques ; réassurance visible tôt ; cartes produit sobres.
 
 Aucun site de référence n’est copié. Les captures servent uniquement à documenter des patterns généraux (hiérarchie, densité, navigation, réassurance, mobile).
 

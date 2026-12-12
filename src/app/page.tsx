@@ -14,9 +14,9 @@ import { getAppUrl } from '@/lib/app-url';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Atémi — La marketplace des talents africains',
+  title: 'Atémi — Beauté, soins et accessoires',
   description:
-    'Atémi — créations et vendeurs d’Afrique : mode, beauté et accessoires, au Bénin.',
+    'Perruques, extensions, soins capillaires, maquillage, soins du visage et du corps, parfums et accessoires sélectionnés auprès de vendeurs indépendants.',
   alternates: { canonical: `${getAppUrl()}/` },
 };
 

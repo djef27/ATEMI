@@ -52,7 +52,7 @@ export async function generateCopy(
     youtube: 'YouTube: titre accrocheur, description complète, hashtags.',
   };
 
-  const systemPrompt = `Tu es un copywriter expert pour Atémi, une marketplace africaine dont le lancement s'effectue au Bénin.
+  const systemPrompt = `Tu es un copywriter expert pour Atémi, une boutique beauté et accessoires opérée par des vendeurs indépendants.
 Tu écris du contenu marketing en français pour ${platform}.
 
 RÈGLES ABSOLUES:

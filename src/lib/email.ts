@@ -149,7 +149,7 @@ export function orderConfirmationEmail(data: {
   </p>
 
   <p style="color:#999;font-size:12px;margin-top:32px">
-    Atémi — Les talents d’Afrique, un marché à la fois<br>
+    Atémi — Beauté, soins et accessoires<br>
     <a href="${BASE_URL}" style="color:#999">${BASE_URL}</a>
   </p>
 </body>
@@ -246,7 +246,7 @@ export function paymentConfirmationEmail(data: {
   </p>
 
   <p style="color:#999;font-size:12px;margin-top:32px">
-    Atémi — Les talents d’Afrique, un marché à la fois<br>
+    Atémi — Beauté, soins et accessoires<br>
     <a href="${BASE_URL}" style="color:#999">${BASE_URL}</a>
   </body>
 </html>`;

@@ -66,7 +66,7 @@ export default function FooterInner({ categories, contact, social }: FooterInner
               <span className={`${displayFont} text-xl font-bold`}>Atémi</span>
             </Link>
             <p className={`mb-6 max-w-xs text-sm leading-relaxed ${footerTheme.muted}`}>
-              La marketplace des créations d&apos;Afrique.
+              Une sélection beauté et des créations proposées par des vendeurs indépendants.
             </p>
             <div className="flex gap-4">
               {social.instagram && (

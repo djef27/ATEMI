@@ -95,6 +95,9 @@ export function getPaymentMethods(country: string): CountryPaymentConfig | null 
   }
 
   if (provider === 'saspay') {
+    // The SasPay adapter currently creates hosted checkouts for Benin only.
+    // Do not expose it for unsupported countries in checkout.
+    if (code !== 'BJ') return null;
     return {
       country: code,
       currency: 'XOF',

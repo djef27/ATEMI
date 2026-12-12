@@ -241,7 +241,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.05fr_.95fr] lg:gap-16">
           <div className="space-y-4">
-          <div className="relative aspect-[4/5] overflow-hidden bg-atemi-sand">
+          <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-atemi-sand shadow-atemi-card">
             <Image
               src={primaryImageUrl}
               alt={images[0]?.alt_text || (images.length > 0 ? productName : '')}
@@ -312,6 +312,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
             <div className="mt-5 border-t border-atemi-sand pt-4 text-sm leading-6 text-atemi-muted">
               <p>Le prix affiché est payable en totalité lors du paiement.</p>
               <p className="mt-1">Les options de paiement et de réception sont précisées avant la validation de la commande.</p>
+              <ul className="mt-3 space-y-1.5" aria-label="Informations avant l’achat">
+                <li>Stock affiché depuis la fiche produit.</li>
+                <li>Frais de livraison calculés selon la destination.</li>
+                <li>Détails du vendeur indiqués sur cette page lorsqu’ils sont disponibles.</li>
+              </ul>
             </div>
           </div>
         </div>

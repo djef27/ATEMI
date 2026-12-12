@@ -39,6 +39,13 @@ describe('active payment methods', () => {
     });
   });
 
+  it('does not expose SasPay outside Benin while the adapter is BJ-only', () => {
+    process.env.PAYMENT_PROVIDER = 'saspay';
+
+    expect(getPaymentMethods('CI')).toBeNull();
+    expect(getPaymentMethods('TG')).toBeNull();
+  });
+
   it.each(['cinetpay'])('does not expose retired provider %s', (provider) => {
     process.env.PAYMENT_PROVIDER = provider;
 

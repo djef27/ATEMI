@@ -7,6 +7,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ShoppingBag, User, Menu, X, LogOut, ChevronDown, Package, FileText, Search } from 'lucide-react';
 import type { HomeCategory } from '@/lib/supabase/queries';
+import CartDrawer from './cart-drawer';
 
 interface HeaderInnerProps {
   categories: HomeCategory[];
@@ -18,6 +19,8 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
   // Select the items themselves, not `getItemCount` — a selector returning a
   // stable function never changes identity, so the badge would never re-render.
   const cartItems = useCart((state) => state.items);
+  const updateQuantity = useCart((state) => state.updateQuantity);
+  const removeItem = useCart((state) => state.removeItem);
   const routePathname = usePathname() || pathname;
   const isCheckout = routePathname === '/checkout';
   const router = useRouter();
@@ -26,6 +29,8 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [cartOpen, setCartOpen] = useState(false);
+  const cartTriggerRef = useRef<HTMLButtonElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
   const shopRef = useRef<HTMLDivElement>(null);
@@ -34,6 +39,11 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
   const userMenuRef = useRef<HTMLDivElement>(null);
   const userTriggerRef = useRef<HTMLButtonElement>(null);
   const itemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotal = cartItems.reduce((sum, item) => sum + item.selling_price * item.quantity, 0);
+
+  useEffect(() => {
+    setCartOpen(false);
+  }, [routePathname]);
 
   // Lock body scroll when mobile menu is open (html + body: iOS Safari
   // does not reliably honor overflow:hidden on body alone)
@@ -263,10 +273,14 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
                 <Search className="size-5" aria-hidden="true" />
               </button>
 
-              <Link
-                href="/cart"
+              <button
+                ref={cartTriggerRef}
+                type="button"
+                onClick={() => setCartOpen(true)}
                 className="relative rounded-atemi-md p-2.5 text-atemi-charcoal transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
                 aria-label={`Panier (${itemCount} article${itemCount !== 1 ? 's' : ''})`}
+                aria-haspopup="dialog"
+                aria-expanded={cartOpen}
               >
                 <ShoppingBag className="size-5" aria-hidden="true" />
                 {itemCount > 0 && (
@@ -274,7 +288,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
                     {itemCount > 9 ? '9+' : itemCount}
                   </span>
                 )}
-              </Link>
+              </button>
 
               {loading ? (
                 <div className="size-9 animate-pulse rounded-full bg-atemi-sand" />
@@ -437,6 +451,17 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
           )}
         </div>
       </header>
+
+      <CartDrawer
+        open={cartOpen}
+        items={cartItems}
+        itemCount={itemCount}
+        subtotal={cartSubtotal}
+        onClose={() => setCartOpen(false)}
+        onUpdateQuantity={(productId, quantity) => updateQuantity?.(productId, quantity)}
+        onRemoveItem={(productId) => removeItem?.(productId)}
+        returnFocusRef={cartTriggerRef}
+      />
 
       {/* Rendered outside <header> on purpose: backdrop-filter creates a
           containing block for fixed descendants on mobile. */}

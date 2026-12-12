@@ -10,21 +10,21 @@ import { getAppUrl } from '@/lib/app-url';
 export const metadata: Metadata = {
   metadataBase: new URL(getAppUrl()),
   title: {
-    default: 'Atémi | Marketplace africaine de mode, beauté et accessoires',
+    default: 'Atémi | Beauté, soins et accessoires',
     template: '%s | Atémi',
   },
-  description: 'Atémi met en lumière les vendeurs et les créations d’Afrique. Notre premier marché est le Bénin ; les paiements et livraisons disponibles sont indiqués selon votre pays et votre zone.',
-  keywords: ['marketplace africaine', 'mode africaine', 'créateurs africains', 'chaussures', 'beauté', 'perruques', 'accessoires', 'commerce en ligne', 'Bénin'],
+  description: 'Atémi réunit des vendeurs indépendants et une sélection de beauté, soins capillaires, maquillage, parfums et accessoires. Les moyens de paiement et de livraison sont affichés selon votre pays et votre zone.',
+  keywords: ['beauté', 'soins', 'perruques', 'extensions', 'maquillage', 'soins capillaires', 'soins du visage', 'parfums', 'accessoires beauté', 'commerce en ligne'],
   openGraph: {
-    title: 'Atémi | La marketplace des talents africains',
-    description: 'Découvrez les créations et les vendeurs d’Afrique. Disponibilité selon les marchés actuellement ouverts.',
+    title: 'Atémi | Beauté, soins et accessoires',
+    description: 'Découvrez une sélection de produits beauté et des vendeurs indépendants. Disponibilité selon le pays et la zone sélectionnés.',
     type: 'website',
     siteName: 'Atémi',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Atémi | La marketplace des talents africains',
-    description: 'Découvrez les créations et les vendeurs d’Afrique. Disponibilité selon les marchés actuellement ouverts.',
+    title: 'Atémi | Beauté, soins et accessoires',
+    description: 'Découvrez une sélection de produits beauté et des vendeurs indépendants. Disponibilité selon le pays et la zone sélectionnés.',
   },
 };
 

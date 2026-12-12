@@ -16,6 +16,7 @@ interface MobileFilterBarProps {
 
 const SORT_OPTIONS = [
   { value: 'new', label: 'Nouveautés' },
+  { value: 'best', label: 'Meilleures ventes' },
   { value: 'price_asc', label: 'Prix croissant' },
   { value: 'price_desc', label: 'Prix décroissant' },
   { value: 'name', label: 'Nom A-Z' },
@@ -28,6 +29,7 @@ export default function MobileFilterBar({ categories }: MobileFilterBarProps) {
 
   const currentCategory = searchParams.get('category') || '';
   const currentSort = searchParams.get('sort') || 'new';
+  const currentAvailability = searchParams.get('availability') || '';
 
   const navigate = useCallback(
     (params: URLSearchParams) => {
@@ -41,6 +43,7 @@ export default function MobileFilterBar({ categories }: MobileFilterBarProps) {
   const selectCategory = useCallback(
     (slug: string) => {
       const params = new URLSearchParams(searchParams.toString());
+      params.delete('page');
       if (slug) {
         params.set('category', slug);
       } else {
@@ -54,6 +57,7 @@ export default function MobileFilterBar({ categories }: MobileFilterBarProps) {
   const selectSort = useCallback(
     (value: string) => {
       const params = new URLSearchParams(searchParams.toString());
+      params.delete('page');
       if (value === 'new') {
         params.delete('sort');
       } else {
@@ -64,10 +68,25 @@ export default function MobileFilterBar({ categories }: MobileFilterBarProps) {
     [searchParams, navigate],
   );
 
+  const selectAvailability = useCallback(
+    (value: string) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('page');
+      if (value === 'in-stock') {
+        params.set('availability', value);
+      } else {
+        params.delete('availability');
+      }
+      navigate(params);
+    },
+    [searchParams, navigate],
+  );
+
   const selectClass = 'min-h-11 w-full appearance-none truncate rounded-atemi-md border border-atemi-sand bg-white px-3 py-2.5 pr-9 text-sm font-semibold text-atemi-charcoal transition-colors hover:border-atemi-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest disabled:opacity-50';
 
   return (
-    <div className="mb-4 flex items-center gap-2">
+    <div className="mb-4 grid gap-2">
+      <div className="flex items-center gap-2">
       {/* Native selects provide arrows/Home/End/Escape keyboard navigation. */}
       <div className="relative min-w-0 flex-1">
         <label htmlFor="mobile-category-filter" className="sr-only">Catégorie</label>
@@ -98,6 +117,22 @@ export default function MobileFilterBar({ categories }: MobileFilterBarProps) {
           {SORT_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-atemi-forest" aria-hidden="true" />
+      </div>
+      </div>
+
+      <div className="relative">
+        <label htmlFor="mobile-availability-filter" className="sr-only">Disponibilité</label>
+        <select
+          id="mobile-availability-filter"
+          value={currentAvailability}
+          disabled={isPending}
+          onChange={(e) => selectAvailability(e.target.value)}
+          className={selectClass}
+        >
+          <option value="">Tous les produits</option>
+          <option value="in-stock">En stock uniquement</option>
         </select>
         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-atemi-forest" aria-hidden="true" />
       </div>

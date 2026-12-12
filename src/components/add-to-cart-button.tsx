@@ -46,7 +46,7 @@ export default function AddToCartButton({ product }: AddToCartButtonProps) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="sticky bottom-3 z-30 space-y-4 rounded-[1.25rem] border border-atemi-sand bg-atemi-ivory/95 p-3 shadow-atemi-overlay backdrop-blur-sm lg:static lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none">
       <div className="flex items-center gap-4">
         <div role="group" className="flex items-center rounded-atemi-md border border-atemi-sand bg-white" aria-label="Choisir la quantité">
           <button

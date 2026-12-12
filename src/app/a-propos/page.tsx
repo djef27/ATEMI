@@ -4,7 +4,7 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'À propos',
   description:
-    'Marketplace africaine de mode, beauté et accessoires — vendeurs et créateurs, au Bénin d’abord.',
+    'Découvrez Atémi, une boutique de beauté, soins et accessoires proposés par des vendeurs indépendants.',
 };
 
 export default function AboutPage() {
@@ -23,12 +23,12 @@ export default function AboutPage() {
           </div>
           <div className="max-w-lg pb-1">
             <p className="text-lg leading-8 text-atemi-muted">
-              Atémi est une marketplace qui aide les créateurs et vendeurs d&apos;Afrique à faire
+              Atémi est une boutique qui aide les créateurs et vendeurs indépendants à faire
               découvrir leurs produits, simplement.
             </p>
             <p className="mt-4 text-sm leading-7 text-atemi-muted">
-              Notre nom vient du fon : « Atémi » signifie « beauté ». Le Bénin est notre premier
-              marché, et chaque nouvelle étape se construit avec les vendeurs et les clients.
+              Chaque nouvelle étape se construit avec les vendeurs et les clientes et clients,
+              en privilégiant des informations produit claires et des options présentées avant l’achat.
             </p>
             <Link
               href="/products"
@@ -67,7 +67,7 @@ export default function AboutPage() {
               },
               {
                 number: '04',
-                title: 'Marché par marché',
+                title: 'Selon votre zone',
                 description: 'Les paiements et options de livraison dépendent du pays et de la zone sélectionnés.',
               },
             ].map((value) => (

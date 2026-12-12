@@ -12,6 +12,7 @@ import {
   normalizeFedaPayPhone,
 } from '@/lib/payment/providers/fedapay-api';
 import { getPaymentMethods } from '@/lib/payment/countries';
+import { SasPayPaymentProvider } from '@/lib/payment/providers/saspay';
 import { getClientIp } from '@/lib/request';
 import {
   checkIdempotencyKey,
@@ -231,9 +232,223 @@ async function handlePost(request: NextRequest, state: IdempotencyReservationSta
     }
     if (payment.currency !== 'XOF') {
       return NextResponse.json(
-        { success: false, error: 'La devise de cette commande n’est pas prise en charge par FedaPay' },
+        { success: false, error: 'La devise de cette commande n’est pas prise en charge par le fournisseur de paiement' },
         { status: 422 }
       );
+    }
+
+    if (config.provider === 'saspay') {
+      if (country?.toUpperCase() !== 'BJ') {
+        return NextResponse.json(
+          { success: false, error: 'SasPay n’est pris en charge que pour le Bénin' },
+          { status: 422 }
+        );
+      }
+
+      const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+      const appUrl = process.env.NODE_ENV === 'production'
+        ? configuredAppUrl
+        : request.nextUrl.origin;
+      if (!appUrl) {
+        return NextResponse.json(
+          { success: false, error: 'URL publique de retour non configurée' },
+          { status: 500 }
+        );
+      }
+
+      let callbackUrl: URL;
+      try {
+        callbackUrl = new URL('/paiement', appUrl);
+      } catch {
+        return NextResponse.json(
+          { success: false, error: 'URL publique de retour invalide' },
+          { status: 500 }
+        );
+      }
+      if (process.env.NODE_ENV === 'production' && callbackUrl.protocol !== 'https:') {
+        return NextResponse.json(
+          { success: false, error: 'L’URL de retour doit utiliser HTTPS' },
+          { status: 500 }
+        );
+      }
+      callbackUrl.searchParams.set('order', order.order_number);
+      callbackUrl.searchParams.set('token', tracking_token);
+      callbackUrl.searchParams.set('return', '1');
+      callbackUrl.searchParams.set('country', 'BJ');
+      callbackUrl.searchParams.set('payment_method', payment_method || 'mobile_money');
+
+      const findActiveSasPaySession = async () => supabase
+        .from('saspay_checkout_sessions')
+        .select('id, provider_session_id, checkout_url, status, description')
+        .eq('payment_id', payment.id)
+        .in('status', ['creating', 'pending', 'unknown'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const existingSessionResult = await findActiveSasPaySession();
+      if (existingSessionResult.error) {
+        console.error('[PAYMENT_INITIATE] SasPay session lookup failed:', existingSessionResult.error.message);
+        return NextResponse.json(
+          { success: false, error: 'Le service de paiement est temporairement indisponible' },
+          { status: 503 }
+        );
+      }
+
+      let existingSession = existingSessionResult.data;
+      if (existingSession?.status === 'pending' && existingSession.checkout_url) {
+        const { error: updateError } = await supabase
+          .from('payments')
+          .update({
+            provider: 'saspay',
+            country: 'BJ',
+            payment_method: payment_method || 'mobile_money',
+            payment_url: existingSession.checkout_url,
+            ...(payment.status === 'failed' ? { status: 'pending', failure_reason: null } : {}),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', payment.id);
+        if (updateError) {
+          console.error('[PAYMENT_INITIATE] SasPay existing session payment update failed:', updateError.message);
+          return NextResponse.json(
+            { success: false, error: 'Impossible de préparer le paiement SasPay' },
+            { status: 500 }
+          );
+        }
+        const response = {
+          success: true,
+          provider: 'saspay',
+          payment_url: existingSession.checkout_url,
+        };
+        await storeResponse(200, response);
+        return NextResponse.json(response);
+      }
+      if (existingSession) {
+        const response = { success: true, provider: 'saspay', pending_confirmation: true };
+        await storeResponse(202, response);
+        return NextResponse.json(response, { status: 202 });
+      }
+
+      const description = `ATEMI-${payment.id}`;
+      const { data: session, error: insertError } = await supabase
+        .from('saspay_checkout_sessions')
+        .insert({
+          payment_id: payment.id,
+          description,
+          status: 'creating',
+        })
+        .select('id')
+        .single();
+
+      if (insertError || !session) {
+        if (insertError?.code === '23505') {
+          const racedSessionResult = await findActiveSasPaySession();
+          const racedSession = racedSessionResult.data;
+          if (racedSession?.status === 'pending' && racedSession.checkout_url) {
+            const response = {
+              success: true,
+              provider: 'saspay',
+              payment_url: racedSession.checkout_url,
+            };
+            await storeResponse(200, response);
+            return NextResponse.json(response);
+          }
+          if (racedSession) {
+            const response = { success: true, provider: 'saspay', pending_confirmation: true };
+            await storeResponse(202, response);
+            return NextResponse.json(response, { status: 202 });
+          }
+        }
+        console.error('[PAYMENT_INITIATE] SasPay session reservation failed:', insertError?.message);
+        return NextResponse.json(
+          { success: false, error: 'Le service de paiement est temporairement indisponible' },
+          { status: 503 }
+        );
+      }
+
+      const { error: paymentUpdateError } = await supabase
+        .from('payments')
+        .update({
+          provider: 'saspay',
+          country: 'BJ',
+          payment_method: payment_method || 'mobile_money',
+          payment_url: null,
+          ...(payment.status === 'failed' ? { status: 'pending', failure_reason: null } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', payment.id);
+
+      if (paymentUpdateError) {
+        console.error('[PAYMENT_INITIATE] SasPay payment metadata update failed:', paymentUpdateError.message);
+        await supabase
+          .from('saspay_checkout_sessions')
+          .update({ status: 'unknown', updated_at: new Date().toISOString() })
+          .eq('id', session.id);
+        return NextResponse.json(
+          { success: false, error: 'Impossible de préparer le paiement SasPay' },
+          { status: 500 }
+        );
+      }
+
+      let checkout;
+      try {
+        checkout = await new SasPayPaymentProvider(config).createCheckoutSession({
+          amount: payment.amount,
+          country: 'BJ',
+          customerEmail: order.customer_email || '',
+          customerName: order.customer_name,
+          customerPhone: order.customer_phone,
+          description,
+          returnUrl: callbackUrl.toString(),
+          paymentId: payment.id,
+          orderId: order.id,
+        });
+      } catch (error) {
+        console.error('[PAYMENT_INITIATE] SasPay checkout creation failed:', error instanceof Error ? error.message : String(error));
+        await supabase
+          .from('saspay_checkout_sessions')
+          .update({ status: 'unknown', updated_at: new Date().toISOString() })
+          .eq('id', session.id);
+        return NextResponse.json(
+          { success: false, error: 'Impossible de contacter le fournisseur de paiement' },
+          { status: 502 }
+        );
+      }
+
+      const { error: sessionUpdateError } = await supabase
+        .from('saspay_checkout_sessions')
+        .update({
+          provider_session_id: checkout.id,
+          checkout_url: checkout.checkoutUrl,
+          status: 'pending',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', session.id);
+      if (sessionUpdateError) {
+        console.error('[PAYMENT_INITIATE] SasPay session update failed:', sessionUpdateError.message);
+        const response = { success: true, provider: 'saspay', pending_confirmation: true };
+        await storeResponse(202, response);
+        return NextResponse.json(response, { status: 202 });
+      }
+
+      const { error: urlUpdateError } = await supabase
+        .from('payments')
+        .update({ payment_url: checkout.checkoutUrl, updated_at: new Date().toISOString() })
+        .eq('id', payment.id);
+      if (urlUpdateError) {
+        console.error('[PAYMENT_INITIATE] SasPay payment URL update failed:', urlUpdateError.message);
+        const response = { success: true, provider: 'saspay', pending_confirmation: true };
+        await storeResponse(202, response);
+        return NextResponse.json(response, { status: 202 });
+      }
+
+      const response = {
+        success: true,
+        provider: 'saspay',
+        payment_url: checkout.checkoutUrl,
+      };
+      await storeResponse(200, response);
+      return NextResponse.json(response);
     }
 
     if (config.provider === 'kkiapay') {

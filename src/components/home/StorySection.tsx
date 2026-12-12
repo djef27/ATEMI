@@ -26,11 +26,11 @@ export default async function StorySection() {
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-atemi-terracotta-text">Notre histoire</p>
             <h2 className="font-atemiSerif text-3xl font-medium leading-tight tracking-tight text-atemi-charcoal sm:text-4xl">
-              Une marketplace africaine, construite marché par marché.
+              Une boutique pensée autour de vos rituels.
             </h2>
             <p className="mt-5 max-w-xl leading-7 text-atemi-muted">
-              Atémi met en lumière les créateurs et vendeurs d’Afrique. La boutique est ouverte au Bénin ;
-              les paiements et les livraisons dépendent des zones et options réellement disponibles.
+              Atémi réunit des créateurs et vendeurs indépendants. Les paiements et les livraisons
+              dépendent du pays, de la zone et des options réellement disponibles.
             </p>
             {(vendorCount !== null || productCount !== null) && (
               <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-4 border-t border-atemi-sand pt-6">
@@ -62,13 +62,13 @@ export default async function StorySection() {
           <div className="relative flex min-h-[320px] flex-col justify-between overflow-hidden bg-atemi-sage-surface p-7 sm:min-h-[380px] sm:p-10">
             <div aria-hidden="true" className="absolute -right-16 -top-20 size-64 rounded-full border border-atemi-sage-text/15 sm:size-80" />
             <div className="relative">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-atemi-sage-text">ATEMI · BÉNIN</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-atemi-sage-text">ATÉMI</p>
               <p className="mt-12 max-w-sm font-atemiSerif text-3xl font-medium leading-tight text-atemi-charcoal sm:text-4xl">
                 Des créations à découvrir.
                 <span className="block italic text-atemi-sage-text">Des vendeurs à rencontrer.</span>
               </p>
             </div>
-            <p className="relative mt-8 text-sm text-atemi-muted">Le commerce, au rythme de chaque marché.</p>
+            <p className="relative mt-8 text-sm text-atemi-muted">Des produits, des vendeurs, des choix éclairés.</p>
           </div>
         </ScrollReveal>
       </div>
