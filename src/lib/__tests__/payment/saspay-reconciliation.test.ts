@@ -5,7 +5,7 @@
 const mockGetPaymentStatus = jest.fn();
 const mockGetCheckoutStatus = jest.fn();
 const mockRpc = jest.fn(async () => ({ data: { already_processed: false, order_number: 'ATM-1' }, error: null }));
-const mockDispatch = jest.fn(async () => undefined);
+const mockDispatch = jest.fn(async (..._args: unknown[]) => undefined);
 
 jest.mock('@/lib/payment/config', () => ({
   getPaymentConfig: jest.fn(() => ({ provider: 'saspay', sandbox: true })),
@@ -19,7 +19,7 @@ jest.mock('@/lib/payment/providers/saspay', () => ({
 }));
 
 jest.mock('@/lib/payment/dispatch', () => ({
-  dispatchPaymentActions: (...args: unknown[]) => mockDispatch(...args),
+  dispatchPaymentActions: mockDispatch,
 }));
 
 import {

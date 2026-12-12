@@ -58,10 +58,12 @@ describe('UX-23 — alt porteurs de sens', () => {
     expect(screen.getByRole('img', { name: 'Sac en tissu' })).toBeInTheDocument();
   });
 
-  it('laisse le visuel de repli du hero décoratif', () => {
+  it('décrit le visuel d’ambiance de repli du hero (licence Pexels)', () => {
     const { container } = render(<HeroSection />);
     const image = container.querySelector('img');
-    expect(image).toHaveAttribute('alt', '');
+    // Phase 2: the fallback is now a real licensed ambiance portrait that
+    // carries the hero visual — it gets a meaningful alt, not an empty one.
+    expect(image).toHaveAttribute('alt', 'Portrait ambiance — rituel de beauté');
   });
 
   it('adapte le hero du catalogue avec une photo produit existante', () => {

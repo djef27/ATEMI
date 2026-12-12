@@ -60,6 +60,10 @@ interface ProductRow {
   category_id: string | null;
   created_at: string | null;
   updated_at: string | null;
+  // Cosmetic model (merged by the cached loader when the migration exists).
+  brand_id?: string | null;
+  compare_at_price?: number | string | null;
+  ingredients?: string | null;
 }
 
 const PRODUCT_COLUMNS = [
@@ -81,7 +85,22 @@ async function loadProductBySlug(slug: string): Promise<ProductRow | null> {
       .eq('status', 'active')
       .is('deleted_at', null)
       .single();
-    return (data as ProductRow | null) ?? null;
+    if (!data) return null;
+    const row = data as unknown as ProductRow;
+    // Additive cosmetic columns (migration 20261212120000_cosmetic_catalog).
+    // Best-effort second read: pre-migration the columns do not exist and the
+    // row is returned without them (nothing is fabricated).
+    try {
+      const { data: cosmetic } = await supabase
+        .from('products')
+        .select('brand_id, compare_at_price, ingredients')
+        .eq('id', row.id)
+        .maybeSingle();
+      if (cosmetic) Object.assign(row, cosmetic);
+    } catch {
+      // Columns absent (migration not applied): cosmetic fields stay undefined.
+    }
+    return row;
   } catch {
     return null;
   }
@@ -174,18 +193,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   // --- Cosmetic model (best-effort): each fetch degrades to empty when the
   // additive migration is not applied yet. Nothing is fabricated.
-  const cosmeticPromise = (async () => {
-    try {
-      const { data } = await db
-        .from('products')
-        .select('brand_id, compare_at_price, ingredients')
-        .eq('id', String(product.id))
-        .maybeSingle();
-      return data as { brand_id: string | null; compare_at_price: number | null; ingredients: string | null } | null;
-    } catch {
-      return null;
-    }
-  })();
+  const cosmeticPromise = (async () => ({
+    brand_id: product.brand_id ?? null,
+    compare_at_price: product.compare_at_price != null ? Number(product.compare_at_price) : null,
+    ingredients: product.ingredients ?? null,
+  }))();
 
   const variantsPromise = (async (): Promise<ProductVariant[]> => {
     try {
