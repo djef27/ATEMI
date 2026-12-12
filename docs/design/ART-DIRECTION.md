@@ -1,5 +1,7 @@
 # ATEMI — African Contemporary Commerce
 
+> **Document historique supplanté le 2026-12-12.** La direction active est « Atelier » dans `BEAUTY_REDESIGN_DIRECTIONS.md` : aucun positionnement géographique ou culturel dans le branding. Ne pas appliquer les formulations géographiques ci-dessous.
+
 ## Intention
 
 Présenter Atémi comme une place de marché contemporaine qui met en valeur les vendeurs et les créations d’Afrique. L’interface doit être chaleureuse, éditoriale et marchande, sans folklore décoratif ni promesse commerciale inventée. Le Bénin reste le premier marché ; disponibilité, paiement et livraison dépendent des options réellement ouvertes.

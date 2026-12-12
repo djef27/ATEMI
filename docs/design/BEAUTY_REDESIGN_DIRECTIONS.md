@@ -91,6 +91,7 @@ Aucun nom n’est appliqué. Le nom commercial, le domaine, les URLs et les mét
 - **Photographie :** produits réels uniquement ; ratios produit 4:5, collection 1:1, hero desktop 16:9 ou 4:5 mobile selon cadrage réel ; WebP/AVIF quand la source le permet ; `sizes`, lazy loading hors hero, placeholders neutres si photo absente. Aucune image inventée représentant un produit réel.
 - **Principes graphiques :** hairlines pierre, un seul accent, grands blancs, cartes sobres, badges uniquement si données réelles (stock, nouveauté prouvée, promotion réelle), focus visible.
 - **Ton éditorial :** phrases courtes et précises ; pas de superlatifs vides ; pas de promesses médicales, d’ingrédients ou de certifications inventés.
+- **Logos de travail Atelier (non branchés en production) :** `docs/design/logo-proposals-atelier/ATEMI-primary.svg`, `ATEMI-reverse.svg`, `ATEMI-icon.svg`. L’icône publique `public/icon.svg` a été alignée sur l’encre/cuivre.
 
 ## Décision de poursuite
 

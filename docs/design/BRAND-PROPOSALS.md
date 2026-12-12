@@ -1,5 +1,7 @@
 # Propositions de marque & direction artistique
 
+> **Document historique supplanté le 2026-12-12.** La direction active et les nouveaux noms vérifiés sont dans `BEAUTY_REDESIGN_DIRECTIONS.md` (« Atelier », aucun branding géographique/culturel). Ne pas appliquer la recommandation NURAKA ci-dessous.
+
 **Règle appliquée : aucun changement du nom commercial `Atémi`.** Les noms ci-dessous sont des **propositions** uniquement, soumises à accord + vérification juridique + domaine + registres INPI/OMPI + classes Nice (notamment 03 cosmétiques, 05 soins, 35 vente). Aucune disponibilité légale n'est présumée. Le nom, URLs, metadata production, identifiants restent inchangés.
 
 ## Recherche concurrentielle réelle

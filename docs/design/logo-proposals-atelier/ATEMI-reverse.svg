@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" role="img" aria-label="Atémi">
+  <rect width="260" height="64" fill="#14110F"/>
+  <rect width="48" height="48" x="8" y="8" rx="12" fill="#FAF8F5"/>
+  <path d="M18 46 32 18h4l14 28h-5l-3.4-7H26.4L23 46h-5Zm10.4-12h7.2L32 25.4 28.4 34Z" fill="#14110F"/>
+  <circle cx="50" cy="22" r="3" fill="#B4683F"/>
+  <text x="78" y="41" font-family="Fraunces, Georgia, serif" font-size="32" font-weight="600" fill="#FAF8F5">Atémi</text>
+</svg>

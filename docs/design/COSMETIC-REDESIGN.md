@@ -1,5 +1,7 @@
 # Refonte — Modern African Beauty Luxury
 
+> **Document historique supplanté le 2026-12-12.** La direction active est « Atelier » dans `BEAUTY_REDESIGN_DIRECTIONS.md` : aucun positionnement géographique ou culturel dans le branding. Ne pas appliquer les formulations géographiques ci-dessous.
+
 **Branche :** `refonte-cosmetique-premium`  
 **Marque :** `Atémi` conservée ; aucun renommage / DNS / URLs / secrets / backend métier.  
 **Propositions séparées :** `BRAND-PROPOSALS.md`, logos `docs/design/logo-proposals`.  
