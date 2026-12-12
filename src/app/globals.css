@@ -4,26 +4,27 @@
 
 :root {
   /* Fonts are loaded via a stylesheet in layout.tsx (offline-safe build). */
-  --font-atemi-display: 'Cormorant Garamond';
+  --font-atemi-display: 'Fraunces';
   --font-atemi-body: 'Inter';
   /* Serif éditoriale ouverte (Fraunces, SIL OFL) : titres des pages clés. */
   --font-atemi-serif: 'Fraunces';
 
-  /* Legacy alias kept for compatibility: the ATEMI palette no longer uses green. */
-  --atemi-forest: #2b1f1b;
-  --atemi-forest-rgb: 43 31 27;
-  --atemi-ivory: #f8f4ed;
-  --atemi-ivory-rgb: 248 244 237;
-  --atemi-terracotta: #bf6f5f;
-  --atemi-terracotta-rgb: 191 111 95;
-  --atemi-terracotta-text: #8e4a3d;
-  --atemi-terracotta-text-rgb: 142 74 61;
-  --atemi-sand: #e7dccb;
-  --atemi-sand-rgb: 231 220 203;
-  --atemi-charcoal: #2b1f1b;
-  --atemi-charcoal-rgb: 43 31 27;
-  --atemi-muted: #6c5b55;
-  --atemi-muted-rgb: 108 91 85;
+  /* Direction « Atelier » : encre, pierre, blanc chaud et cuivre mat.
+     Les noms de jetons historiques sont conservés pour ne pas casser les composants. */
+  --atemi-forest: #14110f;
+  --atemi-forest-rgb: 20 17 15;
+  --atemi-ivory: #faf8f5;
+  --atemi-ivory-rgb: 250 248 245;
+  --atemi-terracotta: #b4683f;
+  --atemi-terracotta-rgb: 180 104 63;
+  --atemi-terracotta-text: #8a4b28;
+  --atemi-terracotta-text-rgb: 138 75 40;
+  --atemi-sand: #efeae4;
+  --atemi-sand-rgb: 239 234 228;
+  --atemi-charcoal: #14110f;
+  --atemi-charcoal-rgb: 20 17 15;
+  --atemi-muted: #66584e;
+  --atemi-muted-rgb: 102 88 78;
   --atemi-white: #ffffff;
   --atemi-white-rgb: 255 255 255;
 
@@ -71,8 +72,8 @@
   --atemi-radius-xl: 1.75rem;
   --atemi-radius-pill: 9999px;
 
-  --atemi-shadow-card: 0 4px 24px rgb(43 31 27 / 7%);
-  --atemi-shadow-overlay: 0 20px 60px rgb(43 31 27 / 18%);
+  --atemi-shadow-card: 0 4px 24px rgb(20 17 15 / 7%);
+  --atemi-shadow-overlay: 0 20px 60px rgb(20 17 15 / 18%);
 
   --atemi-z-header: 40;
   --atemi-z-overlay: 80;
@@ -83,12 +84,12 @@
 }
 
 .atemi-dialog::backdrop {
-  background-color: rgb(37 42 39 / 60%);
+  background-color: rgb(20 17 15 / 60%);
 }
 
 .atemi-legal-content h2 {
   color: var(--atemi-charcoal);
-  font-family: var(--font-atemi-display, Manrope), Georgia, serif;
+  font-family: var(--font-atemi-display, Fraunces), Georgia, serif;
 }
 
 .atemi-legal-content p,
@@ -216,23 +217,6 @@
     opacity: 0.03;
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     background-size: 200px 200px;
-    pointer-events: none;
-    z-index: 1;
-  }
-
-  /* Subtle geometric African-inspired pattern */
-  .texture-african {
-    position: relative;
-  }
-  .texture-african::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    opacity: 0.04;
-    background-image:
-      radial-gradient(circle at 25% 25%, rgba(169,135,106,0.3) 1px, transparent 1px),
-      radial-gradient(circle at 75% 75%, rgba(169,135,106,0.3) 1px, transparent 1px);
-    background-size: 40px 40px;
     pointer-events: none;
     z-index: 1;
   }
