@@ -70,6 +70,7 @@ Commandes réellement exécutées sur la branche finale :
 - `npm run build` — **PASS** (via build+parcours ; `BUILD_ID` présent).
 - Parcours moteur Chromium + WebKit (32 runs : accueil, `/products`, `/cart`, `/checkout`, `/paiement`, `/login`, fiche produit, tiroir panier) — aucun scroll horizontal, aucun image cassée ; quelques timeouts WebKit desktop en environnement (voir E.3) ; tiroir panier (ouverture, focus « Fermer le panier », Échap, retour focus) OK sur Chromium desktop/mobile et WebKit mobile.
 - BUNTO° : `SYNTAX OK` ; tests navigateur desktop/mobile (dimensions des vêtements/ghost, pas de h-scroll, ouverture vue produit, Échap, géométrie de la vue produit vérifiée).
+- Lighthouse : non re-mis en Phase 2 (Chrome indisponible pour Lighthouse CLI dans cet environnement) ; référence Phase 1 : Accessibilité 100, Best Practices 100, SEO 100.
 - Aucun paiement réel, aucun e-mail réel, aucun secret lu.
 
 ## G. Sécurité et non-régression
