@@ -56,7 +56,7 @@ Aucun push production, migration distante, paiement réel, envoi d’e-mail rée
 
 1. **Inventaire cosmétique réel insuffisant** : pas de données réelles (marques, attributs, variantes, ingrédients, avis vérifiés, promotions) ; les filtres affichent les données réelles seulement.
 2. **E2E sandbox réel SasPay** : smoke API direct réussi (201, UUID, statut PENDING, URL checkout sandbox ; montant minimum 200 XOF), mais webhooks/retours/comparaison nécessitent un compte marchand + Supabase sandbox isolé.
-3. **Conformité BUNTO° pixel/précise** : le fichier a été audité en plusieurs passes (36,8 % → 54,7 % → 70,8 % pondéré selon le nombre de PASS/PARTIAL/FAIL/UNVERIFIABLE sur 53 lignes). Les corrections des 4 FAIL de la passe 54,7 % (decay du fling, double offset du vol, failsafe sheet 2,5 s, ring entrance) et des 2 FAIL de la passe 70,8 % (pièce choisie translatée à gauche, autres pièces écartées) ont été appliquées et vérifiées au runtime ; un comptage final est en cours.
+3. **Conformité BUNTO° pixel/précise** : comptage final (53 lignes) = **34 PASS / 11 PARTIAL / 0 FAIL / 8 UNVERIFIABLE**, score pondéré **74,5 %** ((34 + 0,5×11) / 53). Les corrections précédentes (decay du fling, double offset du vol, failsafe sheet 2,5 s, ring entrance, vol de la pièce choisie / écartement des autres pièces) ont été appliquées et vérifiées au runtime.
 4. **WebKit desktop** : quelques timeouts de navigation/clic (goto `/`, clic panier) en environnement WebKit headless ; les flux isolés clés (accueil, navigation produit, tiroir panier mobile, Échap, View Transition mobile) passent.
 5. **Production** : migration distante, RLS live complète, secrets Vercel, DNS, juridique, activation paiement réel et données cosmétiques réelles restent des actions externes/autorisation.
 
@@ -92,7 +92,7 @@ Commandes réellement exécutées sur la branche finale :
 ## I. État réel
 
 - **Terminé et vérifié localement :** audit, modèle cosmétique additif + seed DEMO, intégration frontend (fiche/catalogue/cards), motion CSS-first + View Transitions, images ambiance licenciées, tests stabilisés (848/848), typecheck, lint, build, push + Preview Vercel, corrections BUNTO° (syntaxe + tests navigateur).
-- **En cours / partiel :** conformité BUNTO° pixel/précise (comptage final pendent); WebKit desktop (timeouts d’environnement).
+- **En cours / partiel :** conformité BUNTO° pixel/précise (74,5 % pondéré — 8 lignes restent UNVERIFIABLE faute de mesure rendue) ; WebKit desktop (timeouts d’environnement).
 - **Bloqué :** inventaire cosmétique réel, E2E sandbox réel SasPay, conformité BUNTO° pixel, migration distante, données cosmétiques réelles.
 - **Nécessitant autorisation :** renommage, migration Supabase distante, déploiement production, DNS, secrets production, activation paiement réel.
 
