@@ -50,7 +50,7 @@ Aucun push production, migration distante, paiement réel, envoi d’e-mail rée
 | Images non licenciées | 4 photos Pexels → WebP, licences documentées | `docs/design/IMAGE_LICENSES.md` |
 | Tests intermittents | `jest.setup.ts` (asyncUtilTimeout 5000), `testTimeout: 20000` | 3 runs complets PASS (135/833) puis suite complète PASS (137/848) |
 | SasPay incomplet | Tests initiation/réconciliation/webhook étendus | 6 + ~10 + 4 tests ciblés PASS |
-| BUNTO° | Unités, chrome, drag/fling, vol, failsafe, ring entrance, vue produit | Syntaxe OK ; tests navigateur desktop/mobile ; géométrie vue produit vérifiée (desktop : pièce choisie x−258, scale 1.12 ; phone : translate(716px,300px), scale 0.86 ; autres scale 0.72) |
+| BUNTO° | Unités, chrome, drag/fling, vol, failsafe, ring entrance, vue produit | Syntaxe OK ; tests navigateur desktop/mobile ; géométrie vue produit vérifiée (desktop : pièce choisie x−258, scale 1.12 ; phone : translate(716px,300px), scale 0.86 ; autres scale 0.72) ; comptage final : 34 PASS / 11 PARTIAL / 0 FAIL / 8 UNVERIFIABLE (74,5 % pondéré) |
 
 ## E. Problèmes non résolus / bloqués
 
@@ -92,8 +92,8 @@ Commandes réellement exécutées sur la branche finale :
 ## I. État réel
 
 - **Terminé et vérifié localement :** audit, modèle cosmétique additif + seed DEMO, intégration frontend (fiche/catalogue/cards), motion CSS-first + View Transitions, images ambiance licenciées, tests stabilisés (848/848), typecheck, lint, build, push + Preview Vercel, corrections BUNTO° (syntaxe + tests navigateur).
-- **En cours / partiel :** conformité BUNTO° pixel/précise (74,5 % pondéré — 8 lignes restent UNVERIFIABLE faute de mesure rendue) ; WebKit desktop (timeouts d’environnement).
-- **Bloqué :** inventaire cosmétique réel, E2E sandbox réel SasPay, conformité BUNTO° pixel, migration distante, données cosmétiques réelles.
+- **En cours / partiel :** conformité BUNTO° pixel/précise partielle (74,5 % pondéré ; 8 lignes UNVERIFIABLE faute de mesure rendue, 0 FAIL) ; WebKit desktop (timeouts d’environnement).
+- **Bloqué :** inventaire cosmétique réel, E2E sandbox réel SasPay, migration distante, données cosmétiques réelles.
 - **Nécessitant autorisation :** renommage, migration Supabase distante, déploiement production, DNS, secrets production, activation paiement réel.
 
-**Conclusion honnête :** la Phase 2 est implémentée, testée et pushée (branche `redesign/beauty-store`, Preview Vercel active). Elle n’est pas présentable comme « production ready » tant que les blocages externes (inventaire réel, sandbox SasPay, conformité BUNTO° pixel, migration distante) ne sont pas levés.
+**Conclusion honnête :** la Phase 2 est implémentée, testée et pushée (branche `redesign/beauty-store`, Preview Vercel active). Elle n’est pas présentable comme « production ready » tant que les blocages externes (inventaire réel, sandbox SasPay réel, conformité BUNTO° pixel partielle, migration distante) ne sont pas levés.
