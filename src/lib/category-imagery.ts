@@ -23,8 +23,15 @@ export const CATEGORY_IMAGE_SLUGS = [
   'autres',
 ] as const;
 
+const AMBIANCE_IMAGE_BY_SLUG: Readonly<Partial<Record<string, string>>> = Object.freeze({
+  // Licensed Pexels ambiance only (never a product photo) — see
+  // docs/design/IMAGE_LICENSES.md. Real category photos replace these when shot.
+  perruques: '/images/ambiance/cheveux.webp',
+  beaute: '/images/ambiance/soins.webp',
+});
+
 const CATEGORY_IMAGE_BY_SLUG: Readonly<Record<string, string>> = Object.freeze(
-  Object.fromEntries(CATEGORY_IMAGE_SLUGS.map((slug) => [slug, GENERIC_CATEGORY_IMAGE]))
+  Object.fromEntries(CATEGORY_IMAGE_SLUGS.map((slug) => [slug, AMBIANCE_IMAGE_BY_SLUG[slug] || GENERIC_CATEGORY_IMAGE]))
 );
 
 function normalizeSlug(slug: string): string {

@@ -5,7 +5,8 @@ import type { HomeProduct } from '@/lib/supabase/queries';
 import { formatPrice } from '@/lib/utils';
 
 export default function HeroSection({ featuredProduct }: { featuredProduct?: HomeProduct }) {
-  const featuredImageUrl = featuredProduct?.image_url || '/images/placeholders/product.svg';
+  // Licensed ambiance image (Pexels) only when no real featured product exists.
+  const featuredImageUrl = featuredProduct?.image_url || '/images/ambiance/hero-ritual.webp';
 
   return (
     <section className="relative isolate overflow-hidden bg-atemi-ivory">
@@ -58,7 +59,7 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
           <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-atemi-sand shadow-atemi-overlay">
             <Image
               src={featuredImageUrl}
-              alt={featuredProduct ? featuredProduct.name : ''}
+              alt={featuredProduct ? featuredProduct.name : 'Portrait ambiance — rituel de beauté'}
               fill
               unoptimized={featuredImageUrl.toLowerCase().endsWith('.svg')}
               priority

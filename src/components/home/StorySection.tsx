@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowUpRight } from 'lucide-react';
 import { ScrollReveal } from './ScrollReveal';
 import { createPublicServerSupabaseClient } from '@/lib/supabase/server';
@@ -59,16 +60,24 @@ export default async function StorySection() {
         </ScrollReveal>
 
         <ScrollReveal delay={150}>
-          <div className="relative flex min-h-[320px] flex-col justify-between overflow-hidden bg-atemi-sage-surface p-7 sm:min-h-[380px] sm:p-10">
-            <div aria-hidden="true" className="absolute -right-16 -top-20 size-64 rounded-full border border-atemi-sage-text/15 sm:size-80" />
+          <div className="relative flex min-h-[320px] flex-col justify-between overflow-hidden rounded-[1.25rem] bg-atemi-sand p-7 shadow-atemi-card sm:min-h-[380px] sm:p-10">
+            {/* Licensed ambiance image (Pexels, see docs/design/IMAGE_LICENSES.md) */}
+            <Image
+              src="/images/ambiance/story-ritual.webp"
+              alt="Rituel de soin capillaire dans un bac de lavage"
+              fill
+              sizes="(max-width: 1024px) 92vw, 44vw"
+              className="object-cover"
+            />
+            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-atemi-charcoal/70 via-atemi-charcoal/25 to-transparent" />
             <div className="relative">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-atemi-sage-text">ATÉMI</p>
-              <p className="mt-12 max-w-sm font-atemiSerif text-3xl font-medium leading-tight text-atemi-charcoal sm:text-4xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-atemi-ivory/90">ATÉMI</p>
+              <p className="mt-12 max-w-sm font-atemiSerif text-3xl font-medium leading-tight text-white sm:text-4xl">
                 Des créations à découvrir.
-                <span className="block italic text-atemi-sage-text">Des vendeurs à rencontrer.</span>
+                <span className="block italic text-atemi-ivory/90">Des vendeurs à rencontrer.</span>
               </p>
             </div>
-            <p className="relative mt-8 text-sm text-atemi-muted">Des produits, des vendeurs, des choix éclairés.</p>
+            <p className="relative mt-8 text-sm text-atemi-ivory/90">Des produits, des vendeurs, des choix éclairés.</p>
           </div>
         </ScrollReveal>
       </div>
