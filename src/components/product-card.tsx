@@ -9,13 +9,15 @@ interface ProductCardProps {
   product: PublicProduct;
   /** Grid position for the short staggered entrance (capped in CSS). */
   index?: number;
+  /** Eager/high-priority main image (catalogue first card = LCP candidate). */
+  priority?: boolean;
 }
 
 export function sharedImageName(slug: string): string {
   return `product-${slug.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'item'}`;
 }
 
-export default function ProductCard({ product, index = 0 }: ProductCardProps) {
+export default function ProductCard({ product, index = 0, priority = false }: ProductCardProps) {
   const imageUrl = (product as PublicProduct & { image_url?: string | null }).image_url || null;
   const resolvedImage = imageUrl || GENERIC_PRODUCT_IMAGE;
   const hoverImage = product.hover_image_url && product.hover_image_url !== resolvedImage ? product.hover_image_url : null;
@@ -38,6 +40,8 @@ export default function ProductCard({ product, index = 0 }: ProductCardProps) {
             src={resolvedImage}
             alt=""
             fill
+            priority={priority}
+            fetchPriority={priority ? 'high' : undefined}
             unoptimized={resolvedImage.toLowerCase().endsWith('.svg')}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className="object-cover transition-transform duration-700 group-hover:scale-[1.03] group-focus-within:scale-[1.03] motion-reduce:transition-none"

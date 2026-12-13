@@ -1,13 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    // Supabase Storage already serves images from its own CDN. Letting the
-    // Next.js optimizer proxy those remote files adds latency and can fail with
-    // "upstream image response timed out" when Supabase is cold. The custom
-    // loader serves remote URLs directly, while local assets keep their normal
-    // path. No other remote host is used by the application.
-    loader: 'custom',
-    loaderFile: './src/lib/image-loader.ts',
+    // Phase 4 §4.3: default Next.js optimizer (no custom loader — with a
+    // custom loader the /_next/image endpoint 404s in this Next version,
+    // and the previous loader's `?width=` was ignored by Supabase's object
+    // endpoint, serving 340 KB originals at ~380 px). remotePatterns is the
+    // allowlist: only Supabase Storage public objects are optimizable;
+    // every other remote host is rejected by the optimizer.
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {

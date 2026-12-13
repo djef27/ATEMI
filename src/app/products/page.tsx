@@ -99,10 +99,23 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   // Probe for the additive cosmetic columns (pre-migration they do not exist;
   // probing keeps the main catalogue query untouched in that case).
+  // Phase 4 §4.3: probe and active-category lookup are independent — run them
+  // concurrently (was sequential), and reuse the category id for the main
+  // query instead of looking it up a second time.
   let cosmeticColumnsAvailable = false;
   let brandIdParam = '';
+  let activeCategoryId: string | null = null;
+  let categoryLookupDone = false;
   try {
-    const probe = await supabase.from('products').select('brand_id').limit(1);
+    const probeP = Promise.resolve(supabase.from('products').select('brand_id').limit(1)).catch(() => ({ error: new Error('probe failed') }));
+    const activeCatP = categorySlug
+      ? Promise.resolve(supabase.from('categories').select('id').eq('slug', categorySlug).eq('is_active', true).single()).catch(() => ({ data: null }))
+      : Promise.resolve({ data: null });
+    const [probe, activeCatRes] = await Promise.all([probeP, activeCatP]);
+    if (activeCatRes && 'data' in activeCatRes && activeCatRes.data) {
+      activeCategoryId = (activeCatRes.data as { id: string }).id;
+    }
+    categoryLookupDone = true;
     if (!probe.error) {
       cosmeticColumnsAvailable = true;
       if (brandParam) {
@@ -122,9 +135,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const facets: FacetDefinition[] = [];
   let facetProductIds: string[] | null = null;
   try {
-    const { data: activeCat } = categorySlug
-      ? await supabase.from('categories').select('id').eq('slug', categorySlug).eq('is_active', true).single()
-      : { data: null };
+    const activeCat = activeCategoryId ? { id: activeCategoryId } : null;
     let defsQuery = supabase
       .from('category_attributes')
       .select('id, code, label, sort_order')
@@ -134,15 +145,20 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     const { data: defs, error: defsError } = await defsQuery.limit(12);
     if (!defsError && defs && defs.length > 0) {
       const defIds = defs.map((d: { id: string }) => d.id);
-      const { data: values } = await supabase
-        .from('attribute_values')
-        .select('id, attribute_definition_id, label, sort_order')
-        .in('attribute_definition_id', defIds)
-        .order('sort_order');
-      // Scope product ids for counts + filtering.
+      // Phase 4 §4.3: attribute values and scope ids are independent — parallel.
+      const valuesP = Promise.resolve(
+        supabase
+          .from('attribute_values')
+          .select('id, attribute_definition_id, label, sort_order')
+          .in('attribute_definition_id', defIds)
+          .order('sort_order')
+      ).catch(() => ({ data: null, error: null }));
       let scopeQuery = supabase.from('products').select('id').eq('status', 'active').limit(5000);
       if (activeCat?.id) scopeQuery = scopeQuery.eq('category_id', activeCat.id);
-      const { data: scopeRows } = await scopeQuery;
+      const scopeP = Promise.resolve(scopeQuery).catch(() => ({ data: null }));
+      const [valuesRes, scopeRes] = await Promise.all([valuesP, scopeP]);
+      const values = valuesRes.data;
+      const scopeRows = scopeRes.data;
       const scopeIds = (scopeRows || []).map((r: { id: string }) => r.id);
       const { data: pavRows } = scopeIds.length
         ? await supabase.from('product_attribute_values').select('product_id, attribute_value_id').in('product_id', scopeIds)
@@ -244,17 +260,27 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     }
 
     if (categorySlug) {
-      const { data: cat } = await supabase
-        .from('categories')
-        .select('id')
-        .eq('slug', categorySlug)
-        .eq('is_active', true)
-        .single();
-
-      if (cat) {
-        query = query.eq('category_id', cat.id);
+      // Phase 4 §4.3: reuse the parallel category lookup above when it
+      // completed; fall back to a dedicated query only if it did not run.
+      if (categoryLookupDone) {
+        if (activeCategoryId) {
+          query = query.eq('category_id', activeCategoryId);
+        } else {
+          categoryNotFound = true;
+        }
       } else {
-        categoryNotFound = true;
+        const { data: cat } = await supabase
+          .from('categories')
+          .select('id')
+          .eq('slug', categorySlug)
+          .eq('is_active', true)
+          .single();
+
+        if (cat) {
+          query = query.eq('category_id', cat.id);
+        } else {
+          categoryNotFound = true;
+        }
       }
     }
 
@@ -703,7 +729,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         {formattedProducts.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
             {formattedProducts.map((product, index) => (
-              <ProductCard key={product.id} product={product} index={index} />
+              <ProductCard key={product.id} product={product} index={index} priority={index === 0} />
             ))}
           </div>
         )}

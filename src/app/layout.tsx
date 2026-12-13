@@ -34,6 +34,14 @@ const fraunces = Fraunces({
   fallback: ['Georgia', 'serif'],
 });
 
+const supabaseOrigin = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '').origin;
+  } catch {
+    return null;
+  }
+})();
+
 export const metadata: Metadata = {
   metadataBase: new URL(getAppUrl()),
   title: {
@@ -69,6 +77,9 @@ export default function RootLayout({
     <html lang="fr" className={`${inter.variable} ${fraunces.variable}`}>
       <head>
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+        {/* Phase 4 §4.3: product media is served from Supabase — warm the
+            connection so the LCP image discovery isn't blocked on TLS. */}
+        {supabaseOrigin ? <link rel="preconnect" href={supabaseOrigin} /> : null}
       </head>
       <body className="font-atemiBody">
         <AuthProvider>

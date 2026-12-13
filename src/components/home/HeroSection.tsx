@@ -23,7 +23,7 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
             <span className="atemi-hero-line atemi-hero-line-delay italic text-atemi-terracotta-text">bien composé.</span>
           </h1>
 
-          <p className="atemi-hero-fade mt-6 max-w-lg text-base leading-7 text-atemi-muted sm:text-lg sm:leading-8">
+          <p className="mt-6 max-w-lg text-base leading-7 text-atemi-muted sm:text-lg sm:leading-8">
             Perruques, extensions et soins capillaires, maquillage, soins du visage et du corps,
             parfums et accessoires — une sélection de vendeurs indépendants, avec les informations
             de chaque produit avant l’achat.
@@ -63,6 +63,7 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
               fill
               unoptimized={featuredImageUrl.toLowerCase().endsWith('.svg')}
               priority
+              fetchPriority="high"
               sizes="(max-width: 1024px) 92vw, 44vw"
               className="object-cover transition-transform duration-700 group-hover:scale-[1.02] motion-reduce:transition-none"
             />
