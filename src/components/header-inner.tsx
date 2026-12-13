@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useAuth } from '@/contexts/auth-context';
 import { useCart } from '@/hooks/use-cart';
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, startTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ShoppingBag, User, Menu, X, LogOut, ChevronDown, Package, FileText, Search } from 'lucide-react';
 import type { HomeCategory } from '@/lib/supabase/queries';
@@ -296,7 +296,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
               <button
                 ref={cartTriggerRef}
                 type="button"
-                onClick={() => setCartOpen(true)}
+                onClick={() => startTransition(() => setCartOpen(true))}
                 className="relative rounded-atemi-md p-2.5 text-atemi-charcoal transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
                 aria-label={`Panier (${itemCount} article${itemCount !== 1 ? 's' : ''})`}
                 aria-haspopup="dialog"
@@ -429,7 +429,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
               <button
                 ref={menuTriggerRef}
                 type="button"
-                onClick={() => setMenuOpen(!menuOpen)}
+                onClick={() => startTransition(() => setMenuOpen(!menuOpen))}
                 className="rounded-atemi-md p-3 text-atemi-charcoal transition-colors hover:bg-atemi-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40 lg:hidden touch-manipulation"
                 aria-label="Menu"
                 aria-expanded={menuOpen}
@@ -477,7 +477,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
         items={displayCartItems}
         itemCount={itemCount}
         subtotal={cartSubtotal}
-        onClose={() => setCartOpen(false)}
+        onClose={() => startTransition(() => setCartOpen(false))}
         onUpdateQuantity={(productId, quantity) => updateQuantity?.(productId, quantity)}
         onRemoveItem={(productId) => removeItem?.(productId)}
         returnFocusRef={cartTriggerRef}

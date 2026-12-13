@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, startTransition } from 'react';
 import { useCart } from '@/hooks/use-cart';
 import { useToast } from '@/components/toast-provider';
 import { formatPrice } from '@/lib/utils';
@@ -40,9 +40,14 @@ export default function AddToCartButton({ product }: AddToCartButtonProps) {
   }, []);
 
   const handleAdd = () => {
+    // Phase 4 §4.4: cart store update stays urgent (badge reacts at once);
+    // the heavier feedback (toast + button state) is a transition so the
+    // click paints promptly on throttled mobile CPUs.
     addItem({ ...product, quantity });
-    setAdded(true);
-    showToast(`${product.name} ajouté au panier`, 'success', <ShoppingCart className="w-5 h-5" />);
+    startTransition(() => {
+      setAdded(true);
+      showToast(`${product.name} ajouté au panier`, 'success', <ShoppingCart className="w-5 h-5" />);
+    });
     if (addedTimeoutRef.current) clearTimeout(addedTimeoutRef.current);
     addedTimeoutRef.current = setTimeout(() => setAdded(false), 2000);
   };
