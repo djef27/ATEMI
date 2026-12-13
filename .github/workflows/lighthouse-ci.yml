@@ -9,11 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       preview_url:
-        description: 'Preview URL to audit'
+        description: 'Preview URL to audit (public, no auth)'
         required: true
         default: 'https://ecommerce-boutique-9324s8fxe-atemi1.vercel.app'
-  push:
-    branches: [redesign/beauty-store]
 
 jobs:
   lighthouse:
