@@ -26,3 +26,20 @@
 - **2 FAIT** (lignes 4, 10 — périmètre précisé), **8 PARTIEL**, **2 NON FAIT** (lignes 3, 12).
 - Les deux `NON FAIT` ne sont pas des oublis silencieux : la ligne 3 est un échec de mesure documenté à retraiter en §3.1 ; la ligne 12 est une interdiction d'exécution sans autorisation.
 - Aucun engagement ci-dessus ne doit être présenté comme « terminé » au-delà de la preuve citée. L'ordre d'exécution Phase 3 reste : §3.1 → §3.2 → §3.3 → §3.4 → §3.5 → §3.6 → §3.7 → §3.8, puis rapport final A–L.
+
+## Mise à jour fin de Phase 3 (2026-12-13) — statuts après exécution §3.1–§3.8
+
+| # | Statut final | Preuve Phase 3 |
+|---|---|---|
+| 1 | FAIT | 3 runs Jest complets consécutifs PASS : 137 suites / 848 tests ×3 (`phase3-jest-x3.log`, runs de 405 s / 241 s / 285 s). |
+| 2 | FAIT | `typecheck` PASS, `eslint` (fichiers touchés) PASS, `build` PASS (88 pages, rejoué en §3.4). |
+| 3 | PARTIEL | Chiffres réels Playwright/CDP (LCP/CLS/FCP/TTFB/poids JS, mobile throttlé + desktop) dans `BEAUTY_REDESIGN_PHASE3_PERFORMANCE.md` ; Lighthouse toujours en échec environnement (NO_FCP/NO_NAVSTART, 3 tentatives documentées) ; INP non mesuré ; CLS 0,16–0,44 ouvert (cause probable polices). |
+| 4 | FAIT | `docs/design/MOTION_GUIDE.md` : matrice de support mesurée Chromium+WebKit, reduced-motion vérifié navigateur, impact par animation. |
+| 5 | PARTIEL | 8 sites distincts observés (Awwwards, Glossier, OUAI, Rhode, Fenty, Rare Beauty, Huda + Fold by Fold) — fetch structurel, transitions non capturées en vidéo ; Aesop 403. |
+| 6 | PARTIEL | + UI variantes back-office (`VariantManager`, typecheck/lint PASS) ; migration distante et données réelles toujours absentes (interdit). |
+| 7 | PARTIEL | `docs/design/PHOTO_BRAND.md` ; AVIF négocié par `next/image` (`formats` config) ; CLS images nul, CLS global ouvert (polices). |
+| 8 | FAIT | Rejeu local 28/28 OK Chromium+WebKit desktop+mobile (timeouts longs 120 s) — les timeouts WebKit desktop Phase 2 ne se reproduisent plus dans ces conditions. |
+| 9 | PARTIEL | Mesures rendues BUNTO° : 9 PASS / 2 PARTIAL / 0 FAIL sur 11 items mesurés (`BEAUTY_REDESIGN_PHASE3_BUNTO.md`) ; la liste des 53 lignes d'origine n'a pas été retrouvée persistée — aucun nouveau % global affirmé. |
+| 10 | FAIT | Rejeu §3.6 : 5 suites / 34 tests SasPay mocks PASS (succès, échec, annulation, expiration, montant divergent, rejeu, signature invalide, idempotence). |
+| 11 | FAIT | Push `e9db59c` + Preview `https://ecommerce-boutique-25i26ljtp-atemi1.vercel.app` testée Playwright : 20/24 au premier passage (échec = sélecteur du script de test, corrigé) puis tiroir 4/4 OK au rejeu ; erreur console React #418 intermittente observée sur Preview (non reproduite au rejeu). |
+| 12 | NON FAIT | Inchangé : production interdite sans autorisation écrite ; plan non exécuté dans les docs.
