@@ -107,7 +107,7 @@ export default function CheckoutPage() {
   useEffect(() => {
     setCartMounted(true);
   }, []);
-  const items = cartMounted ? cartState.items : [];
+  const items = useMemo(() => (cartMounted ? cartState.items : []), [cartMounted, cartState.items]);
   const { user, profile } = useAuth();
   const router = useRouter();
   const countryCatalog = useGeographyCountries();

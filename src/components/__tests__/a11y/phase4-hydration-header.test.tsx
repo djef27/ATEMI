@@ -6,7 +6,6 @@ import { TextDecoder, TextEncoder } from 'util';
 // Polyfill BEFORE requiring it (imports above are side-effect free).
 (globalThis as { TextEncoder?: typeof TextEncoder }).TextEncoder = TextEncoder;
 (globalThis as { TextDecoder?: typeof TextDecoder }).TextDecoder = TextDecoder;
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { renderToString } = require('react-dom/server') as typeof import('react-dom/server');
 import { hydrateRoot } from 'react-dom/client';
 import { act } from 'react';
