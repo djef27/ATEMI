@@ -8,6 +8,7 @@ import type { PublicProduct, Category } from '@/types';
 import type { ProductCreateInput } from '@/lib/validations';
 import type { UploadedMedia, MediaUploadHandle } from '@/components/media-upload';
 import MediaUpload from '@/components/media-upload';
+import VariantManager from '@/components/backoffice/variant-manager';
 import { formatPrice } from '@/lib/utils';
 import { useToast } from '@/components/toast-provider';
 
@@ -988,6 +989,8 @@ export default function VendorProduitsPage() {
                       className="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-gray-900 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent" />
                   </div>
                 </div>
+
+                <VariantManager productId={editProductId} endpointBase="/api/vendor/produits" />
 
                 <div className="grid grid-cols-3 gap-4">
                   <div>

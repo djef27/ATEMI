@@ -7,6 +7,7 @@ import type { Product, Vendor, Category } from '@/types';
 import type { ProductCreateInput } from '@/lib/validations';
 import type { UploadedMedia } from '@/components/media-upload';
 import MediaUpload from '@/components/media-upload';
+import VariantManager from '@/components/backoffice/variant-manager';
 import { formatPrice } from '@/lib/utils';
 import { useToast } from '@/components/toast-provider';
 
@@ -805,6 +806,8 @@ export default function AdminProduitsPage() {
                   />
                 </div>
               </div>
+
+              <VariantManager productId={editing?.id ?? null} endpointBase="/api/admin/produits" />
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
