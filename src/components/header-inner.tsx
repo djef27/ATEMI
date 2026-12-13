@@ -421,7 +421,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
                     href="/products"
                     className="rounded-atemi-pill bg-atemi-charcoal px-5 py-2.5 text-sm font-medium text-atemi-ivory transition-colors hover:bg-atemi-charcoal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-terracotta/40"
                   >
-                    Boutique
+                    Voir le catalogue
                   </Link>
                 </div>
               )}

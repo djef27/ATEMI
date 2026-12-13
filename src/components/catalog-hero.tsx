@@ -15,7 +15,7 @@ export default function CatalogHero({ featuredProduct }: { featuredProduct?: Cat
     <section className="relative isolate overflow-hidden border-y border-atemi-sand bg-atemi-sand/30">
       <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:min-h-[360px] lg:grid-cols-[1fr_.7fr] lg:gap-16 lg:py-16">
         <div className="relative z-10 max-w-2xl">
-          <p className="mb-4 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-atemi-terracotta-text">
+          <p className="mb-4 inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-atemi-terracotta-text">
             <span aria-hidden="true" className="h-px w-8 bg-atemi-terracotta-text" />
             Le catalogue Atémi
           </p>

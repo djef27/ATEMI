@@ -16,7 +16,7 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
 
       <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-18 lg:min-h-[720px] lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:py-24">
         <div className="max-w-2xl py-4 lg:py-10">
-          <p className="cosmetic-kicker">Beauté · Cheveux · Parfums</p>
+          <p className="cosmetic-kicker">Sélection de vendeurs indépendants</p>
 
           <h1 className="max-w-xl font-atemiSerif text-5xl font-medium leading-[1.02] tracking-tight text-atemi-charcoal sm:text-6xl lg:text-[4.5rem]">
             <span className="atemi-hero-line">Votre rituel,</span>
