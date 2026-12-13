@@ -1,4 +1,4 @@
-import { BEAUTY_CATEGORY_SLUGS, isDemoProduct, isEligibleFeaturedProduct } from '../featured';
+import { BEAUTY_CATEGORY_SLUGS, isDemoProduct, isEligibleFeaturedProduct } from '../../catalog/featured';
 
 // Phase 6 §3.1: featured-slot eligibility matrix.
 describe('featured eligibility (Phase 6 §3.1)', () => {
