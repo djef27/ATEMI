@@ -70,7 +70,7 @@ export default function VendorRegistrationPage() {
           </div>
           <h1 className="mb-2 font-atemiDisplay text-3xl font-bold text-atemi-charcoal">Devenir vendeur</h1>
           <p className="text-atemi-muted">
-            Inscriptions ouvertes au Bénin — autres marchés progressivement.
+            Inscriptions ouvertes — d'autres marchés progressivement.
           </p>
         </div>
 
@@ -137,7 +137,7 @@ export default function VendorRegistrationPage() {
                       placeholder="contact@boutique.com" />
                   </div>
                   <div>
-                    <label htmlFor="city" className="mb-1 block text-sm font-medium text-atemi-charcoal">Ville au Bénin *</label>
+                    <label htmlFor="city" className="mb-1 block text-sm font-medium text-atemi-charcoal">Ville *</label>
                     <input id="city" type="text" required value={form.city} onChange={(e) => update('city', e.target.value)}
                       className="min-h-11 w-full rounded-atemi-md border border-atemi-sand px-4 py-3 text-atemi-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-forest"
                       placeholder="Cotonou" />
