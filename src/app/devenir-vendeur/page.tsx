@@ -70,7 +70,7 @@ export default function VendorRegistrationPage() {
           </div>
           <h1 className="mb-2 font-atemiDisplay text-3xl font-bold text-atemi-charcoal">Devenir vendeur</h1>
           <p className="text-atemi-muted">
-            Inscriptions ouvertes — d'autres marchés progressivement.
+            Inscriptions ouvertes — d’autres marchés progressivement.
           </p>
         </div>
 
