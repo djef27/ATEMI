@@ -99,7 +99,15 @@ function generateIdempotencyToken(): string {
 }
 
 export default function CheckoutPage() {
-  const { items, getVendorId } = useCart();
+  const cartState = useCart();
+  const { getVendorId } = cartState;
+  // Phase 4 §4.2: persisted cart items only render after mount so the first
+  // client render matches the server HTML (no React #418 divergence).
+  const [cartMounted, setCartMounted] = useState(false);
+  useEffect(() => {
+    setCartMounted(true);
+  }, []);
+  const items = cartMounted ? cartState.items : [];
   const { user, profile } = useAuth();
   const router = useRouter();
   const countryCatalog = useGeographyCountries();

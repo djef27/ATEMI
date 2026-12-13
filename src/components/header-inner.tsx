@@ -21,6 +21,14 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
   const cartItems = useCart((state) => state.items);
   const updateQuantity = useCart((state) => state.updateQuantity);
   const removeItem = useCart((state) => state.removeItem);
+  // Phase 4 §4.2: the persisted cart rehydrates client-side only; rendering
+  // its count before mount can diverge from the server HTML (React #418).
+  // Display the server-identical empty state until mounted, then swap.
+  const [cartMounted, setCartMounted] = useState(false);
+  useEffect(() => {
+    setCartMounted(true);
+  }, []);
+  const displayCartItems = cartMounted ? cartItems : [];
   const routePathname = usePathname() || pathname;
   const isCheckout = routePathname === '/checkout';
   const router = useRouter();
@@ -38,8 +46,8 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
   const shopOpenedByClickRef = useRef(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const userTriggerRef = useRef<HTMLButtonElement>(null);
-  const itemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  const cartSubtotal = cartItems.reduce((sum, item) => sum + item.selling_price * item.quantity, 0);
+  const itemCount = displayCartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotal = displayCartItems.reduce((sum, item) => sum + item.selling_price * item.quantity, 0);
 
   useEffect(() => {
     setCartOpen(false);
@@ -466,7 +474,7 @@ export default function HeaderInner({ categories, pathname = '/' }: HeaderInnerP
 
       <CartDrawer
         open={cartOpen}
-        items={cartItems}
+        items={displayCartItems}
         itemCount={itemCount}
         subtotal={cartSubtotal}
         onClose={() => setCartOpen(false)}
