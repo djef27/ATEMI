@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Facebook, Instagram, MessageCircle, ShoppingBag } from 'lucide-react';
@@ -16,8 +17,18 @@ interface FooterInnerProps {
 export default function FooterInner({ categories, contact, social }: FooterInnerProps) {
   const { user } = useAuth();
   const pathname = usePathname() || '/';
-  const isAtemiPublic = isAtemiPublicPath(pathname);
-  const isCommerceShell = pathname === '/cart' || pathname === '/checkout';
+  // Phase 4 §4.2: on the Vercel Preview the server-rendered footer theme
+  // diverged from the client's (pathname at build-time prerender of '/'
+  // resolved to the fallback branch, client to the public branch) causing
+  // React #418 on every WebKit load of the home page. Render the neutral
+  // fallback theme until mounted — identical on server and first client
+  // render everywhere — then apply the pathname theme after mount.
+  const [themeHydrated, setThemeHydrated] = useState(false);
+  useEffect(() => {
+    setThemeHydrated(true);
+  }, []);
+  const isAtemiPublic = themeHydrated ? isAtemiPublicPath(pathname) : false;
+  const isCommerceShell = themeHydrated ? pathname === '/cart' || pathname === '/checkout' : false;
   const displayFont = 'font-atemiDisplay';
   const footerTheme = isCommerceShell
     ? {
