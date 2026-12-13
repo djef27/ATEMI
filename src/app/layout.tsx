@@ -7,32 +7,13 @@ import Footer from '@/components/footer';
 import ScrollToTop from '@/components/scroll-to-top';
 import ViewTransitionRouter from '@/components/view-transition-router';
 import { getAppUrl } from '@/lib/app-url';
-import { Inter, Fraunces } from 'next/font/google';
 
-// Phase 4 §4.1: next/font (self-hosted, preloaded, metric-adjusted fallbacks).
-// Replaces the render-blocking Google Fonts <link> stylesheets whose
-// font-swap reflow caused the FOOTER layout shift measured in the
-// Phase 4 baseline (CLS 0,30-0,44). adjustFontFallback (default) generates
-// a size-adjusted fallback face so pre-swap text occupies the same box.
-// Manrope was declared but never used on key pages (font status always
-// "unloaded") — removed. Only weights actually used are preloaded.
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  display: 'swap',
-  variable: '--font-inter',
-  preload: true,
-  fallback: ['system-ui', 'arial'],
-});
-
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  display: 'swap',
-  variable: '--font-fraunces',
-  preload: true,
-  fallback: ['Georgia', 'serif'],
-});
+// Phase 4 §4.1: fonts are self-hosted variable WOFF2 (@font-face in
+// globals.css, preload below). next/font/google was tried first but its
+// loader crashes the Vercel build ("Cannot read properties of null" while
+// parsing the Google Fonts CSS response) — manual @font-face with the same
+// metric-adjusted fallbacks keeps the CLS fix without a build-time fetch.
+// Manrope was dropped: declared but never used on key pages.
 
 const supabaseOrigin = (() => {
   try {
@@ -74,9 +55,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fr" className={`${inter.variable} ${fraunces.variable}`}>
+    <html lang="fr">
       <head>
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+        <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/fraunces-var.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {/* Phase 4 §4.3: product media is served from Supabase — warm the
             connection so the LCP image discovery isn't blocked on TLS. */}
         {supabaseOrigin ? <link rel="preconnect" href={supabaseOrigin} /> : null}

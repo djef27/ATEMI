@@ -101,7 +101,7 @@ describe('Fusion — jetons sage issus de la référence Velvety', () => {
 describe('Fusion — typographie éditoriale ouverte', () => {
   it('globals.css déclare la variable de serif éditoriale Fraunces', () => {
     const css = read('src/app/globals.css');
-    expect(css).toMatch(/--font-atemi-serif:\s*var\(--font-fraunces\)/);
+    expect(css).toMatch(/--font-atemi-serif:\s*'Fraunces',\s*'Fraunces Fallback'/);
   });
 
   it('tailwind.config.ts expose la pile atemiSerif sans police littérale', () => {
@@ -111,13 +111,17 @@ describe('Fusion — typographie éditoriale ouverte', () => {
     );
   });
 
-  it('la mise en page charge Fraunces via next/font avec repli ajusté', () => {
+  it('la mise en page charge Fraunces via @font-face auto-hébergée', () => {
     const layout = read('src/app/layout.tsx');
-    // Phase 4 §4.1: next/font self-hosted replaces render-blocking <link> sheets.
-    expect(layout).toMatch(/from\s+['"]next\/font\/google['"]/);
-    expect(layout).toMatch(/Fraunces\s*\(/);
-    expect(layout).toMatch(/Inter\s*\(/);
+    const css = read('src/app/globals.css');
+    // Phase 4 §4.1 fix: next/font/google crashes the Vercel build; fonts are
+    // self-hosted WOFF2 with manual metric-adjusted fallbacks instead.
+    expect(layout).not.toMatch(/from\s+['"]next\/font/);
+    expect(layout).toMatch(/\/fonts\/fraunces-var\.woff2/);
+    expect(layout).toMatch(/\/fonts\/inter-var\.woff2/);
     expect(layout).not.toMatch(/fonts\.googleapis\.com/);
+    expect(css).toMatch(/@font-face\s*{\s*font-family:\s*'Fraunces'/);
+    expect(css).toMatch(/@font-face\s*{\s*font-family:\s*'Fraunces Fallback'/);
   });
 });
 

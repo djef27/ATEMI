@@ -34,20 +34,23 @@ describe('UX-37 — la doc décrit le vrai mécanisme de chargement des polices'
   const designSystem = read('docs/design/DESIGN-SYSTEM.md');
   const layout = read('src/app/layout.tsx');
 
-  it('le code charge Inter et Fraunces via next/font (Phase 4 §4.1)', () => {
-    expect(layout).toMatch(/from\s+['"]next\/font\/google['"]/);
-    expect(layout).toMatch(/Inter\s*\(/);
-    expect(layout).toMatch(/Fraunces\s*\(/);
+  it('le code charge Inter et Fraunces auto-hébergées via @font-face (Phase 4 §4.1)', () => {
+    const css = read('src/app/globals.css');
+    expect(layout).not.toMatch(/from\s+['"]next\/font/);
+    expect(layout).toMatch(/\/fonts\/inter-var\.woff2/);
+    expect(layout).toMatch(/\/fonts\/fraunces-var\.woff2/);
+    expect(css).toMatch(/@font-face\s*{\s*font-family:\s*'Inter'/);
+    expect(css).toMatch(/@font-face\s*{\s*font-family:\s*'Fraunces'/);
     expect(layout).not.toMatch(/fonts\.googleapis\.com/);
   });
 
-  it('CREDITS.md décrit le chargement via next/font', () => {
-    expect(credits).toMatch(/next\/font/);
+  it('CREDITS.md décrit les polices auto-hébergées', () => {
+    expect(credits).toMatch(/auto-hébergées|@font-face/);
     expect(credits).not.toMatch(/feuille Google Fonts appelée par un `<link/);
   });
 
-  it('DESIGN-SYSTEM.md décrit le chargement via next/font', () => {
-    expect(designSystem).toMatch(/next\/font/);
+  it('DESIGN-SYSTEM.md décrit les polices auto-hébergées', () => {
+    expect(designSystem).toMatch(/auto-hébergées|@font-face/);
     expect(designSystem).not.toMatch(/feuille Google Fonts \(un `<link/);
   });
 });

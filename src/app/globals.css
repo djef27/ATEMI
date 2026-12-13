@@ -2,13 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Phase 4 §4.1 (fix): self-hosted variable fonts (SIL OFL, from Google
+   Fonts, latin subset). next/font/google failed the Vercel build
+   ("Cannot read properties of null" in its loader), so faces are declared
+   manually here. Fallback faces carry the metric overrides next/font used
+   to generate (Inter: Arial 90.44%/22.52%/0%/107.12%; Fraunces: Times New
+   Roman 84.71%/22.09%/0%/115.45%) so pre-swap text keeps the same box —
+   this is what removed the footer CLS from 0,44 to 0,008. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/inter-var.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+  size-adjust: 107.12%;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-var.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Times New Roman');
+  ascent-override: 84.71%;
+  descent-override: 22.09%;
+  line-gap-override: 0%;
+  size-adjust: 115.45%;
+}
+
 :root {
-  /* Fonts loaded via next/font in layout.tsx (Phase 4 §4.1); the generated
-     variables carry the metric-adjusted fallback faces. */
-  --font-atemi-display: var(--font-fraunces);
-  --font-atemi-body: var(--font-inter);
+  --font-atemi-display: 'Fraunces', 'Fraunces Fallback';
+  --font-atemi-body: 'Inter', 'Inter Fallback';
   /* Serif éditoriale ouverte (Fraunces, SIL OFL) : titres des pages clés. */
-  --font-atemi-serif: var(--font-fraunces);
+  --font-atemi-serif: 'Fraunces', 'Fraunces Fallback';
 
   /* Direction « Atelier » : encre, pierre, blanc chaud et cuivre mat.
      Les noms de jetons historiques sont conservés pour ne pas casser les composants. */
