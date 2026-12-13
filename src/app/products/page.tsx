@@ -392,10 +392,40 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       return null;
     }
   };
-  const [mediaRows, vendorRows, categoryRows] = await Promise.all([
+  const loadCosmeticOverlay = async () => {
+    const overlay = new Map<string, { brand_name: string | null; compare_at_price: number | null }>();
+    if (!cosmeticColumnsAvailable || productIds.length === 0) return overlay;
+    try {
+      const { data: cosmeticRows, error: cosmeticError } = await supabase
+        .from('products')
+        .select('id, brand_id, compare_at_price')
+        .in('id', productIds);
+      if (!cosmeticError && cosmeticRows) {
+        const brandIds = Array.from(new Set(cosmeticRows.map((r: { brand_id: string | null }) => r.brand_id).filter(Boolean))) as string[];
+        const brandNames = new Map<string, string>();
+        if (brandIds.length > 0) {
+          const { data: brandRows } = await supabase.from('brands').select('id, name').in('id', brandIds);
+          for (const b of brandRows || []) brandNames.set(b.id, b.name);
+        }
+        for (const row of cosmeticRows) {
+          overlay.set(String(row.id), {
+            brand_name: row.brand_id ? brandNames.get(row.brand_id) || null : null,
+            compare_at_price: row.compare_at_price != null ? Number(row.compare_at_price) : null,
+          });
+        }
+      }
+    } catch {
+      // Pre-migration: overlay stays empty, cards render as before.
+    }
+    return overlay;
+  };
+  // Phase 5 §4.1: cosmetic overlay depends only on productIds (known) — run
+  // it concurrently with media/vendors/categories instead of after them.
+  const [mediaRows, vendorRows, categoryRows, cosmeticByProduct] = await Promise.all([
     loadMedia(),
     loadVendors(),
     loadCategories(),
+    loadCosmeticOverlay(),
   ]);
 
   const hoverImages = new Map<string, string>();
@@ -415,34 +445,6 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       });
       primaryImages.set(pid, sorted[0].image_url);
       if (sorted[1]) hoverImages.set(pid, sorted[1].image_url);
-    }
-  }
-
-  // Cosmetic overlay (brand + prix barré): separate best-effort query so the
-  // catalogue keeps working before the additive migration is applied.
-  const cosmeticByProduct = new Map<string, { brand_name: string | null; compare_at_price: number | null }>();
-  if (cosmeticColumnsAvailable && productIds.length > 0) {
-    try {
-      const { data: cosmeticRows, error: cosmeticError } = await supabase
-        .from('products')
-        .select('id, brand_id, compare_at_price')
-        .in('id', productIds);
-      if (!cosmeticError && cosmeticRows) {
-        const brandIds = Array.from(new Set(cosmeticRows.map((r: { brand_id: string | null }) => r.brand_id).filter(Boolean))) as string[];
-        const brandNames = new Map<string, string>();
-        if (brandIds.length > 0) {
-          const { data: brandRows } = await supabase.from('brands').select('id, name').in('id', brandIds);
-          for (const b of brandRows || []) brandNames.set(b.id, b.name);
-        }
-        for (const row of cosmeticRows) {
-          cosmeticByProduct.set(String(row.id), {
-            brand_name: row.brand_id ? brandNames.get(row.brand_id) || null : null,
-            compare_at_price: row.compare_at_price != null ? Number(row.compare_at_price) : null,
-          });
-        }
-      }
-    } catch {
-      // Pre-migration: overlay stays empty, cards render as before.
     }
   }
 
