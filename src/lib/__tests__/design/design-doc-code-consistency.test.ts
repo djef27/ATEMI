@@ -34,21 +34,21 @@ describe('UX-37 — la doc décrit le vrai mécanisme de chargement des polices'
   const designSystem = read('docs/design/DESIGN-SYSTEM.md');
   const layout = read('src/app/layout.tsx');
 
-  it('le code charge bien Inter et Manrope via une feuille Google Fonts', () => {
-    expect(layout).toMatch(/<link[^>]*rel="stylesheet"[^>]*>/i);
-    expect(layout).toMatch(
-      /href="https:\/\/fonts\.googleapis\.com\/css2\?family=Inter[^"]*family=Manrope/i
-    );
+  it('le code charge Inter et Fraunces via next/font (Phase 4 §4.1)', () => {
+    expect(layout).toMatch(/from\s+['"]next\/font\/google['"]/);
+    expect(layout).toMatch(/Inter\s*\(/);
+    expect(layout).toMatch(/Fraunces\s*\(/);
+    expect(layout).not.toMatch(/fonts\.googleapis\.com/);
   });
 
-  it('CREDITS.md ne prétend plus que next/font récupère les polices', () => {
-    expect(credits).not.toMatch(/next\/font[^.\n]*récupère/i);
-    expect(credits).toMatch(/feuille Google Fonts|<link>/i);
+  it('CREDITS.md décrit le chargement via next/font', () => {
+    expect(credits).toMatch(/next\/font/);
+    expect(credits).not.toMatch(/feuille Google Fonts appelée par un `<link/);
   });
 
-  it('DESIGN-SYSTEM.md ne prétend plus que les polices sont chargées avec next/font', () => {
-    expect(designSystem).not.toMatch(/chargées avec\s+`?next\/font`?/i);
-    expect(designSystem).toMatch(/feuille Google Fonts|<link>/i);
+  it('DESIGN-SYSTEM.md décrit le chargement via next/font', () => {
+    expect(designSystem).toMatch(/next\/font/);
+    expect(designSystem).not.toMatch(/feuille Google Fonts \(un `<link/);
   });
 });
 

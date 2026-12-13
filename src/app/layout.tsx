@@ -7,6 +7,32 @@ import Footer from '@/components/footer';
 import ScrollToTop from '@/components/scroll-to-top';
 import ViewTransitionRouter from '@/components/view-transition-router';
 import { getAppUrl } from '@/lib/app-url';
+import { Inter, Fraunces } from 'next/font/google';
+
+// Phase 4 §4.1: next/font (self-hosted, preloaded, metric-adjusted fallbacks).
+// Replaces the render-blocking Google Fonts <link> stylesheets whose
+// font-swap reflow caused the FOOTER layout shift measured in the
+// Phase 4 baseline (CLS 0,30-0,44). adjustFontFallback (default) generates
+// a size-adjusted fallback face so pre-swap text occupies the same box.
+// Manrope was declared but never used on key pages (font status always
+// "unloaded") — removed. Only weights actually used are preloaded.
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-inter',
+  preload: true,
+  fallback: ['system-ui', 'arial'],
+});
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  display: 'swap',
+  variable: '--font-fraunces',
+  preload: true,
+  fallback: ['Georgia', 'serif'],
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(getAppUrl()),
@@ -40,32 +66,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fr">
+    <html lang="fr" className={`${inter.variable} ${fraunces.variable}`}>
       <head>
-        {/*
-          Load the fonts in the browser instead of through `next/font/google`:
-          that loader downloads fonts at compile time and can hang the whole
-          dev server / production build when Google Fonts is unreachable.
-          The CSS variables are defined in globals.css so the Tailwind font
-          stacks keep working, with system fallbacks when offline.
-        */}
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* This is the root App Router layout, so the stylesheet applies to every page. */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap"
-        />
-        {/* Serif éditoriale ouverte (Fraunces, SIL OFL) pour les titres des
-            pages clés. Requête séparée : l’API Google Fonts exige les familles
-            dans l’ordre alphabétique dans une même URL. */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&display=swap"
-        />
       </head>
       <body className="font-atemiBody">
         <AuthProvider>
@@ -78,7 +81,10 @@ export default function RootLayout({
             </a>
             <ViewTransitionRouter />
             <Header />
-            <div id="main-content" tabIndex={-1}>
+            {/* Phase 4 §4.1: min-h-svh reserves the first viewport so the
+                footer is never painted inside it before streamed page
+                content arrives (streaming-shell CLS measured in baseline). */}
+            <div id="main-content" tabIndex={-1} className="min-h-svh">
               {children}
             </div>
             <Footer />

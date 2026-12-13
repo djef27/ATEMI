@@ -101,7 +101,7 @@ describe('Fusion — jetons sage issus de la référence Velvety', () => {
 describe('Fusion — typographie éditoriale ouverte', () => {
   it('globals.css déclare la variable de serif éditoriale Fraunces', () => {
     const css = read('src/app/globals.css');
-    expect(css).toMatch(/--font-atemi-serif:\s*'Fraunces'/);
+    expect(css).toMatch(/--font-atemi-serif:\s*var\(--font-fraunces\)/);
   });
 
   it('tailwind.config.ts expose la pile atemiSerif sans police littérale', () => {
@@ -111,17 +111,13 @@ describe('Fusion — typographie éditoriale ouverte', () => {
     );
   });
 
-  it('la mise en page charge Fraunces via une feuille Google Fonts', () => {
+  it('la mise en page charge Fraunces via next/font avec repli ajusté', () => {
     const layout = read('src/app/layout.tsx');
-    expect(layout).toMatch(
-      /href="https:\/\/fonts\.googleapis\.com\/css2\?family=Fraunces[^"]*display=swap"/
-    );
-    // Le couple Inter/Manrope existant reste chargé.
-    expect(layout).toMatch(
-      /href="https:\/\/fonts\.googleapis\.com\/css2\?family=Inter[^"]*family=Manrope/i
-    );
-    expect(layout).not.toMatch(/from ['"]next\/font/);
-    expect(layout).not.toMatch(/import\s+[^;]*['"]next\/font/);
+    // Phase 4 §4.1: next/font self-hosted replaces render-blocking <link> sheets.
+    expect(layout).toMatch(/from\s+['"]next\/font\/google['"]/);
+    expect(layout).toMatch(/Fraunces\s*\(/);
+    expect(layout).toMatch(/Inter\s*\(/);
+    expect(layout).not.toMatch(/fonts\.googleapis\.com/);
   });
 });
 

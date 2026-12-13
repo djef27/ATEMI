@@ -3,11 +3,12 @@
 @tailwind utilities;
 
 :root {
-  /* Fonts are loaded via a stylesheet in layout.tsx (offline-safe build). */
-  --font-atemi-display: 'Fraunces';
-  --font-atemi-body: 'Inter';
+  /* Fonts loaded via next/font in layout.tsx (Phase 4 §4.1); the generated
+     variables carry the metric-adjusted fallback faces. */
+  --font-atemi-display: var(--font-fraunces);
+  --font-atemi-body: var(--font-inter);
   /* Serif éditoriale ouverte (Fraunces, SIL OFL) : titres des pages clés. */
-  --font-atemi-serif: 'Fraunces';
+  --font-atemi-serif: var(--font-fraunces);
 
   /* Direction « Atelier » : encre, pierre, blanc chaud et cuivre mat.
      Les noms de jetons historiques sont conservés pour ne pas casser les composants. */
