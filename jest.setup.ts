@@ -12,3 +12,27 @@ import { configure } from '@testing-library/dom';
 
 configure({ asyncUtilTimeout: 5000 });
 jest.setTimeout(20000);
+
+/**
+ * Phase 6 §3.2.5 guard: E2E/live-data tests must never run against the
+ * shared (production-target) Supabase project. Unit tests mock Supabase
+ * and are unaffected; the guard only arms when ATEMI_E2E=1 is set by an
+ * E2E runner, and then refuses any non-local, non-sandbox host.
+ */
+if (process.env.ATEMI_E2E === '1') {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  let host = '';
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    host = '';
+  }
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  const isSandbox = /sandbox/i.test(host);
+  if (!isLocal && !isSandbox) {
+    throw new Error(
+      `[ATEMI_E2E] Refus de démarrer: NEXT_PUBLIC_SUPABASE_URL pointe vers "${host || 'URL invalide'}". ` +
+        'Les tests E2E exigent un Supabase local (supabase start) ou un projet sandbox isolé.'
+    );
+  }
+}

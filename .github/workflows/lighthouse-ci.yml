@@ -1,0 +1,57 @@
+name: Lighthouse CI (Preview measure)
+
+# Phase 6 §3.4: official Lighthouse scores on the public Preview URL.
+# Runs without any secret: the Preview is publicly reachable and reports
+# are uploaded to temporary public storage + workflow artifacts.
+# Trigger manually (Actions tab -> Run workflow) or on push to the branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: 'Preview URL to audit'
+        required: true
+        default: 'https://ecommerce-boutique-9324s8fxe-atemi1.vercel.app'
+  push:
+    branches: [redesign/beauty-store]
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Lighthouse CI
+        run: npm install -g @lhci/cli@0.15.1
+      - name: Audit home (mobile, 3 runs median via lhci numberOfReports)
+        run: >
+          lhci autorun
+          --collect.url="${{ inputs.preview_url || 'https://ecommerce-boutique-9324s8fxe-atemi1.vercel.app' }}"
+          --collect.numberOfReports=3
+          --collect.settings.preset=perf
+          --upload.target=temporary-public-storage
+        env:
+          LHCI_BUILD_CONTEXT__CURRENT_BRANCH: ${{ github.ref_name }}
+      - name: Audit catalogue (mobile)
+        run: >
+          lhci collect
+          --url="${{ inputs.preview_url || 'https://ecommerce-boutique-9324s8fxe-atemi1.vercel.app' }}/products"
+          --numberOfReports=3
+          --settings.preset=perf
+        continue-on-error: true
+      - name: Audit home (desktop preset)
+        run: >
+          lhci collect
+          --url="${{ inputs.preview_url || 'https://ecommerce-boutique-9324s8fxe-atemi1.vercel.app' }}"
+          --numberOfReports=3
+          --settings.preset=desktop
+        continue-on-error: true
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          if-no-files-found: ignore
