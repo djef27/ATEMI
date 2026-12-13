@@ -346,6 +346,9 @@ export const productUpdateSchema = z.object({
       message: 'statut invalide',
     })
     .optional(),
+
+  // Phase 6 §3.1: explicit admin featured marker (additive column).
+  featured: z.boolean().optional(),
 });
 
 export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;

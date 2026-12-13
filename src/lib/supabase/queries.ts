@@ -24,6 +24,9 @@ export interface HomeProduct {
   image_url: string | null;
   category_slug: string | null;
   created_at: string;
+  /** Phase 6 §3.1: explicit admin featured marker (false until the
+   *  additive migration is applied — see src/lib/catalog/featured.ts). */
+  featured: boolean;
 }
 
 // ============================================
@@ -66,6 +69,52 @@ async function fetchPrimaryImages(productIds: string[]): Promise<Map<string, str
 // Queries (no FK joins — fetch separately)
 // ============================================
 
+/** Phase 6 §3.1: the `featured` column comes from an additive migration
+ *  that is not applied everywhere yet. Probe it once per query and fall
+ *  back to `featured=false` (nothing eligible) when it is absent. */
+async function featuredColumnAvailable(
+  supabase: Awaited<ReturnType<typeof createPublicServerSupabaseClient>>
+): Promise<boolean> {
+  try {
+    const { error } = await supabase.from('products').select('featured').limit(1);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchCategorySlugs(
+  supabase: Awaited<ReturnType<typeof createPublicServerSupabaseClient>>,
+  categoryIds: string[]
+): Promise<Map<string, string>> {
+  const slugs = new Map<string, string>();
+  if (categoryIds.length === 0) return slugs;
+  try {
+    const { data } = await supabase.from('categories').select('id, slug').in('id', categoryIds);
+    for (const row of data || []) slugs.set(row.id, row.slug);
+  } catch {
+    // Category slugs unavailable: eligibility will simply not match.
+  }
+  return slugs;
+}
+
+/** Typed literal select (dynamic column strings break the PostgREST type
+ *  parser) — fetched separately only when the probe succeeded. */
+async function fetchFeaturedFlags(
+  supabase: Awaited<ReturnType<typeof createPublicServerSupabaseClient>>,
+  productIds: string[]
+): Promise<Map<string, boolean>> {
+  const flags = new Map<string, boolean>();
+  if (productIds.length === 0) return flags;
+  try {
+    const { data } = await supabase.from('products').select('id, featured').in('id', productIds);
+    for (const row of data || []) flags.set(row.id, Boolean(row.featured));
+  } catch {
+    // Flags unavailable: nothing is eligible (safe side).
+  }
+  return flags;
+}
+
 export async function getHomeCategories(): Promise<HomeCategory[]> {
   try {
     const supabase = await createPublicServerSupabaseClient();
@@ -92,6 +141,8 @@ export async function getNewProducts(limit = 8): Promise<HomeProduct[]> {
   try {
     const supabase = await createPublicServerSupabaseClient();
 
+    const withFeatured = await featuredColumnAvailable(supabase);
+
     const { data: products, error } = await supabase
       .from('products')
       .select('id, name, slug, selling_price, deposit_rate, deposit_amount, stock, created_at, vendor_id, category_id')
@@ -106,13 +157,16 @@ export async function getNewProducts(limit = 8): Promise<HomeProduct[]> {
 
     const productIds = products.map(p => p.id);
 
-    // Fetch images + vendors in parallel
+    // Fetch images + vendors + category slugs + featured flags in parallel
     const vendorIds = Array.from(new Set(products.map(p => p.vendor_id).filter(Boolean)));
-    const [primaryImages, vendorData] = await Promise.all([
+    const categoryIds = Array.from(new Set(products.map(p => p.category_id).filter(Boolean)));
+    const [primaryImages, vendorData, categorySlugs, featuredFlags] = await Promise.all([
       fetchPrimaryImages(productIds),
       vendorIds.length > 0
         ? supabase.from('vendors').select('id, name, city').in('id', vendorIds)
         : Promise.resolve({ data: null }),
+      fetchCategorySlugs(supabase, categoryIds),
+      withFeatured ? fetchFeaturedFlags(supabase, productIds) : Promise.resolve(new Map<string, boolean>()),
     ]);
 
     const vendorMap = new Map<string, { name: string; city: string }>();
@@ -133,8 +187,9 @@ export async function getNewProducts(limit = 8): Promise<HomeProduct[]> {
         vendor_name: v?.name ?? null,
         vendor_city: v?.city ?? null,
         image_url: primaryImages.get(p.id) ?? null,
-        category_slug: null,
+        category_slug: categorySlugs.get(p.category_id) ?? null,
         created_at: p.created_at,
+        featured: featuredFlags.get(p.id) ?? false,
       };
     });
   } catch (error) {
@@ -146,6 +201,8 @@ export async function getNewProducts(limit = 8): Promise<HomeProduct[]> {
 export async function getBestSellers(limit = 8): Promise<HomeProduct[]> {
   try {
     const supabase = await createPublicServerSupabaseClient();
+
+    const withFeatured = await featuredColumnAvailable(supabase);
 
     // Fetch order_items + products in parallel
     const [orderItemsResult, productsResult] = await Promise.all([
@@ -182,13 +239,16 @@ export async function getBestSellers(limit = 8): Promise<HomeProduct[]> {
     const top = sorted.slice(0, limit);
     const productIds = top.map(p => p.id);
 
-    // Fetch images + vendors in parallel
+    // Fetch images + vendors + category slugs + featured flags in parallel
     const vendorIds = Array.from(new Set(top.map(p => p.vendor_id).filter(Boolean)));
-    const [primaryImages, vendorData] = await Promise.all([
+    const categoryIds = Array.from(new Set(top.map(p => p.category_id).filter(Boolean)));
+    const [primaryImages, vendorData, categorySlugs, featuredFlags] = await Promise.all([
       fetchPrimaryImages(productIds),
       vendorIds.length > 0
         ? supabase.from('vendors').select('id, name, city').in('id', vendorIds)
         : Promise.resolve({ data: null }),
+      fetchCategorySlugs(supabase, categoryIds),
+      withFeatured ? fetchFeaturedFlags(supabase, productIds) : Promise.resolve(new Map<string, boolean>()),
     ]);
 
     const vendorMap = new Map<string, { name: string; city: string }>();
@@ -209,8 +269,9 @@ export async function getBestSellers(limit = 8): Promise<HomeProduct[]> {
         vendor_name: v?.name ?? null,
         vendor_city: v?.city ?? null,
         image_url: primaryImages.get(p.id) ?? null,
-        category_slug: null,
+        category_slug: categorySlugs.get(p.category_id) ?? null,
         created_at: p.created_at,
+        featured: featuredFlags.get(p.id) ?? false,
       };
     });
   } catch (error) {

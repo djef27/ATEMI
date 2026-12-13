@@ -11,6 +11,7 @@ import type { Metadata } from 'next';
 import type { PublicProduct } from '@/types';
 import { getAppUrl } from '@/lib/app-url';
 import { fetchSalesCounts } from '@/lib/catalog/sales-ranking';
+import { isEligibleFeaturedProduct } from '@/lib/catalog/featured';
 
 export const metadata: Metadata = {
   title: 'Catalogue',
@@ -126,6 +127,16 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     }
   } catch {
     cosmeticColumnsAvailable = false;
+  }
+
+  // Phase 6 §3.1: featured column probe (same additive pattern). Until the
+  // migration is applied, no product is eligible for the featured slot.
+  let featuredAvailable = false;
+  try {
+    const featuredProbe = await supabase.from('products').select('featured').limit(1);
+    featuredAvailable = !featuredProbe.error;
+  } catch {
+    featuredAvailable = false;
   }
 
   // --- Cosmetic facets (best-effort: hidden entirely until the additive
@@ -484,6 +495,28 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     hover_image_url: hoverImages.get(String(p.id)) || null,
   }));
 
+  const featuredFlags = new Map<string, boolean>();
+  if (featuredAvailable && productIds.length > 0) {
+    try {
+      const { data: featuredRows } = await supabase.from('products').select('id, featured').in('id', productIds);
+      for (const row of featuredRows || []) featuredFlags.set(row.id, Boolean(row.featured));
+    } catch {
+      // Flags unavailable: nothing is eligible (safe side).
+    }
+  }
+
+  const catalogFeatured = products
+    .map((p) => ({
+      name: String(p.name),
+      slug: String(p.slug),
+      selling_price: Number(p.selling_price),
+      image_url: primaryImages.get(String(p.id)) || null,
+      category_slug: categoryMap.get(p.category_id)?.slug ?? null,
+      stock: Number(p.stock),
+      featured: featuredFlags.get(String(p.id)) ?? false,
+    }))
+    .find(isEligibleFeaturedProduct);
+
   const activeCategory = categories.find(c => c.slug === categorySlug);
   const pageHref = (targetPage: number) => {
     const params = new URLSearchParams();
@@ -551,7 +584,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   return (
     <main className="min-h-screen bg-atemi-ivory">
-      <CatalogHero featuredProduct={formattedProducts.find((product) => product.image_url) || undefined} />
+      <CatalogHero featuredProduct={catalogFeatured} />
 
       <div id="products" className="mx-auto max-w-7xl scroll-mt-24 px-3 py-8 sm:px-6 sm:py-12">
         <Breadcrumbs

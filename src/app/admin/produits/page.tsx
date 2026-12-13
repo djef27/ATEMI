@@ -30,6 +30,7 @@ interface EditForm {
   commercial_margin: number;
   stock: number;
   status: Product['status'];
+  featured: boolean;
 }
 
 const statusLabels: Record<string, { label: string; color: string }> = {
@@ -73,6 +74,8 @@ export default function AdminProduitsPage() {
   const [mediaSaving, setMediaSaving] = useState(false);
   const [editing, setEditing] = useState<ProductWithVendor | null>(null);
   const [editForm, setEditForm] = useState<EditForm | null>(null);
+  const [featuredAvailable, setFeaturedAvailable] = useState(false);
+  const [featuredWarning, setFeaturedWarning] = useState<string | null>(null);
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [taskLoading, setTaskLoading] = useState<string | null>(null);
@@ -112,6 +115,13 @@ export default function AdminProduitsPage() {
         setBrands((brandRows as Array<{ id: string; name: string }>) || []);
       } catch {
         setBrands([]);
+      }
+      // Phase 6 §3.1: featured column arrives with its own additive migration.
+      try {
+        const { error: featuredProbeError } = await supabase.from('products').select('featured').limit(1);
+        setFeaturedAvailable(!featuredProbeError);
+      } catch {
+        setFeaturedAvailable(false);
       }
     } catch (err) {
       console.error('Error fetching form data:', err);
@@ -203,6 +213,7 @@ export default function AdminProduitsPage() {
 
   const openEdit = (product: ProductWithVendor) => {
     setEditError(null);
+    setFeaturedWarning(null);
     setEditing(product);
     setEditForm({
       name: product.name,
@@ -218,7 +229,45 @@ export default function AdminProduitsPage() {
       commercial_margin: Number(product.commercial_margin || 0),
       stock: product.stock,
       status: product.status,
+      featured: Boolean(product.featured),
     });
+  };
+
+  // Phase 6 §3.1: refuse to flag a product as featured when its primary
+  // image is missing/unreachable; warn on an unexpected ratio.
+  const handleFeaturedToggle = async (checked: boolean) => {
+    if (!editing || !editForm) return;
+    setFeaturedWarning(null);
+    if (!checked) {
+      setEditForm({ ...editForm, featured: false });
+      return;
+    }
+    try {
+      const res = await fetch(`/api/admin/produits/${editing.id}`);
+      const json = await res.json().catch(() => null);
+      const images = (json?.data?.images || []) as Array<{ image_url: string; is_primary?: boolean }>;
+      const primary = images.find((i) => i.is_primary) || images[0];
+      if (!primary?.image_url) {
+        setFeaturedWarning('Aucune image principale : impossible de mettre ce produit à la une.');
+        return;
+      }
+      const probe = new Image();
+      probe.onload = () => {
+        const ratio = probe.naturalWidth && probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : 0;
+        if (ratio < 0.6 || ratio > 1.25) {
+          setFeaturedWarning(
+            `Ratio d'image inhabituel (${probe.naturalWidth}×${probe.naturalHeight}) : vérifiez le cadrage avant mise en avant.`
+          );
+        }
+        setEditForm((prev) => (prev ? { ...prev, featured: true } : prev));
+      };
+      probe.onerror = () => {
+        setFeaturedWarning('Image principale inaccessible : mise à la une refusée.');
+      };
+      probe.src = primary.image_url;
+    } catch {
+      setFeaturedWarning('Vérification de l\'image impossible : mise à la une refusée.');
+    }
   };
 
   const handleEdit = async (e: React.FormEvent) => {
@@ -237,6 +286,7 @@ export default function AdminProduitsPage() {
           compare_at_price: editForm.compare_at_price > 0 ? editForm.compare_at_price : null,
           ingredients: editForm.ingredients || null,
           description: editForm.description || null,
+          ...(featuredAvailable ? { featured: editForm.featured } : {}),
         }),
       });
 
@@ -858,6 +908,27 @@ export default function AdminProduitsPage() {
                   </select>
                 </div>
               </div>
+
+              {featuredAvailable && (
+                <div className="rounded-atemi-md border border-atemi-sand bg-atemi-ivory px-4 py-3">
+                  <label htmlFor="admin-edit-featured" className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                    <input
+                      id="admin-edit-featured"
+                      type="checkbox"
+                      checked={editForm.featured}
+                      onChange={(e) => { void handleFeaturedToggle(e.target.checked); }}
+                      className="size-4 rounded border-gray-300 accent-atemi-terracotta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    />
+                    Mettre à la une (accueil et catalogue)
+                  </label>
+                  <p className="mt-1 text-xs text-atemi-muted">
+                    Réservé aux produits actifs en catégorie beauté, en stock, avec une image valide. Les produits DEMO ne peuvent pas être mis à la une.
+                  </p>
+                  {featuredWarning && (
+                    <p role="alert" className="mt-1 text-sm text-red-600">{featuredWarning}</p>
+                  )}
+                </div>
+              )}
 
               <div className="flex justify-end gap-3 pt-2">
                 <button

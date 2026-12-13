@@ -42,6 +42,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .select('slug, updated_at')
       .eq('status', 'active')
       .not('slug', 'is', null)
+      // Phase 6 §3.1: DEMO-seeded products must never be indexed.
+      .not('slug', 'ilike', 'demo-%')
       .limit(5000);
 
     productPages = (products || []).map((p) => ({

@@ -2,15 +2,24 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
+import { isEligibleFeaturedProduct } from '@/lib/catalog/featured';
 
 interface CatalogFeaturedProduct {
   name: string;
   slug: string;
   selling_price: number;
   image_url?: string | null;
+  category_slug?: string | null;
+  stock?: number | null;
+  featured?: boolean | null;
 }
 
 export default function CatalogHero({ featuredProduct }: { featuredProduct?: CatalogFeaturedProduct }) {
+  // Phase 6 §3.1: the catalogue featured card follows the same eligibility
+  // rules as the homepage (admin marker, beauty category, stock, image,
+  // never DEMO). Ineligible or absent -> the card is simply not rendered.
+  const eligibleFeatured =
+    featuredProduct && isEligibleFeaturedProduct(featuredProduct) ? featuredProduct : undefined;
   return (
     <section className="relative isolate overflow-hidden border-y border-atemi-sand bg-atemi-sand/30">
       <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:min-h-[360px] lg:grid-cols-[1fr_.7fr] lg:gap-16 lg:py-16">
@@ -34,16 +43,16 @@ export default function CatalogHero({ featuredProduct }: { featuredProduct?: Cat
             <ArrowDown className="size-4 transition-transform group-hover:translate-y-0.5 motion-reduce:transition-none" aria-hidden="true" />
           </Link>
         </div>
-        {featuredProduct?.image_url && (
+        {eligibleFeatured?.image_url && (
           <figure className="relative grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 lg:max-w-md lg:justify-self-end">
             <Link
-              href={`/products/${featuredProduct.slug}`}
+              href={`/products/${eligibleFeatured.slug}`}
               className="group relative col-span-2 aspect-[16/9] overflow-hidden bg-atemi-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal"
-              aria-label={`Découvrir ${featuredProduct.name}`}
+              aria-label={`Découvrir ${eligibleFeatured.name}`}
             >
               <Image
-                src={featuredProduct.image_url}
-                alt={featuredProduct.name}
+                src={eligibleFeatured.image_url}
+                alt={eligibleFeatured.name}
                 fill
                 priority
                 sizes="(max-width: 1024px) 90vw, 35vw"
@@ -53,13 +62,13 @@ export default function CatalogHero({ featuredProduct }: { featuredProduct?: Cat
             <figcaption className="min-w-0">
               <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-atemi-terracotta-text">À découvrir</span>
               <Link
-                href={`/products/${featuredProduct.slug}`}
+                href={`/products/${eligibleFeatured.slug}`}
                 className="line-clamp-1 font-atemiSerif text-base font-medium text-atemi-charcoal hover:text-atemi-terracotta-text"
               >
-                {featuredProduct.name}
+                {eligibleFeatured.name}
               </Link>
             </figcaption>
-            <span className="shrink-0 text-sm font-semibold text-atemi-charcoal">{formatPrice(featuredProduct.selling_price)}</span>
+            <span className="shrink-0 text-sm font-semibold text-atemi-charcoal">{formatPrice(eligibleFeatured.selling_price)}</span>
             <ArrowUpRight className="absolute right-3 top-3 size-5 text-white drop-shadow" aria-hidden="true" />
           </figure>
         )}

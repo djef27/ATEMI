@@ -8,6 +8,7 @@ import NewsletterSignup from '@/components/home/NewsletterSignup';
 import HowItWorks from '@/components/home/HowItWorks';
 import CtaSection from '@/components/home/CtaSection';
 import { getNewProducts, getBestSellers, type HomeProduct } from '@/lib/supabase/queries';
+import { isEligibleFeaturedProduct } from '@/lib/catalog/featured';
 import type { Metadata } from 'next';
 import { getAppUrl } from '@/lib/app-url';
 
@@ -36,9 +37,11 @@ export default async function Home() {
     safeGetProducts(getNewProducts, 8),
     safeGetProducts(getBestSellers, 8),
   ]);
+  // Phase 6 §3.1: featured slot requires the explicit admin marker plus
+  // beauty category, stock and a valid image (see lib/catalog/featured).
   const featuredProduct =
-    newProducts.find((product) => product.image_url && product.stock > 0) ??
-    bestSellers.find((product) => product.image_url && product.stock > 0);
+    newProducts.find(isEligibleFeaturedProduct) ??
+    bestSellers.find(isEligibleFeaturedProduct);
 
   return (
     <main className="min-h-screen bg-atemi-ivory">

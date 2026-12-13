@@ -108,6 +108,8 @@ export interface Product {
   brand_name?: string | null;
   compare_at_price?: number | null;
   ingredients?: string | null;
+  /** Phase 6 §3.1: explicit admin featured marker (additive, default false). */
+  featured?: boolean;
   name: string;
   slug: string;
   description: string | null;

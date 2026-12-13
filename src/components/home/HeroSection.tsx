@@ -2,11 +2,18 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import type { HomeProduct } from '@/lib/supabase/queries';
+import { isEligibleFeaturedProduct } from '@/lib/catalog/featured';
 import { formatPrice } from '@/lib/utils';
 
 export default function HeroSection({ featuredProduct }: { featuredProduct?: HomeProduct }) {
-  // Licensed ambiance image (Pexels) only when no real featured product exists.
-  const featuredImageUrl = featuredProduct?.image_url || '/images/ambiance/hero-ritual.webp';
+  // Phase 6 §3.1: the hero image is ALWAYS the licensed static ambiance
+  // visual (local file, no Supabase round-trip on the LCP element). A
+  // featured product only fills the text card below it, and only when it
+  // passes every eligibility condition (admin marker, beauty category,
+  // stock, valid image, never DEMO) — re-checked here as defense in depth.
+  const heroImageUrl = '/images/ambiance/hero-ritual.webp';
+  const eligibleFeatured =
+    featuredProduct && isEligibleFeaturedProduct(featuredProduct) ? featuredProduct : undefined;
 
   return (
     <section className="relative isolate overflow-hidden bg-atemi-ivory">
@@ -58,10 +65,9 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
 
           <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-atemi-sand shadow-atemi-overlay">
             <Image
-              src={featuredImageUrl}
-              alt={featuredProduct ? featuredProduct.name : 'Portrait ambiance — rituel de beauté'}
+              src={heroImageUrl}
+              alt="Portrait ambiance — rituel de beauté"
               fill
-              unoptimized={featuredImageUrl.toLowerCase().endsWith('.svg')}
               priority
               fetchPriority="high"
               sizes="(max-width: 1024px) 92vw, 44vw"
@@ -70,7 +76,7 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
             <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-atemi-charcoal/45 to-transparent" aria-hidden="true" />
           </div>
 
-          {featuredProduct ? (
+          {eligibleFeatured ? (
             <figcaption className="relative -mt-12 mx-4 rounded-[1.25rem] border border-atemi-sand bg-atemi-ivory/95 px-4 py-4 shadow-atemi-card backdrop-blur-sm sm:mx-6">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -78,17 +84,17 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
                     Sélection Atémi
                   </p>
                   <Link
-                    href={`/products/${featuredProduct.slug}`}
+                    href={`/products/${eligibleFeatured.slug}`}
                     className="line-clamp-2 font-atemiSerif text-lg font-medium text-atemi-charcoal hover:text-atemi-terracotta-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-atemi-charcoal sm:text-xl"
                   >
-                    {featuredProduct.name}
+                    {eligibleFeatured.name}
                   </Link>
-                  {featuredProduct.vendor_name && (
-                    <p className="mt-1 text-sm text-atemi-muted">{featuredProduct.vendor_name}</p>
+                  {eligibleFeatured.vendor_name && (
+                    <p className="mt-1 text-sm text-atemi-muted">{eligibleFeatured.vendor_name}</p>
                   )}
                 </div>
                 <span className="shrink-0 pt-1 text-sm font-semibold text-atemi-charcoal sm:text-base">
-                  {formatPrice(featuredProduct.selling_price)}
+                  {formatPrice(eligibleFeatured.selling_price)}
                 </span>
               </div>
             </figcaption>
