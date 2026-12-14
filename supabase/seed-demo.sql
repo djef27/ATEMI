@@ -44,26 +44,27 @@ ON CONFLICT (id) DO NOTHING;
 -- Produits démo (ingrédients volontairement NULL : jamais inventés)
 INSERT INTO public.products (
   id, vendor_id, category_id, brand_id, name, slug, description,
-  selling_price, compare_at_price, ingredients, stock, status
+  selling_price, supplier_price, deposit_amount, remaining_amount,
+  compare_at_price, ingredients, stock, status
 ) VALUES
   ('88888888-8888-4888-8888-888888888888',
    '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222',
    '55555555-5555-4555-8555-555555555555',
    'DEMO — Perruque lisse 40 cm', 'demo-perruque-lisse-40cm',
    'Produit de démonstration local. Aucune caractéristique réelle.',
-   39000, 45000, NULL, 12, 'active'),
+   39000, 0, 0, 39000, 45000, NULL, 12, 'active'),
   ('99999999-9999-4999-8999-999999999999',
    '11111111-1111-4111-8111-111111111111', '33333333-3333-4333-8333-333333333333',
    '66666666-6666-4666-8666-666666666666',
    'DEMO — Rouge à lèvres teinte test', 'demo-rouge-teinte-test',
    'Produit de démonstration local. Aucune caractéristique réelle.',
-   8500, NULL, NULL, 30, 'active'),
+   8500, 0, 0, 8500, NULL, NULL, 30, 'active'),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
    '11111111-1111-4111-8111-111111111111', '44444444-4444-4444-8444-444444444444',
    '55555555-5555-4555-8555-555555555555',
    'DEMO — Crème visage test', 'demo-creme-visage-test',
    'Produit de démonstration local. Aucune caractéristique réelle.',
-   12000, 15000, NULL, 8, 'active')
+   12000, 0, 0, 12000, 15000, NULL, 8, 'active')
 ON CONFLICT (id) DO NOTHING;
 
 -- Définitions d'attributs (perruques), valeurs
