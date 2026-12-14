@@ -28,7 +28,8 @@ if (process.env.ATEMI_E2E === '1') {
     host = '';
   }
   const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-  const isSandbox = /sandbox/i.test(host);
+  const SANDBOX_HOSTS = new Set(['ktulbezgvsefmfsmqvdx.supabase.co']);
+  const isSandbox = /sandbox/i.test(host) || SANDBOX_HOSTS.has(host);
   if (!isLocal && !isSandbox) {
     throw new Error(
       `[ATEMI_E2E] Refus de démarrer: NEXT_PUBLIC_SUPABASE_URL pointe vers "${host || 'URL invalide'}". ` +
