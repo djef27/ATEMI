@@ -140,7 +140,7 @@ describe('Référence éditoriale — application aux pages clés', () => {
   it('le catalogue reprend une surface neutre et montre un vrai produit si disponible', () => {
     const catalogHero = read('src/components/catalog-hero.tsx');
     expect(catalogHero).toMatch(/bg-atemi-sand\/30/);
-    expect(catalogHero).toMatch(/featuredProduct\?\.image_url/);
+    expect(catalogHero).toMatch(/eligibleFeatured/);
     expect(catalogHero).toMatch(/font-atemiSerif/);
   });
 

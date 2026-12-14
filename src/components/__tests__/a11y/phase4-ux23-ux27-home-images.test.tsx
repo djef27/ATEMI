@@ -51,7 +51,10 @@ describe('UX-23 — alt porteurs de sens', () => {
 
   it('donne un alt au visuel produit du hero et des grilles', () => {
     const { unmount } = render(<HeroSection featuredProduct={product} />);
-    expect(screen.getByRole('img', { name: 'Sac en tissu' })).toBeInTheDocument();
+    // Phase 6 §3.1: hero image is always the licensed ambiance visual;
+// the (ineligible) mock product no longer drives it.
+    expect(screen.getByRole('img', { name: 'Portrait ambiance — rituel de beauté' })).toBeInTheDocument();
+    expect(screen.queryByText('Sélection Atémi')).toBeNull();
     unmount();
 
     render(<ProductGrid tagline="Sélection" title="À découvrir" products={[product]} />);
@@ -66,22 +69,42 @@ describe('UX-23 — alt porteurs de sens', () => {
     expect(image).toHaveAttribute('alt', 'Portrait ambiance — rituel de beauté');
   });
 
-  it('adapte le hero du catalogue avec une photo produit existante', () => {
-    render(
+  it('affiche la carte vedette du catalogue uniquement pour un produit éligible (Phase 6 §3.1)', () => {
+    const { unmount } = render(
       <CatalogHero
         featuredProduct={{
           name: 'Sac en tissu',
           slug: 'sac-en-tissu',
           selling_price: 15000,
           image_url: '/images/product-a.png',
+          category_slug: 'sacs',
+          stock: 2,
+          featured: false,
+        }}
+      />
+    );
+    // Non-eligible (no admin marker, non-beauty category): card hidden.
+    expect(screen.queryByRole('link', { name: 'Découvrir Sac en tissu' })).toBeNull();
+    unmount();
+
+    render(
+      <CatalogHero
+        featuredProduct={{
+          name: 'Perruque lisse',
+          slug: 'perruque-lisse',
+          selling_price: 45000,
+          image_url: '/images/product-a.png',
+          category_slug: 'perruques',
+          stock: 3,
+          featured: true,
         }}
       />
     );
 
-    expect(screen.getByRole('img', { name: 'Sac en tissu' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Découvrir Sac en tissu' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'Perruque lisse' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Découvrir Perruque lisse' })).toHaveAttribute(
       'href',
-      '/products/sac-en-tissu'
+      '/products/perruque-lisse'
     );
   });
 
