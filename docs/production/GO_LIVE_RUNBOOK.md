@@ -1,14 +1,18 @@
 # GO_LIVE_RUNBOOK — Mise en production Atémi (documents uniquement, rien n'est exécuté par l'agent)
 
-> **Statut :** procédure à exécuter par l'opérateur (toi), dans l'ordre, uniquement après ton autorisation explicite à chaque étape marquée 🔒. L'agent n'exécute aucune de ces étapes en Phase 5.
+> **Statut :** procédure à exécuter par l'opérateur (toi), dans l'ordre, uniquement après ton autorisation explicite à chaque étape marquée 🔒.
+> **2026-12-16 :** les étapes **2** et **3** ont été exécutées avec l'autorisation
+> explicite du propriétaire — preuves dans
+> `docs/audit/AUDIT_REMOTE_VERIFICATION_20261216.md` (§5 et §9). Toutes les autres
+> étapes 🔒 restent non exécutées.
 
 ## Vue d'ensemble
 
 | # | Étape | Autorisation |
 |---|---|---|
 | 1 | Sauvegarde Supabase production vérifiée (+ test de restauration) | 🔒 |
-| 2 | Revue RLS (policies des tables existantes + nouvelles) | 🔒 |
-| 3 | Dry-run migrations additives sur projet sandbox cloné | 🔒 |
+| 2 | Revue RLS (policies des tables existantes + nouvelles) | ✅ exécutée (2026-12-16) |
+| 3 | Dry-run migrations additives sur projet sandbox cloné | ✅ exécutée (2026-12-16) |
 | 4 | Application des migrations additives en production | 🔒 |
 | 5 | Variables d'environnement Production Vercel (`ENV_CHECKLIST.md`) | 🔒 |
 | 6 | Déploiement Production Vercel depuis `redesign/beauty-store` (ou branche promue) | 🔒 |
@@ -23,13 +27,18 @@
 2. Restaurer ce backup sur un projet jetable (ou réplique) et vérifier : nombre de lignes `products`/`orders`/`payments`, connexion avec la clé anon du projet restauré sur une page de test.
 3. **Critère de passage :** restauration testée avec succès et notée (date, projet jetable, résultat des comptages). Sans restauration testée, ne pas continuer.
 
-## 2. Revue RLS 🔒
+## 2. Revue RLS 🔒 — ✅ exécutée le 2026-12-16 (détails §5 de l'addendum d'audit)
 
 1. `supabase migration list` (projet lié en lecture) : comparer l'ordre distant aux fichiers `supabase/migrations/` — arbitrer toute migration « non appliquée » antérieure avant d'en ajouter.
 2. Pour chaque table concernée (`products`, `orders`, `payments`, `brands`, `category_attributes`, `attribute_values`, `product_attribute_values`, `product_variants`, `product_reviews`, `product_delivery_zones`, `saspay_checkout_sessions`), afficher les policies via `pg_policies` et vérifier : RLS activée, lecture anon limitée (marques actives, attributs, variantes actives de produits actifs non supprimés, avis `approved` uniquement), écritures admin ou vendeur propriétaire (`is_admin()`, `get_my_vendor_id()` — signatures à confirmer en production).
 3. Vérifier les GRANT : `anon`/`authenticated` en lecture seule sur le périmètre public, aucune écriture anon.
 
-## 3. Dry-run migrations (sandbox) 🔒
+> **Résultat :** 25/25 tables RLS on, 0 policy d'écriture anon, 14 policies `is_admin()`,
+> 10 `service_role`, vendeur `get_my_vendor_id()`, client `auth.uid()`. Réserve notée :
+> GRANT `anon` INSERT/UPDATE/DELETE sur 21 tables (effet nul tant que RLS est actif ;
+> remédiation `REVOKE` = écriture prod → étape 4, non autorisée).
+
+## 3. Dry-run migrations (sandbox) 🔒 — ✅ exécutée le 2026-12-16 (détails §9 de l'addendum d'audit)
 
 Ordre figé (voir `docs/design/PRODUCTION_MIGRATION_PLAN.md`) :
 
@@ -37,6 +46,16 @@ Ordre figé (voir `docs/design/PRODUCTION_MIGRATION_PLAN.md`) :
 2. `20261212120000_cosmetic_catalog.sql` (modèle cosmétique additif).
 
 Sur un projet sandbox cloné de la production : appliquer dans l'ordre, puis rejouer les vérifications du plan (rôles anon/authenticated/service_role, trigger avis « achat vérifié », refus d'insertion divergente). `supabase db lint` sans erreur bloquante.
+
+> **Résultat (sandbox `ktulbezgvsefmfsmqvdx`, canal `db query --linked`) :**
+> `db push --dry-run` → 52 migrations, `upToDate:false` ; **5/5 migrations additives
+> appliquées avec EXIT=0** (SasPay vérifiée 12/12 critères, catalogue cosmétique + `featured`,
+> durcissement RPC no-op `anon=0/4`, fix WhatsApp) ; `db lint --fail-on error` → **EXIT=0** ;
+> appel `claim_pending_whatsapp_notifications(1)` → `[]` ; test RLS vivant (divergent refusé
+> `42501`, insertion légitime OK, `approved` forcé refusé `42501`) ; trigger avis validé sur
+> ses 2 branches (`delivered→true`, `pending_payment→false`). **Bug 0A000** découvert puis
+> corrigé dans `20261216120000` (§9.4). Étape 4 **non autorisée** : rien n'a été poussé en
+> production.
 
 ## 4. Application en production 🔒
 

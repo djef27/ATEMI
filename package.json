@@ -20,7 +20,8 @@
     "postcss": "8.5.28",
     "sharp": "0.35.5",
     "source-map-js": "1.2.2",
-    "handlebars": "4.7.10"
+    "handlebars": "4.7.10",
+    "semver@^7.0.0": "7.8.6"
   },
   "dependencies": {
     "@kkiapay-org/nodejs-sdk": "^1.0.7",

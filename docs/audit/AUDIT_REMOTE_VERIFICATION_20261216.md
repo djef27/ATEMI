@@ -433,3 +433,136 @@ des statements SQL `GRANT … TO service_role`, de la documentation, ou un fixtu
 > Les avertissements `act(...)` React et les `console.error` des tests sont des
 > **bruits connus** : les suites sont vertes malgré eux (861/861).
 
+### 8.6 Suite de vérification — passe finale (état committé, 2026-12-16)
+
+Chaîne unique `typecheck && lint && tests ×3 && build && audit && CHAIN_OK_MARKER`
+(sortie complète : `sh_27f82d148001X0RVZTfyCfSqgN.out`) :
+
+| Étape | Résultat |
+|---|---|
+| `npm run typecheck` | ✅ aucune sortie (`tsc --noEmit`) |
+| `npm run lint` (`eslint src`) | ✅ 0 erreur / 0 warning |
+| Jest ×1 | ✅ `141 passed` / `861 passed` (659.226 s) |
+| Jest ×2 | ✅ `141 passed` / `861 passed` |
+| Jest ×3 | ✅ `141 passed` / `861 passed` |
+| `npm run build` | ✅ `✓ Compiled successfully in 2.1min`, `81/81` pages |
+| `npm audit --omit=dev` | ✅ `found 0 vulnerabilities` (override `semver` 7.8.6) |
+| `CHAIN_OK_MARKER` | ✅ **affiché** = preuve que chaque maillon est sorti à 0 |
+
+> Le `Exit code:1` affiché par PowerShell est un artefact de bruit stderr
+> (`NativeCommandError`), isolé et reproduit : la même chaîne avec redirection
+> `2>&1` rend `CHAIN_EXIT=0` et le marqueur ne s'affiche que si `npm audit` rend 0.
+
+---
+
+## 9. Étape 3 — exécution sur le sandbox `ktulbezgvsefmfsmqvdx` (2026-12-16)
+
+Périmètre autorisé par le propriétaire : **étape 2 + étape 3** du
+`docs/production/GO_LIVE_RUNBOOK.md`. Étape 4 (migrations en production) et étape 6
+(déploiement Vercel) **non autorisées** — aucune écriture vers `hmjvjepmnvtoabddsxeu`.
+
+### 9.1 Méthode (sans Docker, sans pile locale)
+
+- Canal unique de lecture/écriture sandbox : `supabase db query --linked --file <sql>`
+  (Management API — `supabase db dump` et la pile locale exigent Docker Desktop, arrêté).
+- État de départ mesuré : **registre `supabase_migrations.schema_migrations absent`**
+  (d'où `remote:""` dans `supabase migration list`), baseline `20260827180000` = no-op.
+- `supabase db push --dry-run` → **EXIT=0, 52 migrations listées, `upToDate:false`**
+  (prouve que le CLI voit 52 fichiers à appliquer, sans rien exécuter).
+
+### 9.2 Écart mesuré : sandbox = sur-ensemble exact de la prod
+
+| Inventaire | Mesure |
+|---|---|
+| Tables prod (MCP lecture seule) | 25 |
+| Tables sandbox (avant intervention) | 32 = **25 exactes + 7 cosmétiques** |
+| Tables sandbox (après intervention) | **33** (+ `saspay_checkout_sessions`) |
+
+Les 3 des 5 migrations additives étaient **déjà présentes** en état cible (effets
+constatés) ; les 2 autres ont été appliquées pendant cette session.
+
+### 9.3 Les 5 migrations additives — preuve d'exécution (chaque `EXIT=0`)
+
+| Migration | Résultat | Critères vérifiés |
+|---|---|---|
+| `20261206100000_saspay_checkout_sessions` | appliquée | **12/12** : table, RLS on, FK→`payments`, 10 colonnes, PK/unique/check, 3 index nommés (sur 7), `service_role` accessible, **accès public révoqué**, **0 policy** |
+| `20261212120000_cosmetic_catalog` | réappliquée (idempotente) | 7 tables + RLS 7/7 + 3 colonnes `products` (`brand_id`, `compare_at_price`, `ingredients`) |
+| `20261213120000_product_featured_flag` | réappliquée | `products.featured` présente |
+| `20261215120000_harden_rpc_privileges` | réappliquée | **no-op tracé** : état cible déjà atteint — `anon_exec=0/4`, `svc_exec=4/4` |
+| `20261216120000_fix_claim_pending_whatsapp_notifications` | **fautif → corrigé → réappliqué** | voir §9.4 |
+
+État final : 33 tables, RLS 7/7 sur les tables cosmétiques, `whatsapp_broken_count=0`,
+`rpc_anon_exec_count=0`.
+
+### 9.4 Bug **0A000** attrapé par le dry-run — migration réécrite (P1)
+
+Le dry-run sandbox a révélé que la première version de `20261216120000` **échouait à
+l'exécution** (et pas seulement en théorie) :
+
+- Défaut d'origine (42803) : `update … returning jsonb_agg(…)` — agrégat interdit dans
+  `RETURNING`. Corrigé par la migration.
+- Défaut du correctif (**0A000**) : le CTE `update` était emballé dans une expression
+  `coalesce((with …), '[]')` → *« WITH clause containing a data-modifying statement must
+  be at the top level »*. `CREATE OR REPLACE` ne valide que la syntaxe : l'erreur n'apparaît
+  qu'à l'appel (`select claim_pending_whatsapp_notifications(1)` → **0A000**, EXIT=1).
+  **`db lint` le signalait aussi (EXIT=1 avant correction).**
+- **Correction** : corps réécrit avec le CTE au niveau supérieur
+  (`with claimed as (update …) select jsonb_agg(…) into v_rows from claimed;`), aligné
+  sur le corps **observé en production** (lecture de `pg_proc.prosrc` en lecture seule :
+  la prod a déjà le bon corps — fix manuel non tracé). La migration rend le dépôt local
+  capable de reproduire cet état sur une base neuve et ferme la dérive (§3.4).
+- **Preuves après correction** :
+  - réapplication : `EXIT=0` ;
+  - `select public.claim_pending_whatsapp_notifications(1)` → **`[]`, EXIT=0** ;
+  - marqueurs sandbox = prod : `into_pattern=true`, `nested_cte_expr=false`,
+    `old_42803_marker=false`, `security_definer=true`, `search_path_set=true`,
+    `anon_exec=false`, `svc_exec=true` ;
+  - `supabase db lint --linked --fail-on error` → **EXIT=0** (seules des *warnings*
+    préexistants « unused variable » sur `create_order`, pas des erreurs) ;
+  - miroir `supabase/sandbox-project/` resynchronisé octet à octet (`ecarts=0`).
+- `migration-guard.test.ts` ne porte que sur un fichier Phase 2 : la réécriture ne
+  touche pas à la garde (vérifié avant).
+
+### 9.5 Vérifications nommées par le runbook §3 — exécutées sur sandbox
+
+**a) Rôles / policies** (lecture `pg_policies` + `has_table_privilege`) :
+
+- `product_reviews_public_read` → `status = 'approved'` ✓
+- `product_reviews_author_insert` → `with_check: customer_id = auth.uid() AND status = 'pending'` ✓
+- `product_reviews_owner_read` (admin, auteur, vendeur du produit) ✓
+- Matrice : `saspay_checkout_sessions` → **`anon=false` sur tout** (aucun accès public) ;
+  les 7 tables cosmétiques ont `anon` en SELECT/INSERT/UPDATE/DELETE **avec RLS actif** =
+  effet nul (constat §5.3, réserve connue, `REVOKE` = écriture prod → hors périmètre).
+
+**b) Test RLS vivant** (rôle `authenticated` + JWT claims dans une transaction, nettoyage
+complet) :
+
+```
+A_divergent=REFUSE(42501)                          ✓ customer_id ≠ auth.uid() refusé
+B_uid_pending=INSERE(lignes=1,is_verified=false)   ✓ insertion légitime acceptée
+C_uid_approved=REFUSE(42501)                       ✓ statut 'approved' forcé refusé
+lignes_test_restantes=0, total_reviews=1           ✓ état initial restauré
+```
+
+**c) Trigger avis « achat vérifié »** (`set_review_verified_purchase()`, corps lu en
+production) — les deux branches prouvées :
+
+```
+D_commande_livree(delivered)      → INSERE(is_verified=true)    ✓
+E_commande_pending(pending_payment) → INSERE(is_verified=false) ✓
+total_orders=0, total_reviews=1, items_restants=0               ✓ nettoyage
+```
+
+> **Écart documenté** : le trigger pose `true` pour toute commande
+> `NOT IN ('cancelled','failed','pending_payment')` (donc aussi `confirmed`,
+> `vendor_processing`…), alors que `PRODUCTION_MIGRATION_PLAN.md` évoque la « commande
+> livrée ». Constat de lecture, non corrigé (modification de trigger = migration).
+> Comportement mesuré conforme à la définition SQL réelle.
+
+### 9.6 Portes 🔒 restantes
+
+- **Étape 4** (migrations vers `hmjvjepmnvtoabddsxeu`) : **non autorisée** — exige une
+  autorisation écrite nouvelle + `supabase link` (mot de passe DB, secret affiché interdit).
+- **Étape 6** (Vercel) : non autorisée.
+- Étapes 1, 5, 7, 8 : humaines (sauvegarde, secrets, DNS, paiement live).
+
