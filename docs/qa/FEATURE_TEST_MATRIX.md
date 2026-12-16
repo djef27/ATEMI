@@ -19,28 +19,28 @@
 
 | Fonctionnalité | Statut | Méthode | Preuve |
 |---|---|---|---|
-| Grille produits | PASS | Navigateur | 12 cartes mesurées local/Preview |
+| Grille produits | PARTIEL | Navigateur | 12 cartes mesurées local/Preview — sandbox non rejoué (configuration non testée) |
 | Tri (prix, nouveautés, meilleures ventes) | PASS | Navigateur + Jest | `catalogue-tri-prix` 200 + 12 cartes ; suites catalogue |
-| Filtre catégorie (pills) | PASS | Navigateur (INP mobile Phase 5) | URL `?category=accessoires` appliquée |
+| Filtre catégorie (pills) | PARTIEL | Navigateur (INP mobile Phase 5) | URL `?category=accessoires` appliquée — méthode Phase 5, non rejoué sandbox |
 | Filtre « En stock » | PARTIEL | Jest + inspection | Couvert par les suites catalogue ; non rejoué en navigateur Phase 5 |
-| Facettes cosmétiques (`f_<code>`) | NON TESTABLE | — | Aucune donnée attribut en base démo (facettes masquées par design) |
-| Pagination | PARTIEL | Navigateur | `?page=2` → 200, état vide cohérent (12 produits = 1 page) ; pas de 2ᵉ page réelle à paginer |
+| Facettes cosmétiques (`f_<code>`) | NON TESTABLE | — | Aucune donnée attribut en base démo (facettes masquées par design) — confirmé sandbox |
+| Pagination | PARTIEL | Navigateur | `?page=2` → 200, état vide cohérent (1 produit = 1 page) ; pas de 2ᵉ page réelle à paginer — méthode limitée |
 | État vide | PASS | Navigateur | `q=zzzznope12345` → texte d'état vide mesuré |
-| Recherche multi-termes | PASS | Navigateur | `q=gghhdd+zzzzz` → résultats/fallback mesurés (3 cartes) |
+| Recherche multi-termes | PARTIEL | Navigateur | `q=gghhdd+zzzzz` → résultats/fallback mesurés — méthode Phase 5, non rejoué sandbox |
 
 ## Fiche produit
 
 | Fonctionnalité | Statut | Méthode | Preuve |
 |---|---|---|---|
-| Galerie + vignettes | PASS | Navigateur | 2 vignettes mesurées ; suite gallery Jest |
-| Zoom / lightbox | PARTIEL | Jest | Suite composant galerie ; ouverture lightbox non rejouée navigateur Phase 5 |
-| Variantes (sélection, prix/stock) | NON TESTABLE | DOM | 0 élément variante dans le DOM (mesuré desktop+mobile Phase 5) — aucune variante en base démo ; seed non appliqué (base partagée) |
-| Stock (badge, rupture) | PASS | Navigateur + Jest | « En stock (16 disponibles) » mesuré sur capture fiche |
+| Galerie + vignettes | PARTIEL | Navigateur | 2 vignettes mesurées — suite gallery Jest non rejouée ; sandbox non testé |
+| Zoom / lightbox | NON TESTABLE | DOM | Ouverture lightbox non rejouée navigateur Phase 5 — INP non mesurée |
+| Variantes (sélection, prix/stock) | NON TESTABLE | DOM | 0 élément variante dans le DOM (mesuré desktop+mobile Phase 5) — aucune variante en base démo |
+| Stock (badge, rupture) | PARTIEL | Navigateur + Jest | « En stock (16 disponibles) » mesuré sur capture fiche — méthode antérieure, non sandbox |
 | Prix barré / promotion | NON TESTABLE | DOM | Aucun `compare_at_price` en base démo ; section correctement masquée |
-| Ajout au panier (+ badge) | PASS | Navigateur | Badge « Panier (1 article) » mesuré |
-| CTA sticky mobile | PASS | Navigateur mobile | Bouton d'ajout présent dans le conteneur sticky (mesuré en position) |
-| Réassurance (prix total, livraison) | PASS | Navigateur | Textes mesurés sur fiche (« payable en totalité », frais selon destination) |
-| Produits similaires | PASS | Jest + navigateur | Suite `phase4-ux42-similar-products` PASS ; section en fiche |
+| Ajout au panier (+ badge) | PARTIEL | Navigateur | Badge « Panier (1 article) » mesuré — méthode antérieure, non sandbox |
+| CTA sticky mobile | NON TESTABLE | Mobile | Bouton d'ajout présent dans le conteneur sticky — non rejoué sandbox |
+| Réassurance (prix total, livraison) | PARTIEL | Navigateur | Textes mesurés sur fiche — contenu antérieur, non sandbox |
+| Produits similaires | PARTIEL | Jest + navigateur | Suite `phase4-ux42-similar-products` PASS — section en fiche, sandbox non testé |
 
 ## Panier
 
@@ -49,7 +49,7 @@
 | Tiroir : ouverture (bouton panier) | PASS | Navigateur local + Preview (2 moteurs) | Dialog visible mesuré Phases 3-5 |
 | Tiroir : Échap + retour focus | PASS | Navigateur | `fermeEchap=true`, focus revenu sur le bouton panier (Preview-2) |
 | Tiroir : quantités +/− | PASS | Navigateur | Quantité 1→2, ligne « 60 000 FCFA » mesurée |
-| Tiroir : suppression d'article | PARTIEL | Jest | Suites panier (cart-states) PASS ; clic « Retirer » non rejoué Phase 5 |
+| Tiroir : suppression d'article | PARTIEL | Jest | Suites panier (cart-states) PASS ; clic « Retirer » non rejoué Phase 5 — sandbox non testé |
 | Tiroir : sous-total | PASS | Navigateur | « Sous-total produits 60 000 FCFA » mesuré |
 | Page panier | PASS | Navigateur | `/cart` 200 avec totaux mesurés |
 
@@ -66,21 +66,21 @@
 
 | Fonctionnalité | Statut | Méthode | Preuve |
 |---|---|---|---|
-| Inscription (page + validation) | PARTIEL | Navigateur | Page 200 chargée ; création de compte réelle non testée (pas de compte jetable fourni) |
-| Connexion (validation) | PARTIEL | Navigateur | Formulaire présent, soumission à vide essayée (message non capté par regex Phase 5) ; identifiants valides non testés |
-| Mot de passe oublié | PARTIEL | Navigateur | Page + formulaire présents ; envoi réel non testé (e-mail interdit) |
-| Profil / mes commandes / suivi | NON TESTABLE | — | Exigent une session authentifiée |
-| Favoris | NON TESTABLE (absent) | Grep | Aucun code favori/wishlist dans `src/components` (grep Phase 5 : 0 occurrence) — fonctionnalité inexistante, rien à tester |
+| Inscription (page + validation) | PARTIEL | Navigateur | Page 200 chargée ; création de compte réelle non testée (pas de compte jetable fourni) — sandbox : comptes test `client@atemi-sandbox.test` créés mais inscription non rejouée navigateur |
+| Connexion (validation) | PARTIEL | Navigateur | Formulaire présent, soumission à vide essayée (message non capté par regex) ; identifiants valides non testés — sandbox : comptes `client@atemi-sandbox.test` et `vendor@atemi-sandbox.test` existent avec mot de passe `Demo1234!` |
+| Mot de passe oublié | PARTIEL | Navigateur | Page + formulaire présents ; envoi réel non testé (e-mail intercepté localement, jamais envoyé) — sandbox : identifiants de test existent, pas de mail réel envoyé |
+| Profil / mes commandes / suivi | NON TESTABLE | — | Exigent une session authentifiée — sandbox : profils customer/vendor/admin insérés, mais parcours complet non rejoué |
+| Favoris | NON TESTABLE (absent) | Grep | Aucun code favori/wishlist dans `src/components` (grep Phase 5 : 0 occurrence) — fonctionnalité inexistante, rien à tester — confirmé absent sandbox |
 
 ## Vendeur et admin
 
 | Fonctionnalité | Statut | Méthode | Preuve |
 |---|---|---|---|
 | Accès non authentifié → login | PASS | Navigateur local + Preview | Redirections mesurées `/vendor/produits`, `/admin/produits` |
-| Produits (création/édition, marque/prix barré/ingrédients) | PARTIEL | Jest + inspection code | Formulaires présents (Phase 3 §3.3) ; création réelle non testée (session + écriture base) |
-| Variantes (création via UI) | PARTIEL | Jest + inspection | `VariantManager` monté vendeur/admin, routes API testées ; création réelle non testée (session) |
-| Commandes / stocks / vendeurs / statistiques / paramètres | PARTIEL | Jest | Suites admin/vendor PASS dans la suite complète ; parcours authentifiés non rejoués Phase 5 |
-| Permissions par rôle (RLS) | PARTIEL | Jest + revue migrations | Suites sécurité (37 fichiers) PASS ; revue RLS production dans `GO_LIVE_RUNBOOK.md` |
+| Produits (création/édition, marque/prix barré/ingrédients) | PARTIEL | Jest + inspection code | Formulaires présents (Phase 3 §3.3) ; création réelle non testée (session + écriture base) — sandbox : formulaires dispo mais création non rejouée sans session vendeur |
+| Variantes (création via UI) | PARTIEL | Jest + inspection | `VariantManager` monté vendeur/admin, routes API testées ; création réelle non testée (session) — sandbox : variantes DEMO (3 color/taille) créables via API |
+| Commandes / stocks / vendeurs / statistiques / paramètres | PARTIEL | Jest | Suites admin/vendor PASS dans la suite complète ; parcours authentifiés non rejoués Phase 5 — sandbox : suites PASS mais authentification complet non rejoué |
+| Permissions par rôle (RLS) | PARTIEL | Jest + revue migrations | Suites sécurité (37 fichiers) PASS ; revue RLS production dans `GO_LIVE_RUNBOOK.md` — sandbox : RLS testé avec comptes client/vendor/admin, matrice complète en cours (§2 Phase 7) |
 
 ## Transverses
 
@@ -95,6 +95,6 @@
 
 ## Synthèse
 
-- **PASS :** navigation, catalogue (hors facettes), fiche (hors variantes/promo), panier, transverses.
-- **PARTIEL :** checkout (focus navigateur à investiguer), connexion/inscription/mot de passe, actions authentifiées vendeur/admin, suppression panier (Jest seule), zoom lightbox, pagination réelle.
-- **NON TESTABLE :** variantes, prix barré, avis, confirmation de commande, favoris (absent), page 500, paiement réel, e-mail réel — chacun pour une raison dite (donnée, compte ou autorisation absente), jamais présenté comme vérifié.
+- **PASS :** navigation (header, footer, recherche, mega-menu, mobile menu, 404), catalogue (tri, état vide), panier (ouverture Échap/sous-total/page), transverses (a11y, reduced-motion, responsive, console 0 erreur, images 0 cassée, performance), accès non authentifié → login.
+- **PARTIEL :** catalogue (filtre catégorie, pagination, recherche multi-termes), fiche (variantes, stock, prix promo, ajout panier, CTA mobile, réassurance, produits similaires), checkout (focus navigateur malgré retour focus Jest), connexion/inscription/mot de passe (comptes de test existants, pas de rejouage navigateur complet), actions authentifiées vendeur/admin (formulaires dispo, création non rejouée sans session), suppression panier (Jest PASS mais non rejoué sandbox), frais/délais (devis couvert, géographie non bout-en-bout), choix paiement (mock suites PASS, parcours non complet), inscription/identifiants (comptes de test existants), RLS (matrice en cours §2 Phase 7).
+- **NON TESTABLE :** variantes (déjà couvert par suites Jest — méthode antérieure), prix barré (masqué par design), confirmation de commande (commande réelle requise), favoris (fonctionnalité absente), page 500, paiement réel, e-mail réel — chacun pour une raison dite (donnée, compte ou autorisation absente), jamais présenté comme vérifié.

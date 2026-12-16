@@ -1,0 +1,435 @@
+# Addendum d'audit — vérification remote (2026-12-16)
+
+> **Nature** : complément **mesuré** de `docs/audit/FINAL_PROJECT_AUDIT.md`, qui est un
+> audit **statique** (lecture de fichiers locaux). Le présent addendum confronte chaque
+> affirmation de l'audit à l'**état réel de la production Supabase**
+> (`hmjvjepmnvtoabddsxeu`), lu exclusivement en lecture seule via le MCP
+> `supabaseAtemiProductionReadonly` (`read_only=true`).
+>
+> **Aucun SQL d'écriture n'a été exécuté.** Aucun secret n'est reproduit ici.
+> Serveur secondaire `supabase` (`ktulbezgvsefmfsmqvdx`) : non touché.
+
+---
+
+## 1. Méthode
+
+| Élément | Valeur |
+|---|---|
+| Outil | MCP `supabaseAtemiProductionReadonly` (15 outils, lecture seule) |
+| Requêtes | `supabase_migrations.schema_migrations`, `pg_proc`, `pg_policies`, `pg_class`, `information_schema`, `has_function_privilege`, `has_table_privilege` |
+| Comparaison | registre distant ↔ fichiers `supabase/migrations/*.sql` locaux |
+| Date | 2026-12-16 |
+
+---
+
+## 2. Écart migrations local ↔ distant — MESURÉ
+
+- Fichiers locaux : **52**
+- Entrées au registre distant : **47**
+- Dernière migration distante : `20261205090000`
+- Fichiers locaux **sans** entrée distante (donc non appliqués) : **5**
+
+```
+20261206100000  saspay_checkout_sessions
+20261212120000  (cosmetic catalog)
+20261213120000  (cosmetic catalog)
+20261215120000  harden_rpc_privileges
+20261216120000  fix_claim_pending_whatsapp_notifications
+```
+
+- Fichiers distants **sans** fichier local : **aucun** (pas d'ancrage perdu).
+
+### 2.1 Correction de l'audit statique
+
+`FINAL_PROJECT_AUDIT.md` §2 listait **8** migrations « non appliquées »
+(`20261011120000`, phase2 ×2, `20261130140000`, ux35, biz005, cosmetic_catalog, …).
+
+**Mesure : 6 de ces 8 sont en réalité au registre distant.** L'écart réel est de **5**,
+et il ne recouvre que partiellement la liste de l'audit.
+
+| Liste audit statique | État réel (registre distant) |
+|---|---|
+| `20261011120000` | ✅ appliquée |
+| phase2 ×2 | ✅ appliquées |
+| `20261130140000` | ✅ appliquée |
+| ux35 | ✅ appliquée |
+| biz005 | ✅ appliquée |
+| cosmetic_catalog | ⚠️ **partiel** : `20261212120000` et `20261213120000` absentes |
+| autres | ⚠️ `20261206100000` (SasPay) absente |
+
+**Conséquence** : le vrai chantier migrations n'est pas « appliquer 8 migrations » mais
+« appliquer 5 migrations », dont 2 sont des **no-op mesurés** (voir §4).
+
+---
+
+## 3. Bug P0 `claim_pending_whatsapp_notifications` (42803)
+
+### 3.1 Ce que dit l'audit statique
+
+> Le corps utilisait `update … returning jsonb_agg(…)` → SQLSTATE 42803
+> (aggregate functions are not allowed in RETURNING) → fonction inutilisable.
+
+### 3.2 Ce qui est mesuré en prod
+
+Requête : `select prosrc from pg_proc … where proname='claim_pending_whatsapp_notifications'`.
+
+**Le corps réel de la production est :**
+
+```sql
+with claimed as (
+    update public.notifications n
+    set status = 'sending', updated_at = now()
+    where n.id in (
+        select sub.id from public.notifications sub
+        where sub.channel = 'whatsapp'
+          and ( (sub.status = 'pending' and (sub.next_retry_at is null or sub.next_retry_at <= now()))
+             or (sub.status = 'sending' and sub.updated_at < now() - interval '2 minutes') )
+        order by sub.created_at asc
+        limit v_limit
+        for update skip locked
+    )
+    returning n.id, n.recipient_phone, n.message, n.attempts
+)
+select jsonb_agg(jsonb_build_object('id', id, 'recipient_phone', recipient_phone,
+         'message', message, 'attempts', attempts))
+into v_rows
+from claimed;
+
+return coalesce(v_rows, '[]'::jsonb);
+```
+
+Vérifications détaillées sur `prosrc` :
+
+| Indicateur | Valeur en prod |
+|---|---|
+| `lower(prosrc) like '%returning jsonb_agg%'` | **false** |
+| `lower(prosrc) like '%for update%'` | true |
+| `lower(prosrc) like '%skip locked%'` | true |
+| `has_function_privilege('anon', …, 'EXECUTE')` | **false** |
+| `has_function_privilege('authenticated', …, 'EXECUTE')` | **false** |
+| `has_function_privilege('service_role', …, 'EXECUTE')` | true |
+
+### 3.3 Verdict
+
+**Le bug P0 n'existe PAS en production.** La fonction prod est la version corrigée
+(CTE `claimed`, agrégat calculé après coupure, hors `RETURNING`) et est utilisable.
+
+### 3.4 Dérive réelle (nouveau constat)
+
+| Artefact | Contenu |
+|---|---|
+| Fichier local `supabase/migrations/20260911130000_notification_dispatcher.sql:86` | `returning jsonb_agg(…)` → **cassé** |
+| État prod | **corrigé** |
+| Migration de fix `20261216120000` | identique en sémantique à la prod |
+
+**La prod a été corrigée manuellement, hors chaîne de migrations.** Aucune migration du
+registre distant ne provoque cet état (la seule qui modifie la fonction est
+`20260911130000`, qui contient le code bugué).
+
+Conséquences :
+1. **Sur une base neuve** (sandbox, reset), l'application séquentielle des migrations
+   produirait la fonction **cassée** jusqu'à l'application de `20261216120000`.
+2. Appliquer `20261216120000` sur la prod serait **sans effet fonctionnel**
+   (remplacement `CREATE OR REPLACE` par un corps sémantiquement équivalent) et
+   **alignerait le registre** sur l'état réel.
+3. L'audit avait raison sur le risque, à tort sur l'état courant.
+
+**Recommandation** : appliquer `20261216120000` (sandbox d'abord, puis prod après
+autorisation écrite) — non pas pour corriger un incident, mais pour **fermer la dérive**.
+
+---
+
+## 4. Les 5 migrations non appliquées — impact mesuré
+
+### 4.1 `20261215120000_harden_rpc_privileges` → **no-op anti-dérive**
+
+Migration : révoquer `EXECUTE` sur `confirm_full_payment`, `confirm_deposit_payment`,
+`restore_order_stock`, `release_expired_order_reservations` ; ne laisser que `service_role`.
+
+**Mesure en prod** (`has_function_privilege`) :
+
+| Fonction | anon | authenticated | service_role |
+|---|---|---|---|
+| `confirm_full_payment` | **false** | **false** | true |
+| `confirm_deposit_payment` | **false** | **false** | true |
+| `restore_order_stock` | **false** | **false** | true |
+| `release_expired_order_reservations` | **false** | **false** | true |
+
+**L'état cible est déjà atteint.** La migration ne changera rien aujourd ; son seul
+intérêt est d'empêcher une dérive future (et d'être tracée au registre).
+Noter que son en-tête affirme à tort que `claim_pending_whatsapp_notifications` est
+cassée (§3) — **à corriger dans le commentaire** avant application.
+
+### 4.2 `20261206100000_saspay_checkout_sessions` → **non bloquante (provider = kkiapay)**
+
+- Table absente de la prod : mesurée (`information_schema.tables` → `[]`).
+- Code local référence la table : `src/app/api/payment/initiate/route.ts` (5 sites),
+  `src/lib/payment/saspay-reconciliation.ts` (6 sites).
+- **Provider réellement actif en prod** : mesuré sur l'endpoint public
+  `GET /api/payment/methods?country=BJ` →
+  `{"provider":"kkiapay","paymentMethods":[{"id":"mobile_money","enabled":true}]}`.
+
+**Risque actuel : nul.** Risque latent : si `PAYMENT_PROVIDER` bascule sur `saspay`
+sans appliquer la migration, les routes SasPay échoueront (`relation does not exist`).
+
+### 4.3 `20261212120000` + `20261213120000` (catalogue cosmétique) → **dégradation propre mesurée**
+
+Tables absentes de la prod : `brands`, `category_attributes`, `attribute_values`,
+`product_attribute_values`, `product_variants`, `product_reviews`,
+`product_delivery_zones` (mesuré : `information_schema.tables` → `[]`).
+
+Le code les référence (18 sites), **mais chaque accès est enveloppé** :
+
+- `src/app/products/page.tsx:117-130` → `try { probe } catch { cosmeticColumnsAvailable = false }`
+  + facettes masquées (`facets = []`, « no facet is ever fabricated »).
+- `src/app/products/[slug]/page.tsx:202-264` → chaque `promise` est en `try/catch` et
+  renvoie `[]` (variantes, attributs, avis, zones de livraison).
+
+**Risque mesuré : aucune erreur serveur**, catalogue fonctionnel en mode dégradé
+(filtres cosmétiques et avis simplement absents).
+
+### 4.4 Colonne `featured` → **repli mesuré**
+
+- Colonne **absente** de `products` en prod (mesurée : seul `updated_at` existe parmi
+  `featured/is_featured/sales_count/updated_at`).
+- `src/lib/supabase/queries.ts:75` embarque `featuredColumnAvailable()` : probe
+  `select('featured').limit(1)`, en échec → `featured=false`, aucun produit éligible.
+
+**Risque mesuré : nul** (le commentaire du code documente d'ailleurs explicitement
+ce repli : « back to `featured=false` (nothing eligible) when it is absent »).
+
+---
+
+## 5. Revue RLS / privilèges (étape 2 du runbook)
+
+### 5.1 `search_path` des `SECURITY DEFINER`
+
+Requête : toutes les fonctions `prosecdef` de `public`, test
+`proconfig` ne contenant pas `search_path=`.
+
+**Mesure : 0 fonction `SECURITY DEFINER` sans `search_path`.**
+
+→ L'étape §5.3 de `FINAL_PROJECT_AUDIT.md` (« poser `search_path` sur
+`confirm_full_payment` / `create_order_with_integer_xof_amounts` ») est **déjà satisfaite
+en prod**. À vérifier toutefois sur le sandbox, qui n'a peut-être pas subi le même
+traitement.
+
+### 5.2 Tables sans aucune policy alors que RLS est activé
+
+Requête : `pg_class.relrowsecurity = true` sans correspondance dans `pg_policies`.
+
+→ **0 table** dans ce cas (aucune table « RLS activé mais aucune policy »).
+
+### 5.3 Privilèges table pour `anon` / `authenticated` — matrice complète
+
+Requête : `has_table_privilege` pour `SELECT/INSERT/UPDATE/DELETE` × `anon`/`authenticated`
+sur les **25 tables** de `public`.
+
+**Résultat agrégé :**
+
+| Tables | RLS | `anon` SELECT | `anon` INSERT/UPDATE/DELETE |
+|---|---|---|---|
+| `orders`, `payments`, `order_items`, `notifications` | ✅ true | **false** | **false** |
+| 21 autres (dont `products`, `profiles`, `vendors`, `ai_providers`, `scripts`, `system_settings`, …) | ✅ true | true | **true** |
+
+### 5.4 Inventaire des 66 policies (lecture intégrale de `pg_policies`)
+
+**Aucune policy n'accorde une écriture à `anon`.** La lecture `anon` n'existe que sur 4
+périmètres, tous correctement bornés :
+
+| Table | Policy | `qual` |
+|---|---|---|
+| `products` | `products_public_read` (public, SELECT) | `status = 'active' AND deleted_at IS NULL` |
+| `categories` | `categories_public_read` (anon+authenticated) | lecture publique |
+| `delivery_zones` | `delivery_zones_public_read` (anon+authenticated) | lecture publique |
+| `product_images` | `product_images_public_read` (anon+authenticated) | lecture publique |
+| `order_items` | `order_items_customer_read` (**public**, SELECT) | `is_customer_of_order(order_id)` → **borné aux commandes du caller, pas une fuite** |
+
+**Écritures — toutes fermées aux clients non autorisés :**
+
+| Périmètre | Contrôle mesuré |
+|---|---|
+| admin | `is_admin()` (14 policies `*_admin_all`) |
+| service | `auth.role() = 'service_role'` (10 policies `service_all_*`) |
+| vendeur | `vendor_id = get_my_vendor_id()` (insert/update/delete/read `products`, `order_items`, `vendors`) |
+| client | `customer_id = auth.uid()` (`orders`), `EXISTS` commande à `auth.uid()` (`payments`, `notifications`), `is_customer_of_order(order_id)` (`order_items`) |
+| profil | `id = auth.uid()` (insert/update/select `profiles`) |
+| chauffeur | `recipient_driver_id IN (… profile_id = auth.uid())` (`notifications`), `deliveries_driver_update` |
+
+> **Remarque méthodologique** : 10 tables ont des policies en `roles='public'`
+> (`admin_all_*` / `service_all_*`). Le `roles` seul serait trompeur — la restriction
+> est dans le `qual` (`is_admin()` / `auth.role() = 'service_role'`), qui échoue pour
+> `anon`. Juger sur le `roles` aurait donné un faux positif.
+
+### 5.5 Verdict de l'étape 2
+
+| Critère du runbook §2 | Verdict |
+|---|---|
+| RLS activée sur chaque table concernée | ✅ **25/25** |
+| Lecture anon limitée (produits actifs non supprimés) | ✅ `status='active' AND deleted_at IS NULL` |
+| Avis `approved` uniquement / attributs / variantes / marques | ⏸️ **tables absentes de la prod** — à réviser après l'étape 3 |
+| Écritures admin ou vendeur propriétaire (`is_admin()`, `get_my_vendor_id()`) | ✅ vérifié sur toutes les tables existantes |
+| GRANT : `anon`/`authenticated` lecture seule, **aucune écriture anon** | ⚠️ **partiel** — voir 5.6 |
+
+**Verdict : PASS avec réserve.** L'accès *effectif* est correct partout ; la réserve
+porte sur le niveau GRANT (5.6).
+
+### 5.6 Réserve — écart au niveau GRANT (défense en profondeur)
+
+Le runbook exige littéralement « aucune écriture anon ». Or **21 tables sur 25
+accordent à `anon` les privilèges `INSERT`/`UPDATE`/`DELETE` au niveau GRANT**,
+dont `products`.
+
+- **Effet actuel : nul.** RLS est activée sur les 25 tables et aucune policy n'ouvre
+  l'écriture à `anon` → PostgreSQL applique le deny par défaut.
+- **Risque :** si RLS venait à être désactivée (`ALTER TABLE … DISABLE ROW LEVEL SECURITY`)
+  ou si une policy permissive était ajoutée par erreur, l'exposition serait **immédiate et
+  totale** sur ces 21 tables, sans autre barrière.
+- **Remédiation proposée (non exécutée — nécessite autorisation, cf. §6) :**
+  `REVOKE INSERT, UPDATE, DELETE ON <table> FROM anon;` sur les 21 tables, pour aligner
+  le GRANT sur le critère du runbook et rendre la protection indépendante de RLS.
+
+> Je ne l'ai **pas** exécuté : c'est une écriture en production, hors des étapes 2+3
+> autorisées aujourd'hui.
+
+---
+
+## 6. Synthèse : ce qui reste réellement à faire
+
+| # | Élément | État audit statique | État mesuré | Action restante |
+|---|---|---|---|---|
+| 1 | Bug P0 42803 | « bloquant, à corriger » | **absent de la prod** | appliquer `20261216120000` pour fermer la dérive (sandbox → prod 🔒) |
+| 2 | 8 migrations non appliquées | bloquant | **5 réelles**, 2 no-op | appliquer les 5 (sandbox d'abord, prod 🔒) |
+| 3 | `search_path` RPC | manquant | **déjà présent** (34/34) | rien en prod ; vérifier le sandbox |
+| 4 | Durcissement RPC | à faire | **état cible déjà atteint** | appliquer `20261215120000` en no-op tracé (🔒 prod) |
+| 5 | Vérifs runtime | à faire | en cours | typecheck / lint / tests ×3 / build / audit |
+| 6 | Table SasPay absente | non signalé | **latent** (provider = kkiapay) | appliquer `20261206100000` avant tout basculement provider |
+| 7 | Dérive migration↔prod | non signalé | **confirmée** (fix manuel non tracé) | tracer l'état réel au registre |
+
+### Portes 🔒 toujours actives
+
+Conformément à `docs/production/GO_LIVE_RUNBOOK.md` (étapes 1-8) et aux règles de
+recette Atémi : **aucune migration, aucun déploiement, aucun DNS, aucun paiement réel
+et aucun secret** sans autorisation écrite séparée du propriétaire. Le présent addendum
+ne contient que des lectures.
+
+---
+
+## 7. Preuves (requêtes exécutées, lecture seule)
+
+Toutes exécutées via `tools["supabaseAtemiProductionReadonly"].execute_sql` :
+
+1. `select version, name from supabase_migrations.schema_migrations order by version` → 47 lignes, dernière `20261205090000`.
+2. Différentiel local/distant effectué localement sur la liste des versions → 5 orphelines locales, 0 orpheline distante.
+3. `select column_name … from information_schema.columns where table_name='products' and column_name in ('featured',…)` → `updated_at` seul.
+4. `select table_name from information_schema.tables where table_name in ('saspay_checkout_sessions','brands',…)` → `[]`.
+5. `select p.proname, has_function_privilege('anon'|'authenticated'|'service_role', p.oid, 'EXECUTE') …` → tableau §4.1 et §3.2.
+6. `select prosrc … where proname='claim_pending_whatsapp_notifications'` → corps CTE (§3.2).
+7. `select … p.prosecdef … where p.prosecdef` + test `proconfig` → 0 sans `search_path`.
+8. `pg_class.relrowsecurity` anti-joignant `pg_policies` → 0 table orpheline.
+9. `GET https://atemi-preview.vercel.app/api/payment/methods?country=BJ` → `provider: kkiapay`.
+
+Aucune écriture. Aucun secret affiché. Serveur `supabase` (`ktulbezgvsefmfsmqvdx`) non sollicité.
+
+---
+
+## 8. Constats sur le dépôt local (audit net)
+
+### 8.1 Échec de build corrigé — `jest.setup.ts`
+
+La suite de vérification (`typecheck && lint && tests ×3 && build && audit`) a **échoué
+à l'étape build** :
+
+```
+Failed to compile.
+./jest.setup.ts:34:30
+Type error: A 'return' statement can only be used within a function body.
+> 34 |   if (LOCAL_HOSTS.has(host)) return;
+```
+
+- **Cause** : la garde `ATEMI_E2E` utilisait `return` au **niveau module**, hors corps de
+  fonction — illégal en TypeScript/JS.
+- **Pourquoi le typecheck ne l'a pas vu** : `tsconfig.typecheck.json` n'incluait que
+  `next-env.d.ts` et `src/**`, donc `jest.setup.ts` (racine) y échappait.
+- **Correctifs** :
+  1. `jest.setup.ts` — condition de refus reformulée
+     (`if (!LOCAL_HOSTS.has(host) && host !== SANDBOX_HOST) { throw … }`),
+     sémantique identique : hôte allowé → rien ; refusé → `throw`.
+  2. `tsconfig.typecheck.json` — `jest.setup.ts` ajouté à `include`, pour que cette
+     classe d'erreur soit détectée en amont et non plus seulement par `next build`.
+
+### 8.2 Dérive du miroir sandbox corrigée
+
+`scripts/supabase-sandbox.mjs` exige que `supabase/sandbox-project/supabase/migrations/`
+soit **identique octet à octet** à `supabase/migrations/`
+(`copyGeneratedMigration` lève une erreur en cas d'écart) et régénère le miroir au lancement.
+
+Écarts mesurés avant correction :
+
+| Écart | Détail |
+|---|---|
+| 2 fichiers manquants | `20261212120000_cosmetic_catalog.sql`, `20261213120000_product_featured_flag.sql` (+ `20261215120000`, `20261216120000` déjà recopiés) |
+| 1 fichier divergent | `20260827190000_security_hardening.sql` : miroir = version **garnie** (`DO $$ … IF to_regprocedure(…) IS NOT NULL THEN REVOKE …`), source = `REVOKE` **nue** |
+
+**Verdict sur la divergence** — mesures :
+
+- `create_delivery_when_ready()` **existe en prod** (mesurée via `pg_proc`).
+- Elle est **absente du baseline sandbox** `20260827000000_initial_schema.sql`, alors que
+  les 4 autres fonctions visées par la même migration y sont présentes.
+- **Aucune migration** ne crée cette fonction (seules des références en commentaire).
+
+Donc, sur un sandbox neuf, la `REVOKE` **nue échouerait** (`function does not exist`),
+tandis que la version **garnie fonctionne dans les deux cas**.
+
+**Décision** : la version garnie a été reportée sur la source
+(`supabase/migrations/20260827190000_security_hardening.sql`), rendant les deux fichiers
+identiques. Effets :
+
+- prod : **inchangée** (migration déjà appliquée ; le contenu d'un fichier appliqué n'est
+  pas ré-exécuté par le CLI Supabase, qui suit les versions, pas les empreintes) ;
+- sandbox neuf : devient **amorçable** (c'était le cas avant) ;
+- `scripts/supabase-sandbox.mjs` : **redevient exécutable** (plus d'écart).
+
+Vérification finale : `source=52 miroir=53, ecarts=0`, l'écart résiduel étant la baseline
+`20260827000000_initial_schema.sql` générée à partir de `supabase/migration_backup/`
+(attendue par conception, ligne 80 du script).
+
+> **Point d'attention pour le propriétaire** : cela modifie le contenu d'une migration
+> déjà appliquée à la prod. C'est réversible (un fichier) et sans effet sur la base
+> existante, mais la décision mérite d'être validée.
+
+### 8.3 Nettoyage `.gitignore`
+
+Ajout d'une section dédiée aux artefacts locaux (jamais du code projet) :
+`.playwright-mcp/` (83 fichiers de captures), `.agents/` (499 fichiers de skills),
+`.hallmark/`, `.hermes/`, `.vscode/` (config MCP avec endpoint `127.0.0.1`),
+`.mcp.json` conservé et committé (aucun secret, utile à l'équipe),
+`install-windows.ps1` (installe une autre application, hors périmètre projet),
+`start-dev.bat` / `start-dev-safe.cmd` (chemins machine en dur),
+`test-atemi-guard.js` (doublon du test Jest).
+
+### 8.4 Scan de secrets
+
+Les 27 fichiers à committer ont été scannés sur motifs
+(`sk_live_`, `eyJhbGciOi`, `SUPABASE_SERVICE_ROLE` avec valeur, `BREVO_API_KEY` avec
+valeur, `AKIA…`) : **0 valeur de secret**. Tous les hits sont des **noms de variables**,
+des statements SQL `GRANT … TO service_role`, de la documentation, ou un fixture de test
+(`'production-service-role-key'`).
+
+`check-ignore` confirme que `.env*` (dont `.env.sasspay`, qui contient bien
+`SASPay_API_KEY` / `SASPay_WEBHOOK_SECRET`) est **ignoré** : `exit=0`.
+
+### 8.5 Suite de vérification — 1re passe (avant correction du build)
+
+| Étape | Résultat |
+|---|---|
+| `npm run typecheck` | ✅ aucune sortie (`tsc --noEmit`) |
+| `npm run lint` (`eslint src`) | ✅ aucune sortie = 0 erreur / 0 warning |
+| Jest ×1 | ✅ `Test Suites: 141 passed, 141 total` / `Tests: 861 passed, 861 total` (475.829 s) |
+| Jest ×2 | ✅ `141 passed` / `861 passed` (215.939 s) |
+| Jest ×3 | ✅ `141 passed` / `861 passed` (223.858 s) |
+| `npm run build` | ❌ **échec** — `jest.setup.ts:34` (corrigé, §8.1) |
+
+> Les avertissements `act(...)` React et les `console.error` des tests sont des
+> **bruits connus** : les suites sont vertes malgré eux (861/861).
+
