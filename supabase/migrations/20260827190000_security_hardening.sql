@@ -18,8 +18,14 @@ FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.prepare_admin_order_notification(uuid)
 FROM PUBLIC, anon, authenticated;
 
-REVOKE EXECUTE ON FUNCTION public.create_delivery_when_ready()
-FROM PUBLIC, anon, authenticated;
+-- The schema-only baseline does not define this trigger function.
+DO $$
+BEGIN
+  IF to_regprocedure('public.create_delivery_when_ready()') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.create_delivery_when_ready()
+    FROM PUBLIC, anon, authenticated;
+  END IF;
+END $$;
 
 REVOKE EXECUTE ON FUNCTION public.trigger_order_notifications()
 FROM PUBLIC, anon, authenticated;
