@@ -645,5 +645,53 @@ Stratégie choisie par le propriétaire : `vercel deploy --prod` depuis
 `redesign/beauty-store` (et non merge git). Prérequis vérifiés : CLI authentifiée
 (`djef27`), projet lié (`prj_OaAMFlwmx2PDZJnaGWxKZ4IAXNTP`), 34 variables Production
 présentes (§5 checklist : **aucun requis manquant, aucune variable sandbox interdite**).
-*Résultat du build : à compléter.*
+
+**Résultat :** build **`● Ready`** (target `production`) — déploiement
+`dpl_7wbu6hEupSJsDLPABcsuAkYNynx4`, URL
+`https://ecommerce-boutique-59qjomz7r-atemi1.vercel.app`, aliases de production
+`ecommerce-boutique-atemi1.vercel.app` / `ecommerce-boutique-pi.vercel.app`.
+
+### 10.4 Étape 9 — vérifications post-déploiement (premier passage)
+
+**Réussi :** `/` (200), `/products` (200), `/cart` (200), `/login` (200),
+`/sitemap.xml` (200, 18 URLs), `/robots.txt` (200), `/api/geography/countries`
+(200). `/api/products/stock` → 405 sur GET = normal (route POST-only).
+
+**Défauts constatés et corrigés (autorisation du propriétaire, 2026-12-16) :**
+
+1. **`NEXT_PUBLIC_APP_URL` en Production = `https://atemi-preview.vercel.app`** →
+   le sitemap, les canonical et les OpenGraph de la production pointaient vers la
+   preview. Corrigé vers `https://ecommerce-boutique-atemi1.vercel.app` (alias
+   production actuel ; bascule sur `atemistore.com` à l'étape 7 DNS).
+2. **`PAYMENT_PROVIDER` en Production invalide** → `/api/payment/methods?country=BJ`
+   renvoyait **404 « Pays non supporté »** (`getPaymentMethods` retourne `null`
+   quand le provider n'est ni `kkiapay`/`fedapay`/`saspay`, ni `mock` hors prod).
+   Corrigé vers **`saspay`** (défaut documenté — `ENV_CHECKLIST.md`,
+   `PAYMENT_ACTIVATION_CHECKLIST.md`), clés live toujours à l'étape 8.
+
+> **Leçon (masquage) :** `vercel env pull` affiche `"[*********]"` pour les
+> variables de type **Secret** (preuve : la Preview, dont la valeur réelle
+> `kkiapay` fonctionne, sort masquée en pull). La valeur d'origine de
+> `PAYMENT_PROVIDER` n'a donc **jamais été lue** — seul son *effet* était observable
+> (404 = provider invalide ou `mock` en production). Aucune valeur secrète n'a été
+> affichée à aucun moment.
+
+**Autre constat (données, décision humaine) :** le catalogue de production ne
+contient que **14 produits de test** (slugs de brouillon type `scscsxcscss`,
+`eefefe`… ; 10 `active`, 4 `inactive`/`draft`) et **aucun produit réel** — d'où
+« Produit non trouvé » sur les fiches réelles (elles vivent au sandbox). Le sitemap
+publie donc des URL de produits de test. À corriger avant ouverture : importer le
+vrai catalogue + purger les tests.
+
+**Résultat du re-déploiement (après correction des 2 variables) — `dpl_2AHa2pxrc3kcFcwtMMGy6ScUG2w4`, statut `Ready` :**
+
+| Contrôle | Avant | Après |
+|---|---|---|
+| `/sitemap.xml` | 18 URLs, **18 sur `atemi-preview`** | 18 URLs, **18 sur `ecommerce-boutique-atemi1`, 0 preview** ✓ |
+| `/api/payment/methods?country=BJ` | **404** « Pays non supporté » | **200** `{"provider":"saspay", ... "Paiement via SasPay"}` ✓ |
+| `/` et `/products` | 200 | **200** ✓ |
+| Build | `● Ready` (1er déploiement) | **`Ready`** (2e) ✓ |
+
+> Le 2e déploiement était **obligatoire** : `NEXT_PUBLIC_APP_URL` est inliné au
+> build (`NEXT_PUBLIC_*`), alors que `PAYMENT_PROVIDER` agit à l'exécution.
 

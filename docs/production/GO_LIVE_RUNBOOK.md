@@ -18,7 +18,7 @@
 | 6 | Déploiement Production Vercel depuis `redesign/beauty-store` (ou branche promue) | ✅ exécutée (2026-12-16, `vercel deploy --prod`) |
 | 7 | DNS du domaine vers Vercel | 🔒 |
 | 8 | Activation paiement (sandbox puis live, `PAYMENT_ACTIVATION_CHECKLIST.md`) | 🔒 |
-| 9 | Vérifications post-déploiement (parcours clés, erreurs, paiements de test sandbox) | — |
+| 9 | Vérifications post-déploiement (parcours clés, erreurs, paiements de test sandbox) | 🔄 1er passage 2026-12-16 (§10.4) — navigateur/logs/perf restent |
 | 10 | Rollback si critères déclenchés (`MONITORING_AND_ROLLBACK.md`) | 🔒 |
 
 ## 1. Sauvegarde Supabase 🔒 — ✅ 2026-12-16 (dérogation motivée, §10.1 de l'addendum)
@@ -105,10 +105,12 @@ Suivre `ENV_CHECKLIST.md` : toutes les variables requises définies pour l'envir
 
 > **Exécution :** stratégie choisie par le propriétaire : `vercel deploy --prod` depuis
 > `redesign/beauty-store` (et non merge git) — CLI authentifiée, projet lié
-> (`prj_OaAMFlwmx2PDZJnaGWxKZ4IAXNTP`), upload 4.6 MB, `target: production`,
-> déploiement `dpl_7wbu6hEupSJsDLPABcsuAkYNynx4`,
-> URL `https://ecommerce-boutique-59qjomz7r-atemi1.vercel.app` (build : à confirmer).
-> ⚠️ Les 5 commits locaux ne sont **pas encore poussés** sur GitHub — à faire
+> (`prj_OaAMFlwmx2PDZJnaGWxKZ4IAXNTP`), upload 4.6 MB, `target: production`.
+> 1er déploiement `dpl_7wbu6hEupSJsDLPABcsuAkYNynx4` → build `Ready` ;
+> 2e déploiement après correction de 2 variables d'env (§10.4)
+> `dpl_2AHa2pxrc3kcFcwtMMGy6ScUG2w4` → **`Ready`**. Alias de production :
+> `https://ecommerce-boutique-atemi1.vercel.app` (et `ecommerce-boutique-pi.vercel.app`).
+> ⚠️ Les commits locaux ne sont **pas encore poussés** sur GitHub — à faire
 > (jamais de force-push).
 
 ## 7. DNS 🔒
@@ -121,13 +123,22 @@ Suivre `ENV_CHECKLIST.md` : toutes les variables requises définies pour l'envir
 
 Suivre `PAYMENT_ACTIVATION_CHECKLIST.md` : d'abord le sandbox complet (commande de test 200 XOF minimum, retours navigateur, webhooks signés, réconciliation), puis seulement le live avec les garde-fous décrits. Ne jamais activer le live sur la Preview.
 
-## 9. Vérifications post-déploiement
+## 9. Vérifications post-déploiement — 🔄 1er passage exécuté le 2026-12-16 (détails §10.4)
 
 - Parcours clés sur le domaine réel : accueil, catalogue filtré, fiche, tiroir panier, checkout (mode sandbox ou mock selon l'étape d'activation), confirmation, suivi de commande.
 - Console navigateur : 0 erreur d'hydratation, 0 erreur JS bloquante.
 - Vercel → Logs : absence d'erreurs 5xx en régime normal sur 30 min.
 - Supabase → Logs : absence d'erreurs RLS en masse sur le rôle anon.
 - Mesures : rejouer la recette moble throttlé (CLS ≤ 0,1 attendu, LCP documenté Phase 4/5).
+
+> **Résultat du 1er passage (HTTP, alias de production) :** `/`, `/products`,
+> `/cart`, `/login`, `/sitemap.xml` (18 URLs sur le bon domaine), `/robots.txt`,
+> `/api/geography/countries` → **200** ; `/api/payment/methods?country=BJ` →
+> **200 `saspay`** après correction de `PAYMENT_PROVIDER` ; `/api/products/stock`
+> → 405 sur GET (route POST-only, normal). **Restent :** parcours navigateur
+> complet (fiche, panier, checkout sandbox — bloqué tant que l'étape 8 n'est pas
+> faite), console 0 erreur, logs 30 min, mesures perf, et **import du vrai
+> catalogue** (la prod ne contient que 14 produits de test — voir §10.4).
 
 ## 10. Retour arrière
 
