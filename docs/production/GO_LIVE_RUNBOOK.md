@@ -1,31 +1,42 @@
 # GO_LIVE_RUNBOOK — Mise en production Atémi (documents uniquement, rien n'est exécuté par l'agent)
 
 > **Statut :** procédure à exécuter par l'opérateur (toi), dans l'ordre, uniquement après ton autorisation explicite à chaque étape marquée 🔒.
-> **2026-12-16 :** les étapes **2** et **3** ont été exécutées avec l'autorisation
-> explicite du propriétaire — preuves dans
-> `docs/audit/AUDIT_REMOTE_VERIFICATION_20261216.md` (§5 et §9). Toutes les autres
-> étapes 🔒 restent non exécutées.
+> **2026-12-16 :** les étapes **1** (dérogation dump manuel), **2**, **4** et **6** ont été
+> exécutées avec l'autorisation explicite du propriétaire — preuves dans
+> `docs/audit/AUDIT_REMOTE_VERIFICATION_20261216.md` (§5, §9 et §10). Étapes 2 et 3
+> précédemment. Les étapes 5 (vérifiée), 7, 8, 9 et 10 restent en cours / verrouillées.
 
 ## Vue d'ensemble
 
 | # | Étape | Autorisation |
 |---|---|---|
-| 1 | Sauvegarde Supabase production vérifiée (+ test de restauration) | 🔒 |
+| 1 | Sauvegarde Supabase production vérifiée (+ test de restauration) | ✅ dérogation dump manuel (2026-12-16, §10.1) |
 | 2 | Revue RLS (policies des tables existantes + nouvelles) | ✅ exécutée (2026-12-16) |
 | 3 | Dry-run migrations additives sur projet sandbox cloné | ✅ exécutée (2026-12-16) |
-| 4 | Application des migrations additives en production | 🔒 |
-| 5 | Variables d'environnement Production Vercel (`ENV_CHECKLIST.md`) | 🔒 |
-| 6 | Déploiement Production Vercel depuis `redesign/beauty-store` (ou branche promue) | 🔒 |
+| 4 | Application des migrations additives en production | ✅ exécutée (2026-12-16, §10.2) |
+| 5 | Variables d'environnement Production Vercel (`ENV_CHECKLIST.md`) | ✅ vérifiée (2026-12-16, §10.3) — `BREVO_API_KEY`/`EMAIL_FROM_*`/`SASPAY_*` restent à définir aux étapes 7/8 |
+| 6 | Déploiement Production Vercel depuis `redesign/beauty-store` (ou branche promue) | ✅ exécutée (2026-12-16, `vercel deploy --prod`) |
 | 7 | DNS du domaine vers Vercel | 🔒 |
 | 8 | Activation paiement (sandbox puis live, `PAYMENT_ACTIVATION_CHECKLIST.md`) | 🔒 |
 | 9 | Vérifications post-déploiement (parcours clés, erreurs, paiements de test sandbox) | — |
 | 10 | Rollback si critères déclenchés (`MONITORING_AND_ROLLBACK.md`) | 🔒 |
 
-## 1. Sauvegarde Supabase 🔒
+## 1. Sauvegarde Supabase 🔒 — ✅ 2026-12-16 (dérogation motivée, §10.1 de l'addendum)
+
+> **Plan Free** : aucun backup managé possible (dashboard : *« Free Plan does not include
+> project backups »*). Avec l'accord du propriétaire, remplaçé par un **dump manuel +
+> restauration testée**.
 
 1. Console Supabase → projet production → Database → Backups : vérifier la présence d'un backup récent (horodatage ≤ 24 h) et lancer un backup manuel daté.
 2. Restaurer ce backup sur un projet jetable (ou réplique) et vérifier : nombre de lignes `products`/`orders`/`payments`, connexion avec la clé anon du projet restauré sur une page de test.
 3. **Critère de passage :** restauration testée avec succès et notée (date, projet jetable, résultat des comptages). Sans restauration testée, ne pas continuer.
+
+> **Résultat :** `supabase db dump --linked` (structure : 25 tables) + `--data-only`
+> (21 INSERT) → restauration dans le schéma dédié `backup_test` du sandbox →
+> **compteurs identiques** : products 14, orders 55, payments 55, profiles 4,
+> order_items 56, categories 10. Fichier mot de passe supprimé après usage,
+> `/backups/` gitignoré. **Le plan Free reste sans backup automatique** — à corriger
+> (upgrade Pro ou dump manuel daté) avant toute prochaine opération à risque.
 
 ## 2. Revue RLS 🔒 — ✅ exécutée le 2026-12-16 (détails §5 de l'addendum d'audit)
 
@@ -54,10 +65,9 @@ Sur un projet sandbox cloné de la production : appliquer dans l'ordre, puis rej
 > appel `claim_pending_whatsapp_notifications(1)` → `[]` ; test RLS vivant (divergent refusé
 > `42501`, insertion légitime OK, `approved` forcé refusé `42501`) ; trigger avis validé sur
 > ses 2 branches (`delivered→true`, `pending_payment→false`). **Bug 0A000** découvert puis
-> corrigé dans `20261216120000` (§9.4). Étape 4 **non autorisée** : rien n'a été poussé en
-> production.
+> corrigé dans `20261216120000` (§9.4). Étape 4 exécutée le même jour → voir §10.2.
 
-## 4. Application en production 🔒
+## 4. Application en production 🔒 — ✅ exécutée le 2026-12-16 (détails §10.2 de l'addendum)
 
 ```bash
 supabase link --project-ref <PROD_REF>   # après autorisation explicite uniquement
@@ -67,15 +77,39 @@ supabase db push                         # 20261206100000 puis 20261212120000
 
 Vérifications post-application : mêmes requêtes que le dry-run (§3), plus smoke test de l'application Preview pointant sur la production (lecture catalogue, fiche avec overlay cosmétique vide = dégradation propre).
 
-## 5. Variables d'environnement Production 🔒
+> **Résultat :** `migration list` → 47 appliquées + 5 en attente (aucune orpheline) ;
+> `db push --dry-run` → les 5 fichiers dans l'ordre ; **`db push` → EXIT=0, 5/5
+> appliquées** ; registre final **52/52, 0 en attente** ; `db lint --fail-on error`
+> → **EXIT=0** ; structurelle 10/10 (8 tables cibles, 4 colonnes `products`, RLS 8/8,
+> 5 policies avis, trigger présent, fonction WhatsApp `anon=false/svc=true`, SasPay
+> sans accès anon) ; recette vivante : divergent `REFUSE(42501)`, auto-approuvé
+> `REFUSE(42501)`, insertion légitime OK, nettoyage `avant=0/après=0` (zéro trace) ;
+> trigger avis : branche `true` **SKIP** (données : 54 `pending_payment` + 1
+> `confirmed` sans client) — branche `true` prouvée sur sandbox.
+
+## 5. Variables d'environnement Production 🔒 — ✅ vérifiée le 2026-12-16
 
 Suivre `ENV_CHECKLIST.md` : toutes les variables requises définies pour l'environnement **Production** Vercel (et pas seulement Preview), valeurs jamais affichées dans les logs/tickets.
 
-## 6. Déploiement Production 🔒
+> **Résultat :** 34 variables en Production (`vercel env ls production`, valeurs
+> jamais affichées) — **aucun requis de la checklist absent**, **aucune variable
+> sandbox interdite présente**. Restent à définir aux étapes 7/8 : `BREVO_API_KEY`,
+> `EMAIL_FROM_ADDRESS`/`EMAIL_FROM_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL`, `SASPAY_*`
+> (volontairement absentes jusqu'à l'activation paiement).
+
+## 6. Déploiement Production 🔒 — ✅ exécuté le 2026-12-16 (stratégie choisie : CLI)
 
 1. Promouvoir la branche `redesign/beauty-store` (ou merger vers la branche de production du projet) — jamais de force-push.
 2. Vercel → Deployments → vérifier le build vert, puis `Promote to Production` (ou attendre le déploiement automatique de la branche de production).
 3. Noter l'URL de déploiement production et l'artefact/commit déployé.
+
+> **Exécution :** stratégie choisie par le propriétaire : `vercel deploy --prod` depuis
+> `redesign/beauty-store` (et non merge git) — CLI authentifiée, projet lié
+> (`prj_OaAMFlwmx2PDZJnaGWxKZ4IAXNTP`), upload 4.6 MB, `target: production`,
+> déploiement `dpl_7wbu6hEupSJsDLPABcsuAkYNynx4`,
+> URL `https://ecommerce-boutique-59qjomz7r-atemi1.vercel.app` (build : à confirmer).
+> ⚠️ Les 5 commits locaux ne sont **pas encore poussés** sur GitHub — à faire
+> (jamais de force-push).
 
 ## 7. DNS 🔒
 

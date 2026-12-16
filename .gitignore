@@ -61,6 +61,8 @@ cloudflared.exe
 
 .vercel
 .env*
+# production DB dumps (sensitive data, never committed)
+/backups/
 
 # ---- local tooling & agent artifacts (never project code) ----
 # Browser automation captures (logs/screenshots regenerated on demand)

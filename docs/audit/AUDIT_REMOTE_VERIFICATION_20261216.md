@@ -566,3 +566,84 @@ total_orders=0, total_reviews=1, items_restants=0               ✓ nettoyage
 - **Étape 6** (Vercel) : non autorisée.
 - Étapes 1, 5, 7, 8 : humaines (sauvegarde, secrets, DNS, paiement live).
 
+> **Mise à jour du soir (2026-12-16) :** étapes 1, 4 et 6 autorisées puis exécutées —
+> voir §10.
+
+---
+
+## 10. Étapes 1, 4 et 6 exécutées (2026-12-16, autorisation explicite du propriétaire)
+
+### 10.1 Étape 1 — backup : dérogation motivée + dump manuel restauré
+
+**Constat** : le projet `hmjvjepmnvtoabddsxeu` est sur le **plan Free**, qui n'inclut
+aucun backup managé (message dashboard : *« Free Plan does not include project backups »*
+— `Scheduled backups` et `Point in time` sont Pro). L'étape 1 du runbook (« backup vérifié
++ restauration testée ») est donc **impossible en l'état**.
+
+**Décision du propriétaire** (question posée, réponse reçue) : **dump manuel + test de
+restauration** plutôt que l'upgrade Pro ou une dérogation pure.
+
+Exécution :
+
+1. `supabase db dump --linked` → `backups/prod_dump_20261216.sql` (structure,
+   **25 tables**, 159 Ko, `EXIT=0`) ;
+2. `supabase db dump --linked --data-only` → `backups/prod_dump_20261216_data.sql`
+   (**21 INSERT**, 1 019 lignes, 210 Ko, `EXIT=0`) ;
+3. **Test de restauration** sur le sandbox, dans un schéma dédié `backup_test`
+   (zéro impact sur les données existantes) : transformation `"public".` →
+   `"backup_test".` (1re tentative corrigée : le remplacement avait aussi touché la
+   **colonne** `public` de `storage.buckets` — `42703`, isolé et corrigé en ne
+   remplaçant que le qualificateur suivi d'un point) ;
+4. restauration structure + données : **`EXIT=0`** ;
+5. **Compteurs comparés — identiques** :
+
+| Table | Prod (MCP lecture seule) | Restauré `backup_test` |
+|---|---|---|
+| `products` | 14 | **14** |
+| `orders` | 55 | **55** |
+| `payments` | 55 | **55** |
+| `profiles` | 4 | **4** |
+| `order_items` | 56 | **56** |
+| `categories` | 10 | **10** |
+
+**Hygiène** : mot de passe DB transmis en variable (jamais imprimé — sorties masquées),
+fichier `.env.db-pw` **supprimé après usage**, `/backups/` ajouté au `.gitignore`
+(dumps sensibles, jamais committés). Réserves : le plan Free n'a toujours **aucun backup
+automatique** — à revoir avant toute opération à risque (recommandation : upgrade Pro
+ou dump manuel daté avant chaque migration).
+
+### 10.2 Étape 4 — application des 5 migrations en production
+
+Autorisation reçue. Exécution (2026-12-16) :
+
+1. `supabase link --project-ref hmjvjepmnvtoabddsxeu` → `EXIT=0` ;
+2. `supabase migration list` → **47 appliquées, 5 en attente** (aucune orpheline,
+   ordre conforme) ;
+3. `supabase db push --dry-run` → `EXIT=0`, les 5 fichiers dans l'ordre figé ;
+4. **`supabase db push` → `EXIT=0`** — 5/5 appliquées :
+   `20261206100000_saspay_checkout_sessions`, `20261212120000_cosmetic_catalog`,
+   `20261213120000_product_featured_flag`, `20261215120000_harden_rpc_privileges`,
+   `20261216120000_fix_claim_pending_whatsapp_notifications`.
+
+**Vérifications post-application :**
+
+| Contrôle | Résultat |
+|---|---|
+| `migration list` post-push | **52/52, 0 en attente** ✓ |
+| `supabase db lint --linked --fail-on error` | **EXIT=0** (warnings préexistantes `create_order` seulement) ✓ |
+| Structurelle (10 critères) | `tables_cibles=8`, `colonnes_products=4`, `rls_on=8/8`, `policies_reviews=5`, `trigger_reviews=2`, `fn_whatsapp=1`, `fn_anon_exec=false`, `fn_svc_exec=true`, `saspay_anon_sel=false`, `saspay_anon_ins=false` ✓ |
+| Recette vivante RLS | `A_divergent=REFUSE(42501)`, `C_approved=REFUSE(42501)`, `B_legitime=INSERE(is_verified=false)` ✓ |
+| Nettoyage | `reviews_avant=0`, `reviews_apres=0` — **zéro trace** ✓ |
+| Trigger « achat vérifié » | `D_achat=SKIP` — **raison de données** : 54 commandes `pending_payment` (exclues par le trigger) + 1 `confirmed` avec `customer_id = NULL`. Branche `true` prouvée sur sandbox (`delivered→true`, `pending_payment→false`), structure prod identique (même trigger, même table). |
+
+> Écart connu conservé (§9.5) : le trigger pose `true` pour tout statut hors
+> `cancelled/failed/pending_payment`, pas seulement `delivered`.
+
+### 10.3 Étape 6 — déploiement Vercel Production
+
+Stratégie choisie par le propriétaire : `vercel deploy --prod` depuis
+`redesign/beauty-store` (et non merge git). Prérequis vérifiés : CLI authentifiée
+(`djef27`), projet lié (`prj_OaAMFlwmx2PDZJnaGWxKZ4IAXNTP`), 34 variables Production
+présentes (§5 checklist : **aucun requis manquant, aucune variable sandbox interdite**).
+*Résultat du build : à compléter.*
+
