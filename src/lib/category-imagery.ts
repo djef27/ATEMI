@@ -4,11 +4,10 @@ export const GENERIC_PRODUCT_IMAGE = '/images/placeholders/product.svg';
 /**
  * Slugs explicitly handled by the category imagery helper.
  *
- * The repository currently contains no validated per-category photograph
- * (`public/images/categories/` only holds a .gitkeep). Each known slug is
- * therefore mapped explicitly to the neutral local motif until a licensed
- * visual is supplied; unknown slugs deliberately fall back to the same motif
- * instead of pointing at a missing file.
+ * Known slugs map to a dedicated local photograph when one is supplied in
+ * `public/images/categories/` (see docs/design/IMAGE_LICENSES.md for
+ * provenance); slugs without a photograph deliberately fall back to the
+ * neutral local motif instead of pointing at a missing file.
  */
 export const CATEGORY_IMAGE_SLUGS = [
   'mode',
@@ -21,13 +20,25 @@ export const CATEGORY_IMAGE_SLUGS = [
   'maison',
   'electronique',
   'autres',
+  'soins-du-corps',
+  'maquillage',
+  'parfums',
 ] as const;
 
 const AMBIANCE_IMAGE_BY_SLUG: Readonly<Partial<Record<string, string>>> = Object.freeze({
+  // Dedicated local visuals (public/images/categories/) supplied for the
+  // redesign — provenance recorded in docs/design/IMAGE_LICENSES.md.
+  mode: '/images/categories/mode.webp',
+  sacs: '/images/categories/sacs.webp',
+  chaussures: '/images/categories/chaussures.webp',
+  accessoires: '/images/categories/accessoires.webp',
+  beaute: '/images/categories/beaute.webp',
+  'soins-du-corps': '/images/categories/soins-du-corps.webp',
+  maquillage: '/images/categories/maquillage.webp',
+  parfums: '/images/categories/parfums.webp',
   // Licensed Pexels ambiance only (never a product photo) — see
   // docs/design/IMAGE_LICENSES.md. Real category photos replace these when shot.
   perruques: '/images/ambiance/cheveux.webp',
-  beaute: '/images/ambiance/soins.webp',
 });
 
 const CATEGORY_IMAGE_BY_SLUG: Readonly<Record<string, string>> = Object.freeze(

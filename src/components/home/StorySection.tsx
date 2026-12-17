@@ -27,7 +27,7 @@ export default async function StorySection() {
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-atemi-terracotta-text">Notre histoire</p>
             <h2 className="font-atemiSerif text-3xl font-medium leading-tight tracking-tight text-atemi-charcoal sm:text-4xl">
-              Une boutique pensée autour de vos rituels.
+              Une boutique pensée autour de votre beauté.
             </h2>
             <p className="mt-5 max-w-xl leading-7 text-atemi-muted">
               Atémi réunit des créateurs et vendeurs indépendants. Les paiements et les livraisons

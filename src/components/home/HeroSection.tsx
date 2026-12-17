@@ -26,8 +26,8 @@ export default function HeroSection({ featuredProduct }: { featuredProduct?: Hom
           <p className="cosmetic-kicker">Sélection de vendeurs indépendants</p>
 
           <h1 className="max-w-xl font-atemiSerif text-5xl font-medium leading-[1.02] tracking-tight text-atemi-charcoal sm:text-6xl lg:text-[4.5rem]">
-            <span className="atemi-hero-line">Votre rituel,</span>
-            <span className="atemi-hero-line atemi-hero-line-delay italic text-atemi-terracotta-text">bien composé.</span>
+            <span className="atemi-hero-line">Votre beauté,</span>
+            <span className="atemi-hero-line atemi-hero-line-delay italic text-atemi-terracotta-text">bien composée.</span>
           </h1>
 
           <p className="mt-6 max-w-lg text-base leading-7 text-atemi-muted sm:text-lg sm:leading-8">

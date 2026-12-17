@@ -46,7 +46,11 @@ describe('UX-27 — images de catégorie sensibles au slug', () => {
 describe('UX-23 — alt porteurs de sens', () => {
   it('donne un alt au visuel de catégorie', () => {
     render(<CategoryCard name="Sacs" slug="sacs" imageUrl={null} />);
-    expect(screen.getByRole('img', { name: 'Sacs' })).toHaveAttribute('src', getCategoryImage('sacs'));
+    // Les visuels non-SVG passent par l'optimiseur Next (/_next/image?url=…) :
+    // on décode l'URL pour vérifier que la carte pointe bien vers le visuel
+    // mappé pour ce slug, que l'image soit optimisée ou non.
+    const src = screen.getByRole('img', { name: 'Sacs' }).getAttribute('src') ?? '';
+    expect(decodeURIComponent(src)).toContain(getCategoryImage('sacs'));
   });
 
   it('donne un alt au visuel produit du hero et des grilles', () => {

@@ -49,7 +49,7 @@ export default function OGImage(): ImageResponse {
             display: 'flex',
           }}
         >
-          Des rituels à composer, des produits à découvrir
+          Des soins à composer, des produits à découvrir
         </div>
       </div>
     ),
