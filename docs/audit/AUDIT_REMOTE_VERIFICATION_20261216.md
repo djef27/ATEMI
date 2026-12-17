@@ -721,5 +721,62 @@ vendors ; **seul écart : `has_table_privilege(anon|authenticated, order_items,
 SELECT)` = `true` (sandbox) / `false` (prod)**. Aucune migration n'est donc
 nécessaire pour ces 3 correctifs — ils sont 100 % code.
 
-> *Suite de vérification + redéploiement + re-balayage des logs : à compléter.*
+**Suite de vérification (exécutée, marqueur `CHAIN_OK_MARKER`) :** typecheck,
+lint, **Jest 141/141 + 861/861 ×3**, build `Compiled successfully`, `npm audit
+--omit=dev` → `found 0 vulnerabilities`. Commit `29f4766`.
+
+**Redéploiement + re-balayage :** `dpl_4K5AGpbGKkiMuyq1ZPKH4WEMTRUk` Ready ;
+trafic `/`×2, `/products`, `/products/bgbgbgb`, `/sitemap.xml` → tous **200** ;
+logs Supabase 10 min → **0 erreur** ; logs Vercel 15 min → **aucune** ;
+disparition prouvée : `status=eq.active` → 200, plus aucun `eq.null`.
+
+### 10.6 Étape 9 (suite) — clé `service_role` invalide (401) + checkout local + noms démo (2026-12-17)
+
+**(a) 401 `UNAUTHORIZED_INVALID_API_KEY` en production — corrigé.**
+`SUPABASE_SERVICE_ROLE_KEY` dans Vercel Production était invalide (tests HTTP
+seuls codes affichés) : valeur Vercel → **401**, clé legacy `service_role` du
+projet prod (JWT, len 219, récupérée via `supabase projects api-keys
+--project-ref hmjvjepmnvtoabddsxeu`) → **200** sur `/rest/v1/products` **et**
+sur `/order_items` (requête exacte `getBestSellers`) ; clé sandbox → 401 sur
+prod. Correction **approuvée par question** le 17/12 (« Appliquer la clé
+legacy maintenant ») : `vercel env add SUPABASE_SERVICE_ROLE_KEY production
+--value <jwt> --force --sensitive` → `✓ Overrode … Type Secret`, EXIT=0 ;
+redéploiements `dpl_6fxmd5ijGR8g5ZtWSGE5t8b8ZLNv` puis
+`dpl_HQA2Xpy3V6Meuo87LPh9CuxGitJJ` Ready. **Preuve :** logs edge après
+trafic — `order_items` → **200** (était 401), `vendors` → 200 (fix C + clé),
+**19/19 requêtes en 200** sur 6 min, **0 `UNAUTHORIZED` en 30 min**.
+Rotation vers `sb_secret_` = tâche humaine restante (l'API masque la valeur
+secret : 26 × U+00B7, non récupérable automatiquement). Fichier temporaire
+`apikeys_prod.json` **supprimé** après usage.
+
+**(b) 404 « réponse serveur non JSON » sur le checkout local — corrigé.**
+Routes bien présentes et exportées, mais le `.next` du serveur `npm run dev`
+(09:09) avait été **corrompu par un `next build` concurrent** (09:15) — piège
+documenté par `scripts/dev-guard.mjs`. Correctif : kill du dev, suppression
+complète de `.next`, redémarrage propre. **Preuve (5 endpoints) :**
+`/api/geography/countries` → **200 JSON** (était 404 HTML),
+`/api/geography/regions?country=BJ` → **200**,
+`/api/payment/methods?country=BJ` → **200**,
+`POST /api/cart/quote` → **400** (route vivante, valide un corps vide),
+`POST /api/products/stock` → **400** (POST-only, corps vide invalide).
+Log serveur : `GET … 200` ×4, `POST … 400` ×2, aucune 404.
+
+**(c) Noms démo retirés des deux bases (choix utilisateur : « Nettoyer les
+deux bases »).**
+- **Sandbox** (base de `localhost:3000`) : 3 produits `DEMO - …` renommés en
+  noms propres (`Perruque lisse 40 cm`, `Rouge à lèvres`, `Crème visage`,
+  slugs alignés, accents rétablis), 2 marques `DEMO — Maison Alpha / Studio
+  Beta` → `Maison Alpha / Studio Beta`, 1 vendeur `DEMO — Vendeur local` →
+  `Vendeur local`, 3 catégories orphelines `demo-*` supprimées (DELETE 200).
+  **Preuve :** `GET /products` local → **0 occurrence `DEMO`**, 0 slug
+  `demo-*`.
+- **Production** : les 14 produits de test (gibbiger : `bgbgbgb`, `eefefe`,
+  `scscsxcscss`…) en soft-delete (`deleted_at = now()`, `status='inactive'`,
+  convention appliquée par l'app) via `supabase db query --linked` EXIT=0.
+  **Preuves :** `visibles = 0` (14/14 en corbeille), `/products` → 200,
+  **sitemap = 8 URLs statiques, 0 URL de test** (était 18 avec 3 URLs test),
+  `/` → 200. L'import du vrai catalogue reste à faire (tâche humaine).
+
+*Recette navigateur + mesures CLS/LCP/INP : toujours bloquées (skill
+`browser` retiré du catalogue).*
 

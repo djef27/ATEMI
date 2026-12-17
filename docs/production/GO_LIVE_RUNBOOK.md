@@ -18,7 +18,7 @@
 | 6 | Déploiement Production Vercel depuis `redesign/beauty-store` (ou branche promue) | ✅ exécutée (2026-12-16, `vercel deploy --prod`) |
 | 7 | DNS du domaine vers Vercel | 🔒 |
 | 8 | Activation paiement (sandbox puis live, `PAYMENT_ACTIVATION_CHECKLIST.md`) | 🔒 |
-| 9 | Vérifications post-déploiement (parcours clés, erreurs, paiements de test sandbox) | 🔄 1er passage 2026-12-16 (§10.4) — navigateur/logs/perf restent |
+| 9 | Vérifications post-déploiement (parcours clés, erreurs, paiements de test sandbox) | 🔄 2e passage 2026-12-17 (§10.6) — HTTP/logs/sitemap OK ; navigateur + perf restent (skill `browser` indisponible) |
 | 10 | Rollback si critères déclenchés (`MONITORING_AND_ROLLBACK.md`) | 🔒 |
 
 ## 1. Sauvegarde Supabase 🔒 — ✅ 2026-12-16 (dérogation motivée, §10.1 de l'addendum)
@@ -139,6 +139,20 @@ Suivre `PAYMENT_ACTIVATION_CHECKLIST.md` : d'abord le sandbox complet (commande 
 > complet (fiche, panier, checkout sandbox — bloqué tant que l'étape 8 n'est pas
 > faite), console 0 erreur, logs 30 min, mesures perf, et **import du vrai
 > catalogue** (la prod ne contient que 14 produits de test — voir §10.4).
+
+> **Résultat du 2e passage (2026-12-17, détails §10.6) :**
+> - **Clé `SUPABASE_SERVICE_ROLE_KEY` Production corrigée** (approuvée par
+>   question) : `order_items` → **200** (était 401 `UNAUTHORIZED_INVALID_API_KEY`),
+>   **19/19 requêtes edge en 200** sur 6 min, **0 `UNAUTHORIZED` en 30 min**,
+>   0 erreur Vercel/Supabase. Rotation vers `sb_secret_` = tâche humaine.
+> - **Catalogue purgé** : 14/14 produits de test en corbeille (0 visible),
+>   sitemap = **8 URLs statiques, 0 URL de test** (était 18) ; `/`, `/products`,
+>   `/sitemap.xml` → 200. L'import du vrai catalogue reste à faire.
+> - **Checkout local réparé** : `.next` corrompu par un build concurrent →
+>   5 endpoints en **200/400** (plus de 404 HTML).
+> - **Restent :** parcours navigateur complet (bloqué : skill `browser`
+>   retiré), console 0 erreur, mesures perf CLS/LCP/INP, import catalogue,
+>   étapes 7/8 humaines.
 
 ## 10. Retour arrière
 
