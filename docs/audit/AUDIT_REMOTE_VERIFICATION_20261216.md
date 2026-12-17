@@ -695,3 +695,31 @@ vrai catalogue + purger les tests.
 > Le 2e déploiement était **obligatoire** : `NEXT_PUBLIC_APP_URL` est inliné au
 > build (`NEXT_PUBLIC_*`), alors que `PAYMENT_PROVIDER` agit à l'exécution.
 
+### 10.5 Étape 9 (suite) — analyse des logs + 3 correctifs de code
+
+**Logs Vercel (`vercel logs --environment production --level error --since 24h -j`) :**
+2 entrées `error` seulement, toutes deux un `ExperimentalWarning` Node
+(`localStorage is not available`) émis par l'edge-middleware sur des requêtes
+**200** — bruit, aucun 5xx. (`/api/products/stock` → 405 sur GET = route
+POST-only, normal.)
+
+**Logs Supabase (ClickHouse `query_logs`, 12 h, prod) :** 4 classes d'erreurs
+d'application, **toutes apparues à 20:55, juste après le 1er déploiement** de
+`redesign/beauty-store` en production (premier contact code ↔ base prod) :
+
+| Erreur | Fréq. | Cause racine | Correctif |
+|---|---|---|---|
+| `42703 column vendors.is_active does not exist` | 5 | `StorySection.tsx` filtrait une colonne **inexistante partout** (sandbox aussi : `vendors_is_active=0`) — le compteur « vendeurs actifs » disparaissait silencieusement | **code** : `.eq('status', 'active')` (les 3 vendors prod sont `active`) |
+| `22P02 invalid input syntax for type uuid: "null"` | 4 | `products/[slug]` : `String(product.category_id)` → `'null'` sur les **5 produits sans catégorie** | **code** : `product.category_id ?? ''` (garde `if (!categoryId)` existante) |
+| `42501 permission denied for table order_items` | 5 | `getBestSellers` lisait `order_items` avec le client **public** — le `GRANT SELECT` existe au **sandbox** mais **jamais migré en prod** (seule dérive constatée) | **code** : client `createAdminSupabaseClient()` (service-role, serveur seul, clé jamais exposée) |
+| `406 PGRST116` sur `vendors?...&id=eq.<uuid>` (`.single()` → 0 ligne) | 18 | RLS `vendors` : policies **identiques** sandbox/prod (`vendors_admin_all` + `vendors_own_read`) — **aucune policy de lecture publique** → nom/ville de vendeur `null` sur les pages publiques **de partout** | **écart connu** (comportement identique en Preview) — l'aligner demanderait une migration RLS à autoriser séparément |
+
+**Comparaison de schéma sandbox ↔ prod** (`supabase db query --linked
+--project-ref ktulbezgvsefmfsmqvdx` — lien local intact) : 33 tables = 33,
+80 policies = 80, `vendors` sans `is_active` des deux côtés, mêmes policies
+vendors ; **seul écart : `has_table_privilege(anon|authenticated, order_items,
+SELECT)` = `true` (sandbox) / `false` (prod)**. Aucune migration n'est donc
+nécessaire pour ces 3 correctifs — ils sont 100 % code.
+
+> *Suite de vérification + redéploiement + re-balayage des logs : à compléter.*
+

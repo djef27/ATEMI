@@ -546,7 +546,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         {/* Similar products */}
         <SimilarProducts
           currentProductId={String(product.id)}
-          categoryId={String(product.category_id)}
+          categoryId={product.category_id ?? ''}
           currentSlug={String(product.slug)}
         />
       </div>

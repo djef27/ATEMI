@@ -1,4 +1,4 @@
-import { createPublicServerSupabaseClient } from './server';
+import { createAdminSupabaseClient, createPublicServerSupabaseClient } from './server';
 
 // ============================================
 // Home page types
@@ -201,12 +201,16 @@ export async function getNewProducts(limit = 8): Promise<HomeProduct[]> {
 export async function getBestSellers(limit = 8): Promise<HomeProduct[]> {
   try {
     const supabase = await createPublicServerSupabaseClient();
+    // order_items has no SELECT grant for anon/authenticated (42501 in prod;
+    // the sandbox-only grant was never migrated). Popularity counts need the
+    // server-only service-role client — the key never reaches the browser.
+    const admin = createAdminSupabaseClient();
 
     const withFeatured = await featuredColumnAvailable(supabase);
 
     // Fetch order_items + products in parallel
     const [orderItemsResult, productsResult] = await Promise.all([
-      supabase.from('order_items').select('product_id').limit(2000),
+      admin.from('order_items').select('product_id').limit(2000),
       supabase
         .from('products')
         .select('id, name, slug, selling_price, deposit_rate, deposit_amount, stock, created_at, vendor_id, category_id')

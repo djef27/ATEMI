@@ -11,7 +11,7 @@ export default async function StorySection() {
   try {
     const supabase = await createPublicServerSupabaseClient();
     const [vendorsResult, productsResult] = await Promise.all([
-      supabase.from('vendors').select('id', { count: 'exact', head: true }).eq('is_active', true),
+      supabase.from('vendors').select('id', { count: 'exact', head: true }).eq('status', 'active'),
       supabase.from('products').select('id', { count: 'exact', head: true }).eq('status', 'active').is('deleted_at', null),
     ]);
     if (vendorsResult.count != null && vendorsResult.count > 0) vendorCount = vendorsResult.count;
