@@ -7,13 +7,11 @@ import { useAuth } from '@/contexts/auth-context';
 import Link from 'next/link';
 import { ArrowLeft, Loader2, AlertTriangle } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
-import { normalizeCity } from '@/lib/delivery-zones';
 
 interface DeliveryZone {
   id: string;
   name: string;
   fee: number;
-  city: string;
 }
 
 interface CityInfo {
@@ -65,41 +63,29 @@ export default function CheckoutPage() {
     if (user?.email && !email) setEmail(user.email);
   }, [profile, user, fullName, phone, email]);
 
-  // Fetch delivery zones based on address and country
+  // Fetch payment methods based on country
   useEffect(() => {
-    if (!deliveryRequired || !address.trim()) {
-      setDeliveryZones([]);
-      setDeliveryZoneId(null);
-      return;
-    }
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => {
-      fetch(`/api/delivery-zones?city=${encodeURIComponent(address.trim())}&country=${encodeURIComponent(country)}`, { signal: controller.signal })
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.success && Array.isArray(data.data)) {
-            setDeliveryZones(data.data);
-            setDeliveryZoneId((prev) => {
-              if (prev && !data.data.some((z: DeliveryZone) => z.id === prev)) {
-                return data.data.length === 1 ? data.data[0].id : null;
-              }
-              return prev || (data.data.length === 1 ? data.data[0].id : null);
-            });
-          } else {
-            setDeliveryZones([]);
-            setDeliveryZoneId(null);
-          }
-        })
-        .catch(() => {
-          setDeliveryZones([]);
-          setDeliveryZoneId(null);
-        });
-    }, 400);
-    return () => {
-      clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [address, country, deliveryRequired]);
+    fetch(`/api/payment/methods?country=${country}`, { signal: controller.signal })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || 'Moyens de paiement indisponibles');
+        }
+        return result.data.paymentMethods as PaymentMethod[];
+      })
+      .then((methods) => {
+        setPaymentMethods(methods);
+        setPaymentMethod(methods.length > 0 ? methods[0].id : '');
+      })
+      .catch((fetchError: unknown) => {
+        if ((fetchError as { name?: string }).name !== 'AbortError') {
+          setPaymentMethods([]);
+          setPaymentMethod('');
+        }
+      });
+    return () => controller.abort();
+  }, [country]);
 
   // Validate stock on mount
   useEffect(() => {
@@ -125,67 +111,13 @@ export default function CheckoutPage() {
     return () => controller.abort();
   }, [items]);
 
-  const selectedZone = deliveryZones.find((z) => z.id === deliveryZoneId);
-  const deliveryFee = selectedZone?.fee || 0;
-  const totalDeposit = deposit + (deliveryRequired ? deliveryFee : 0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/payment/methods?country=${country}`, { signal: controller.signal })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok || !result.success) {
-          throw new Error(result.error || 'Moyens de paiement indisponibles');
-        }
-        return result.data.paymentMethods as PaymentMethod[];
-      })
-      .then((methods) => {
-        setPaymentMethods(methods);
-        setPaymentMethod((current) => methods.some((method) => method.id === current) ? current : methods[0]?.id || '');
-      })
-      .catch((fetchError: unknown) => {
-        if ((fetchError as { name?: string }).name !== 'AbortError') {
-          setPaymentMethods([]);
-          setPaymentMethod('');
-        }
-      });
-    return () => controller.abort();
-  }, [country]);
-
-  if (items.length === 0) {
-    return (
-      <main className="min-h-screen bg-[#FAFAF8]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center">
-          <h1 className="font-serif text-2xl font-bold text-[#1A1919] mb-4">Panier vide</h1>
-          <p className="text-gray-600 mb-6">Ajoutez des produits avant de passer commande.</p>
-          <Link href="/products" className="inline-block px-6 py-3 rounded-lg bg-primary-900 text-white font-medium hover:bg-primary-800">
-            Voir le catalogue
-          </Link>
-        </div>
-      </main>
-    );
-  }
-
-  if (!vendorId) {
-    return (
-      <main className="min-h-screen bg-[#FAFAF8]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center">
-          <h1 className="font-serif text-2xl font-bold text-[#1A1919] mb-4">Erreur</h1>
-          <p className="text-gray-600">Impossible d&apos;identifier le vendeur.</p>
-        </div>
-      </main>
-    );
-  }
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (!fullName.trim()) { setError('Le nom est requis'); return; }
-    if (!phone.trim()) { setError('Le numéro de téléphone est requis'); return; }
-    if (deliveryRequired && !address.trim()) { setError('L\'adresse de livraison est requise'); return; }
-    if (deliveryRequired && deliveryZones.length > 0 && !deliveryZoneId) { setError('Veuillez sélectionner une zone de livraison'); return; }
-    if (stockIssues.length > 0) { setError('Certains articles ne sont plus disponibles en quantité suffisante. Modifiez votre panier.'); return; }
+    if (!fullName?.trim()) { setError('Le nom est requis'); return; }
+    if (!phone?.trim()) { setError('Le numéro de téléphone est requis'); return; }
+    if (!address?.trim()) { setError('L\'adresse de livraison est requise'); return; }
     if (!paymentMethod) { setError('Aucun moyen de paiement disponible pour ce pays.'); return; }
 
     setLoading(true);
@@ -205,14 +137,14 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           customer_name: fullName.trim(),
           customer_phone: phone.trim(),
-          customer_email: email.trim() || null,
+          customer_email: email?.trim() || null,
           delivery_address: address.trim() || null,
           delivery_city: null,
           items: items.map((item) => ({ product_id: item.product_id, quantity: item.quantity })),
-          customer_whatsapp: whatsapp.trim() || null,
-          delivery_zone_id: deliveryZoneId || null,
+          customer_whatsapp: whatsapp?.trim() || null,
+          delivery_zone_id: null,
           delivery_required: deliveryRequired,
-          customer_notes: notes.trim() || null,
+          customer_notes: notes?.trim() || null,
           country,
           payment_method: paymentMethod,
         }),
@@ -252,7 +184,7 @@ export default function CheckoutPage() {
 
         <h1 className="font-serif text-2xl font-bold text-[#1A1919] mb-2">Passer la commande</h1>
         <p className="text-sm text-gray-500 mb-6">
-          Aucun compte n&apos;est requis. Complétez vos informations pour finaliser votre commande.
+          Aucun compte n'est requis. Complétez vos informations pour finaliser votre commande.
         </p>
 
         {/* Step indicator */}
@@ -281,7 +213,7 @@ export default function CheckoutPage() {
               Problème de stock
             </div>
             {stockIssues.map((issue) => (
-              <p key={issue.product_id}> <issue.name> — demandé: {issue.requested}, disponible: {issue.available} </p>
+              <p key={issue.product_id}>{issue.name} — demandé: {issue.requested}, disponible: {issue.available}</p>
             ))}
           )
         }
@@ -290,7 +222,7 @@ export default function CheckoutPage() {
           <div role="alert" aria-live="assertive" className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">
             {error}
           </div>
-        )
+        }
 
         <form onSubmit={handleSubmit}>
           <div className="space-y-8">
@@ -329,7 +261,7 @@ export default function CheckoutPage() {
             <div className="bg-white rounded-2xl border border-primary-100 p-6 shadow-sm">
               <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-4">Livraison</h2>
               <p className="text-sm text-gray-500 mb-4">
-                Aucun compte n&apos;est requis. Complétez vos informations pour finaliser votre commande.
+                Aucun compte n'est requis. Complétez vos informations pour finaliser votre commande.
               </p>
 
               {/* Payment country and method */}
@@ -339,14 +271,14 @@ export default function CheckoutPage() {
                 <select id="country" name="country" autoComplete="country" value={country} onChange={(e) => setCountry(e.target.value)}
                   className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300">
                   <option value="BJ">Bénin</option>
-                  <option value="CI">Côte d&apos;Ivoire</option>
+                  <option value="CI">Côte d'Ivoire</option>
                   <option value="TG">Togo</option>
                 </select>
                 <div className="mt-4">
                   <p className="block text-sm font-medium text-gray-700 mb-2">Moyen disponible *</p>
                   {paymentMethods.length === 0 ? (
                     <p role="status" aria-live="polite" className="text-sm text-amber-600 bg-amber-50 p-3 rounded-lg">
-                      Aucun moyen n&apos;est configuré pour ce pays.
+                      Aucun moyen n'est configuré pour ce pays.
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -409,7 +341,7 @@ export default function CheckoutPage() {
                   <span className="text-gray-600">Sous-total</span>
                   <span className="font-medium text-[#1A1919]">{formatPrice(subtotal)}</span>
                 </div>
-                {deliveryRequired && deliveryFee > 0 && (
+                {deliveryRequired && (deliveryFee > 0) && (
                   <div className="flex justify-between text-gray-600">
                     <span>Frais de livraison</span>
                     <span>{formatPrice(deliveryFee)}</span>
@@ -417,7 +349,7 @@ export default function CheckoutPage() {
                 )}
                 <div className="flex justify-between text-primary-700">
                   <span className="font-medium">Acompte à payer maintenant</span>
-                  <span className="font-bold">{formatPrice(totalDeposit)}</span>
+                  <span className="font-bold">{formatPrice(deposit + (deliveryRequired ? deliveryFee : 0))}</span>
                 </div>
                 <div className="flex justify-between text-gray-500">
                   <span>Solde à la livraison</span>
@@ -430,7 +362,7 @@ export default function CheckoutPage() {
                 {loading ? (
                   <span role="status" aria-live="polite" className="flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />Redirection vers le paiement…</span>
                 ) : (
-                  `Confirmer — Acompte ${formatPrice(totalDeposit)}`
+                  `Confirmer — Acompte ${formatPrice(deposit + (deliveryRequired ? deliveryFee : 0))}`
                 )}
               </button>
 
