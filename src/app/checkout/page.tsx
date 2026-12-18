@@ -50,11 +50,37 @@ export default function CheckoutPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [stockIssues, setStockIssues] = useState<StockIssue[]>([]);
+  const [deliveryFee, setDeliveryFee] = useState(0);
 
   const subtotal = getSubtotal();
   const deposit = getDeposit();
   const remaining = getRemaining();
   const vendorId = getVendorId();
+
+  // Server-side quote: delivery fee is the server's single source of truth
+  useEffect(() => {
+    if (items.length === 0) {
+      setDeliveryFee(0);
+      return;
+    }
+    const controller = new AbortController();
+    fetch('/api/cart/quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+        delivery_required: deliveryRequired,
+      }),
+      signal: controller.signal,
+    })
+      .then((r) => r.json())
+      .then((result) => {
+        const fee = result?.data?.delivery_fee ?? result?.data?.delivery ?? 0;
+        setDeliveryFee(typeof fee === 'number' ? fee : 0);
+      })
+      .catch(() => setDeliveryFee(0));
+    return () => controller.abort();
+  }, [items, deliveryRequired]);
 
   // Pre-fill form when auth profile loads (async)
   useEffect(() => {
@@ -162,7 +188,7 @@ export default function CheckoutPage() {
         const orderNum = (data as { order_number: string }).order_number;
         const trackingToken = (data as { tracking_token: string }).tracking_token;
         router.replace(
-          `/paiement?order=${encodeURIComponent(orderNum)}&token=${encodeURIComponent(trackingToken)}`
+          `/paiement?order=${encodeURIComponent(orderNum)}&token=${encodeURIComponent(trackingToken)}` +
           `&country=${encodeURIComponent(country)}&payment_method=${encodeURIComponent(paymentMethod)}`
         );
       } else {
@@ -184,7 +210,7 @@ export default function CheckoutPage() {
 
         <h1 className="font-serif text-2xl font-bold text-[#1A1919] mb-2">Passer la commande</h1>
         <p className="text-sm text-gray-500 mb-6">
-          Aucun compte n'est requis. Complétez vos informations pour finaliser votre commande.
+          Aucun compte n&apos;est requis. Complétez vos informations pour finaliser votre commande.
         </p>
 
         {/* Step indicator */}
@@ -215,14 +241,14 @@ export default function CheckoutPage() {
             {stockIssues.map((issue) => (
               <p key={issue.product_id}>{issue.name} — demandé: {issue.requested}, disponible: {issue.available}</p>
             ))}
-          )
-        }
+          </div>
+        )}
 
         {error && (
           <div role="alert" aria-live="assertive" className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">
             {error}
           </div>
-        }
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="space-y-8">
@@ -261,7 +287,7 @@ export default function CheckoutPage() {
             <div className="bg-white rounded-2xl border border-primary-100 p-6 shadow-sm">
               <h2 className="font-serif text-lg font-semibold text-[#1A1919] mb-4">Livraison</h2>
               <p className="text-sm text-gray-500 mb-4">
-                Aucun compte n'est requis. Complétez vos informations pour finaliser votre commande.
+                Aucun compte n&apos;est requis. Complétez vos informations pour finaliser votre commande.
               </p>
 
               {/* Payment country and method */}
@@ -271,14 +297,14 @@ export default function CheckoutPage() {
                 <select id="country" name="country" autoComplete="country" value={country} onChange={(e) => setCountry(e.target.value)}
                   className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300">
                   <option value="BJ">Bénin</option>
-                  <option value="CI">Côte d'Ivoire</option>
+                  <option value="CI">Côte d&apos;Ivoire</option>
                   <option value="TG">Togo</option>
                 </select>
                 <div className="mt-4">
                   <p className="block text-sm font-medium text-gray-700 mb-2">Moyen disponible *</p>
                   {paymentMethods.length === 0 ? (
                     <p role="status" aria-live="polite" className="text-sm text-amber-600 bg-amber-50 p-3 rounded-lg">
-                      Aucun moyen n'est configuré pour ce pays.
+                      Aucun moyen n&apos;est configuré pour ce pays.
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -324,7 +350,6 @@ export default function CheckoutPage() {
               <textarea id="notes" name="order-notes" autoComplete="off" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
                 className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 resize-none"
                 aria-label="Instructions spéciales pour la commande" />
-              />
             </div>
 
             {/* Summary */}
@@ -336,7 +361,7 @@ export default function CheckoutPage() {
                     <span className="text-gray-600">{item.name} × {item.quantity}</span>
                     <span className="font-medium text-[#1A1919]">{formatPrice(item.selling_price * item.quantity)}</span>
                   </div>
-                ))
+                ))}
                 <div className="border-t border-primary-100 pt-3 flex justify-between">
                   <span className="text-gray-600">Sous-total</span>
                   <span className="font-medium text-[#1A1919]">{formatPrice(subtotal)}</span>

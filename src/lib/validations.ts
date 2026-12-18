@@ -110,7 +110,7 @@ export const webhookEventSchema = z.object({
   id: z.string().min(1, 'event id requis'),
   type: z.string().min(1, 'event type requis'),
   data: z.object({
-    object: z.record(z.unknown()),
+    object: z.record(z.string(), z.unknown()),
   }),
   created: z.number().optional(),
   livemode: z.boolean().optional(),
