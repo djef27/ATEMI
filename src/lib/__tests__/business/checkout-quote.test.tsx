@@ -2,16 +2,10 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import CheckoutPage from '@/app/checkout/page';
 
+const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockFetch = jest.fn();
 const PRODUCT_ID = '550e8400-e29b-41d4-a716-446655440002';
-
-const jsonResponse = (data: unknown) => ({
-  ok: true,
-  status: 200,
-  headers: { get: () => 'application/json' },
-  json: async () => data,
-});
 
 const mockCartItems = [{
   product_id: PRODUCT_ID,
@@ -32,23 +26,21 @@ const mockCartItems = [{
 let mockQuoteData: Record<string, unknown>;
 
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }));
 
-jest.mock('@/hooks/use-cart', () => ({
-  useCart: () => ({
-    items: mockCartItems,
-    getSubtotal: () => 4000,
-    getDeposit: () => 2000,
-    getRemaining: () => 2000,
-    getVendorId: () => '550e8400-e29b-41d4-a716-446655440001',
-  }),
+jest.mock('@/stores/cart', () => ({
+  useCart: (selector: any) => selector({ items: mockCartItems }),
 }));
 
-jest.mock('@/contexts/auth-context', () => ({
-  useAuth: () => ({ user: null, profile: null }),
-}));
+const jsonResponse = (data: unknown) => ({
+  ok: true,
+  status: 200,
+  headers: { get: () => 'application/json' },
+  json: async () => data,
+});
 
+// Devis serveur : prix différents du panier local (4000 vs 3500)
 const quotePayload = () => ({
   success: true,
   data: {
@@ -61,7 +53,7 @@ const quotePayload = () => ({
       available_stock: 10,
     }],
     subtotal: 3500,
-    delivery: { required: false, zone_id: null, zone_name: null, city: null, country: 'BJ', fee: 0 },
+    delivery: { required: false, zone_id: null, zone_name: null, city: null, country: null, fee: 0 },
     delivery_fee: 0,
     total: 3500,
     currency: 'XOF',
@@ -77,7 +69,7 @@ const quotePayload = () => ({
   },
 });
 
-describe('BIZ-002 / BIZ-003 — devis autoritatif dans le checkout', () => {
+describe('BIZ-002 / BIZ-003 — devis autoritatif dans le checkout minimaliste', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockQuoteData = {};
@@ -87,32 +79,6 @@ describe('BIZ-002 / BIZ-003 — devis autoritatif dans le checkout', () => {
         const url = String(input);
         if (url === '/api/cart/quote') {
           return Promise.resolve(jsonResponse(quotePayload()));
-        }
-        if (url === '/api/geography/countries') {
-          return Promise.resolve(jsonResponse({
-            success: true,
-            data: [
-              { code: 'BJ', name: 'Bénin', internationalName: 'Benin', callingCode: '229', flag: '🇧🇯', continent: 'Afrique', subregion: "Afrique de l'Ouest" },
-            ],
-          }));
-        }
-        if (url.startsWith('/api/geography/regions?country=')) {
-          return Promise.resolve(jsonResponse({ success: true, data: [] }));
-        }
-        if (url.startsWith('/api/geography/cities?country=')) {
-          return Promise.resolve(jsonResponse({ success: true, data: [] }));
-        }
-        if (url.startsWith('/api/delivery-zones?cities=1&country=')) {
-          return Promise.resolve(jsonResponse({ success: true, data: [] }));
-        }
-        if (url.startsWith('/api/payment/methods')) {
-          return Promise.resolve(jsonResponse({
-            success: true,
-            data: { paymentMethods: [{ id: 'test-provider', displayName: 'Test paiement' }] },
-          }));
-        }
-        if (url === '/api/products/stock') {
-          return Promise.resolve(jsonResponse({ success: true, issues: [] }));
         }
         if (url === '/api/orders') {
           return Promise.resolve(jsonResponse({
@@ -131,50 +97,65 @@ describe('BIZ-002 / BIZ-003 — devis autoritatif dans le checkout', () => {
   });
 
   const fillForm = (container: HTMLElement) => {
-    fireEvent.click(screen.getByLabelText('Retrait'));
     fireEvent.change(screen.getByLabelText('Nom complet *'), { target: { value: 'Jean Dupont' } });
     fireEvent.change(container.querySelector('#phone')!, { target: { value: '01020304' } });
+    fireEvent.change(screen.getByLabelText('Adresse de livraison *'), { target: { value: 'Cotonou, Plateau' } });
   };
 
   it('rafraîchit le résumé avec le devis serveur et affiche l’écart de prix', async () => {
     const { container } = render(<CheckoutPage />);
-    fillForm(container);
+    // Le devis serveur (3 500) diffère du panier local (4 000) : l'écart est signalé.
     expect(await screen.findByText(/Écart de prix/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Payer intégralement 3\s*500 FCFA/ })).toBeInTheDocument();
+    // Le résumé affiche les montants du devis serveur (jamais ceux du panier local).
+    expect(screen.getAllByText(/3\s*500 FCFA/).length).toBeGreaterThan(0);
 
-    fireEvent.submit(container.querySelector('form')!);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.stringContaining('/paiement?order=CMD-TEST')));
-
+    // Le client n'envoie que des identifiants/quantités au devis.
     const quoteRequests = mockFetch.mock.calls.filter(([url]) => url === '/api/cart/quote');
     expect(quoteRequests.length).toBeGreaterThan(0);
     const quoteRequest = quoteRequests[quoteRequests.length - 1];
     expect(JSON.parse((quoteRequest[1] as RequestInit).body as string)).toEqual({
       items: [{ product_id: PRODUCT_ID, quantity: 1 }],
       delivery_required: false,
-      delivery_zone_id: null,
-      country: 'BJ',
-      city: null,
     });
+
+    fillForm(container);
+    fireEvent.submit(container.querySelector('form')!);
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/api/orders', expect.objectContaining({ method: 'POST' })));
     const orderRequest = mockFetch.mock.calls.find(([url]) => url === '/api/orders');
+    // La commande est appelée avec une clé d'idempotence (double-soumission protégée).
+    expect((orderRequest![1] as RequestInit).headers).toMatchObject({
+      'Idempotency-Key': expect.stringMatching(/^order-.+$/),
+    });
     const orderBody = JSON.parse(orderRequest![1].body);
+    expect(orderBody).toMatchObject({
+      customer_name: 'Jean Dupont',
+      customer_phone: '01020304',
+      customer_email: null,
+      delivery_address: 'Cotonou, Plateau',
+      items: [{ product_id: PRODUCT_ID, quantity: 1 }],
+    });
     expect(orderBody).not.toHaveProperty('amount');
     expect(orderBody).not.toHaveProperty('total');
-    expect(orderBody.items).toEqual([{ product_id: PRODUCT_ID, quantity: 1 }]);
+    expect(mockPush).toHaveBeenCalledWith('/confirmation');
   }, 15000);
 
   it('avertit explicitement quand le stock a changé depuis le panier', async () => {
     mockQuoteData = {
       stock_changed: true,
-      stock_issues: [{ product_id: PRODUCT_ID, name: 'Produit test', requested: 1, available: 0 }],
+      stock_issues: [{ product_id: PRODUCT_ID, name: 'Produit test', requested: 1, available: 0, reason: 'rupture' }],
       warnings: ['Produit test : 1 demandé(s), 0 en stock.'],
     };
     const { container } = render(<CheckoutPage />);
-    fillForm(container);
     expect(await screen.findByText(/Les stocks ont changé/)).toBeInTheDocument();
     expect(screen.getByText(/0 en stock/)).toBeInTheDocument();
 
+    fillForm(container);
     fireEvent.submit(container.querySelector('form')!);
-    await waitFor(() => expect(screen.getAllByText(/Les stocks ont changé/).length).toBeGreaterThan(0));
-    expect(mockFetch).not.toHaveBeenCalledWith('/api/orders', expect.anything());
+
+    // Aucune commande ne doit être créée pendant une rupture de stock.
+    expect(mockFetch.mock.calls.some(([url]) => url === '/api/orders')).toBe(false);
+    // Le message explicite est affiché.
+    expect(await screen.findByText(/Modifiez votre panier/)).toBeInTheDocument();
   }, 15000);
 });

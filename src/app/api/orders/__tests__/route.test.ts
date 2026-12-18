@@ -245,79 +245,18 @@ describe('POST /api/orders', () => {
     expect(createAdminSupabaseClient).not.toHaveBeenCalled();
   });
 
-  it('rejects a delivery zone that does not match the selected country and city', async () => {
-    const zoneQuery = {
-      select: jest.fn(),
-      eq: jest.fn(),
-      then: (resolve: (result: unknown) => unknown) =>
-        Promise.resolve({
-          data: [{ id: zoneId, city: 'Cotonou', zone_name: 'Akpakpa', delivery_fee: 2000 }],
-          error: null,
-        }).then(resolve),
-    };
-    zoneQuery.select.mockReturnValue(zoneQuery);
-    zoneQuery.eq.mockReturnValue(zoneQuery);
-    (createAdminSupabaseClient as jest.Mock).mockReturnValue({
-      from: jest.fn(() => zoneQuery),
-      rpc: jest.fn(),
-    });
-
-    const response = await POST(createRequest({
-      ...validPayload,
-      delivery_required: true,
-      delivery_address: 'Rue de la Paix',
-      delivery_city: 'Lomé',
-      delivery_zone_id: zoneId,
-      country: 'TG',
-    }));
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      success: false,
-      error: 'Aucune zone de livraison disponible pour cette ville. Modifiez la ville ou choisissez le retrait.',
-    });
-    expect(zoneQuery.eq).toHaveBeenCalledWith('country', 'TG');
-    expect(createServerSupabaseClient).not.toHaveBeenCalled();
-  });
-
-  it('passes the only matching active delivery zone to create_order when the client omits its id', async () => {
-    const onlyZone = { id: zoneId, city: 'Cotonou', zone_name: 'Centre-Ville', delivery_fee: 1000 };
-    const zoneQuery = {
-      select: jest.fn(),
-      eq: jest.fn(),
-      then: (resolve: (result: unknown) => unknown) =>
-        Promise.resolve({ data: [onlyZone], error: null }).then(resolve),
-    };
-    zoneQuery.select.mockReturnValue(zoneQuery);
-    zoneQuery.eq.mockReturnValue(zoneQuery);
-    const rpc = jest.fn().mockResolvedValue({
-      data: {
-        success: true,
-        order_id: orderId,
-        order_number: 'CMD-20261105-123456-ABCDEF',
-        tracking_token: trackingToken,
-      },
-      error: null,
-    });
-    (createAdminSupabaseClient as jest.Mock).mockReturnValue({
-      from: jest.fn(() => zoneQuery),
-      rpc,
-    });
-    (createServerSupabaseClient as jest.Mock).mockResolvedValue({
-      auth: { getUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }) },
-    });
-
+  it('does not resolve the delivery zone server-side (the checkout sends a single free-text address)', async () => {
+    const rpc = mockSuccessfulOrderCreation();
     const response = await POST(createRequest({
       ...validPayload,
       delivery_required: true,
       delivery_address: 'Rue de la Paix',
       delivery_city: 'Cotonou',
-      country: 'BJ',
     }));
 
     expect(response.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith('create_order_with_integer_xof_amounts', expect.objectContaining({
-      p_delivery_zone_id: zoneId,
+      p_delivery_zone_id: null,
       p_delivery_city: 'Cotonou',
     }));
   });

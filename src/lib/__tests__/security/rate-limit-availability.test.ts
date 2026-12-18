@@ -47,6 +47,7 @@ const env = process.env as Record<string, string | undefined>;
 
 const originalEnv = {
   NODE_ENV: env.NODE_ENV,
+  NEXT_PUBLIC_ATEMI_SUPABASE_ENV: env.NEXT_PUBLIC_ATEMI_SUPABASE_ENV,
   UPSTASH_REDIS_REST_URL: env.UPSTASH_REDIS_REST_URL,
   UPSTASH_REDIS_REST_TOKEN: env.UPSTASH_REDIS_REST_TOKEN,
 };
@@ -68,12 +69,16 @@ function httpError(status: number): Response {
 beforeEach(() => {
   cleanupMemoryStore();
   env.NODE_ENV = 'production';
+  // isProductionRuntime() requires both signals; set the Supabase env too.
+  env.NEXT_PUBLIC_ATEMI_SUPABASE_ENV = 'production';
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
 });
 
 afterAll(() => {
   env.NODE_ENV = originalEnv.NODE_ENV;
+  if (originalEnv.NEXT_PUBLIC_ATEMI_SUPABASE_ENV === undefined) delete process.env.NEXT_PUBLIC_ATEMI_SUPABASE_ENV;
+  else process.env.NEXT_PUBLIC_ATEMI_SUPABASE_ENV = originalEnv.NEXT_PUBLIC_ATEMI_SUPABASE_ENV;
   if (originalEnv.UPSTASH_REDIS_REST_URL === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
   else process.env.UPSTASH_REDIS_REST_URL = originalEnv.UPSTASH_REDIS_REST_URL;
   if (originalEnv.UPSTASH_REDIS_REST_TOKEN === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -236,7 +241,7 @@ describe('Route + checkout wiring (source assertions)', () => {
   });
 
   it('checkout reuses a payload-stable idempotency token (no per-click regeneration)', () => {
-    const page = read('src/app/checkout/page.tsx');
+    const page = read('src/components/checkout/CheckoutMinimal.tsx');
     // The token must come from a ref, not be minted inside handleSubmit.
     expect(page).toMatch(/idempotencyTokenRef\.current/);
     expect(page).toMatch(/idempotencyTokenRef\s*=\s*useRef/);
@@ -246,7 +251,7 @@ describe('Route + checkout wiring (source assertions)', () => {
   });
 
   it('checkout disables the submit button while a request is in flight', () => {
-    const page = read('src/app/checkout/page.tsx');
-    expect(page).toMatch(/disabled=\{loading/);
+    const page = read('src/components/checkout/CheckoutMinimal.tsx');
+    expect(page).toMatch(/disabled=\{submitting/);
   });
 });

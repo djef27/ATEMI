@@ -6,7 +6,7 @@ import { sendEmail, orderConfirmationEmail } from '@/lib/email';
 import { z } from 'zod';
 import { checkoutCustomerFieldsSchema } from '@/lib/validations';
 import { getPaymentConfig } from '@/lib/payment/config';
-import { normalizeCity } from '@/lib/delivery-zones';
+
 import { isGeographicCountry } from '@/lib/geography-data';
 import {
   getPaymentPhoneCountryCode,
@@ -160,67 +160,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. Validate delivery fields based on delivery_required
+    // 3. Validate delivery address when delivery is required.
+    // The ultra-minimalist checkout sends a single free-text address field
+    // (no city / region / zone selection). delivery_zone_id stays null and
+    // the server-side RPC derives any required delivery metadata.
     if (data.delivery_required) {
       if (!data.delivery_address || data.delivery_address.trim() === '') {
         return NextResponse.json(
           { success: false, error: 'Adresse de livraison requise', field: 'delivery_address' },
-          { status: 400 }
-        );
-      }
-      if (!data.delivery_city || data.delivery_city.trim() === '') {
-        return NextResponse.json(
-          { success: false, error: 'Ville de livraison requise', field: 'delivery_city' },
-          { status: 400 }
-        );
-      }
-
-      const normalizedCity = data.delivery_city.trim();
-      const country = data.country;
-      const supabase = createAdminSupabaseClient();
-      const { data: availableZones, error: zoneError } = await supabase
-        .from('delivery_zones')
-        .select('id, city, zone_name, delivery_fee')
-        .eq('country', country)
-        .eq('is_active', true)
-        .eq('is_available', true);
-
-      if (zoneError) {
-        console.error('[ORDER_DELIVERY_ZONES_ERROR]', zoneError.message, zoneError.code);
-        return NextResponse.json(
-          { success: false, error: 'Impossible de vérifier la zone de livraison' },
-          { status: 503 }
-        );
-      }
-
-      // The country has a small, bounded set of zones. Normalize their city
-      // names in JavaScript so checkout validation matches the public zone API
-      // even if the generated city_normalized column is stale or unavailable.
-      const zoneRows = (availableZones || []).filter(
-        (zone) => normalizeCity(zone.city) === normalizeCity(normalizedCity)
-      );
-
-      if (zoneRows.length === 0) {
-        return NextResponse.json(
-          { success: false, error: 'Aucune zone de livraison disponible pour cette ville. Modifiez la ville ou choisissez le retrait.' },
-          { status: 400 }
-        );
-      }
-
-      if (data.delivery_zone_id && !zoneRows.some((zone) => zone.id === data.delivery_zone_id)) {
-        return NextResponse.json(
-          { success: false, error: 'Zone de livraison invalide pour cette ville' },
-          { status: 400 }
-        );
-      }
-
-      if (!deliveryZoneId && zoneRows.length === 1) {
-        deliveryZoneId = zoneRows[0].id;
-      }
-
-      if (!deliveryZoneId) {
-        return NextResponse.json(
-          { success: false, error: 'Veuillez sélectionner une zone de livraison' },
           { status: 400 }
         );
       }

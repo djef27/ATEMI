@@ -1,3 +1,5 @@
+import { isProductionRuntime } from './env-runtime';
+
 /**
  * Rate limiter — Upstash Redis for production, in-memory fallback for dev.
  *
@@ -100,7 +102,6 @@ async function upstashCheck(
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
 
-  const isProduction = process.env.NODE_ENV === 'production';
   const isFinancialEndpoint = FINANCIAL_RATE_LIMIT_PREFIXES.some(prefix => config.keyPrefix.startsWith(prefix));
 
   // In production, financial endpoints MUST use Redis (fail-closed).
@@ -108,7 +109,7 @@ async function upstashCheck(
   // caller quota breach: report `unavailable` (HTTP 503 upstream) instead of
   // `limited` (HTTP 429) so the user is not falsely told they sent "too many
   // requests". The endpoint stays blocked either way — no free lane.
-  if (isProduction && isFinancialEndpoint && (!url || !token)) {
+  if (isProductionRuntime() && isFinancialEndpoint && (!url || !token)) {
     return {
       allowed: false,
       remaining: 0,
@@ -129,7 +130,7 @@ async function upstashCheck(
   try {
     response = await fetchUpstash(`${url}/incr/${key}`, token);
   } catch {
-    if (isProduction && isFinancialEndpoint) {
+    if (isProductionRuntime() && isFinancialEndpoint) {
       // Redis unreachable/timeout: dependency outage, not a quota breach.
       return { allowed: false, remaining: 0, retryAfterMs: 60_000, reason: 'unavailable' };
     }
@@ -139,7 +140,7 @@ async function upstashCheck(
   if (!response.ok) {
     // Financial endpoints must not fall back to per-instance limits in production.
     // A 4xx/5xx from Upstash (bad token, quota, outage) is a dependency failure.
-    if (isProduction && isFinancialEndpoint) {
+    if (isProductionRuntime() && isFinancialEndpoint) {
       return { allowed: false, remaining: 0, retryAfterMs: 60_000, reason: 'unavailable' };
     }
     return memoryCheck(key, config);

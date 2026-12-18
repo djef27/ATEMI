@@ -313,7 +313,90 @@
   }
 }
 
+/* @layer utilities */
+
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============ Phase 2 motion (CSS-first, progressive enhancement) ============ */
+/* Content is always visible without these animations: every effect below is
+   gated behind @supports or an explicit class added on mount, animates only
+   transform/opacity, and is neutralised by the reduced-motion block above. */
+
+@keyframes atemi-hero-breath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.003); }
+}
+.animate-atemi-hero-breath {
+  animation: atemi-hero-breath 12s ease-in-out infinite;
+}
+
+/* Scroll-driven reveals/parallax: Chromium-class browsers only. Unsupported
+   browsers keep the IntersectionObserver reveals (ScrollReveal) untouched. */
+@supports (animation-timeline: view()) {
+  .atemi-scroll-reveal {
+    animation: atemi-card-in 600ms var(--atemi-ease-out) both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+  .atemi-hero-parallax {
+    animation: atemi-hero-drift 1ms linear both;
+    animation-timeline: scroll(root block);
+  }
+  @keyframes atemi-hero-drift {
+    from { transform: translateY(0); }
+    to { transform: translateY(14px); }
+  }
+}
+
+/* Page + shared-element transitions (driven by view-transition-router.tsx,
+   feature-detected; without the API this CSS is inert). */
+::view-transition-old(root), ::view-transition-new(root) {
+  animation-duration: var(--atemi-motion-page);
+  animation-timing-function: ease-out;
+}
+::view-transition-group(*.atemi-shared-image) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--atemi-ease-out);
+}
+
+/* ============ Premium cosmetics refonte — shared components ============ */
+@layer components {
+  .cosmetic-kicker {
+    @apply mb-4 inline-flex items-center gap-3 text-[10px] font-semibold tracking-[0.28em] text-atemi-terracotta-text;
+  }
+  .cosmetic-kicker::before {
+    content: "";
+    @apply h-px w-8 bg-atemi-terracotta;
+  }
+  .cosmetic-panel {
+    @apply rounded-[1.5rem] border border-atemi-sand bg-white p-6 shadow-atemi-card;
+  }
+  .cosmetic-section {
+    @apply mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-24;
+  }
+  .cosmetic-heading {
+    @apply font-atemiSerif text-3xl font-medium leading-tight tracking-tight text-atemi-charcoal sm:text-4xl lg:text-5xl;
+  }
+}
+
+@layer base {
+  body {
+    font-family: var(--font-atemi-body, Inter), system-ui, sans-serif;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline-color: var(--atemi-terracotta-text);
+  }
+}
   *,
   *::before,
   *::after {
@@ -322,7 +405,6 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
 
 /* ============ Phase 2 motion (CSS-first, progressive enhancement) ============ */
 /* Content is always visible without these animations: every effect below is
