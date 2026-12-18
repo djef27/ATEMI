@@ -1,22 +1,18 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
+    // Phase 4 §4.3: default Next.js optimizer (no custom loader — with a
+    // custom loader the /_next/image endpoint 404s in this Next version,
+    // and the previous loader's `?width=` was ignored by Supabase's object
+    // endpoint, serving 340 KB originals at ~380 px). remotePatterns is the
+    // allowlist: only Supabase Storage public objects are optimizable;
+    // every other remote host is rejected by the optimizer.
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',
         hostname: '*.supabase.co',
         pathname: '/storage/v1/object/public/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'images.pexels.com',
-        pathname: '/**',
       },
     ],
   },
@@ -29,11 +25,12 @@ const nextConfig = {
           key: 'Content-Security-Policy',
           value: [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' blob: https://cdn.kkiapay.me" + (process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : ''),
+            "object-src 'none'",
+            "script-src 'self' 'unsafe-inline' blob: https://cdn.kkiapay.me" + (process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : '') + (process.env.VERCEL_ENV === 'preview' ? ' https://vercel.live' : ''),
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com https://images.pexels.com",
+            "img-src 'self' data: blob: https://*.supabase.co",
             "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com",
-            "connect-src 'self' https://*.supabase.co https://*.kkiapay.me https://images.unsplash.com https://images.pexels.com",
+            "connect-src 'self' https://*.supabase.co https://*.kkiapay.me",
             "frame-src 'self' https://widget-v3.kkiapay.me https://*.kkiapay.me",
             "frame-ancestors 'none'",
             "base-uri 'self'",
@@ -42,7 +39,15 @@ const nextConfig = {
         },
         {
           key: 'Strict-Transport-Security',
-          value: 'max-age=31536000; includeSubDomains',
+          value: 'max-age=31536000; includeSubDomains; preload',
+        },
+        {
+          key: 'Cross-Origin-Opener-Policy',
+          value: 'same-origin',
+        },
+        {
+          key: 'Cross-Origin-Resource-Policy',
+          value: 'same-origin',
         },
         {
           key: 'X-Content-Type-Options',

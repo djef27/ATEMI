@@ -1,6 +1,6 @@
 # E-commerce boutique Bénin
 
-Plateforme e-commerce multi-vendeurs pour le Bénin. Next.js 14 + Supabase + TypeScript + Tailwind CSS.
+Plateforme e-commerce multi-vendeurs pour le Bénin. Next.js 15 + Supabase + TypeScript + Tailwind CSS.
 
 ## Installation
 
@@ -36,14 +36,10 @@ cp .env.example .env.local
 | `WHATSAPP_API_URL` | URL API WhatsApp (ex: graph.facebook.com) | Serveur |
 | `WHATSAPP_APP_SECRET` | App secret Meta (validation webhook) | Serveur |
 | `WHATSAPP_VERIFY_TOKEN` | Token de vérification webhook WhatsApp | Serveur |
-| `PAYMENT_PROVIDER` | Provider paiement (défaut: mock) | Serveur |
+| `PAYMENT_PROVIDER` | `mock` en développement, sinon `kkiapay` ou `fedapay` | Serveur |
 | `PAYMENT_API_KEY` | Clé API paiement | Serveur |
 | `PAYMENT_API_SECRET` | Secret API paiement | Serveur |
 | `PAYMENT_WEBHOOK_SECRET` | Secret webhook paiement | Serveur |
-| `CINETPAY_API_KEY` | Clé API CinetPay | Serveur |
-| `CINETPAY_SITE_ID` | Identifiant du site CinetPay | Serveur |
-| `CINETPAY_SECRET_KEY` | Clé secrète CinetPay | Serveur |
-| `CINETPAY_ENABLED_METHODS_BJ/CI/TG` | Méthodes activées dans le compte marchand, séparées par des virgules | Serveur |
 | `KKIAPAY_PUBLIC_KEY` | Clé publique KKiaPay transmise au widget web (non secrète) | Serveur |
 | `KKIAPAY_PRIVATE_KEY` | Clé privée KKiaPay (vérification serveur) | Serveur |
 | `KKIAPAY_SECRET_KEY` | Clé secrète KKiaPay (vérification serveur) | Serveur |
@@ -65,6 +61,16 @@ npm run dev
 ```
 
 http://localhost:3000
+
+Un seul serveur de développement doit utiliser le port 3000 : le script `dev` refuse d'en démarrer un second (deux instances `next dev` se partagent `.next` et corrompent le cache webpack). Si le cache a déjà été corrompu (erreur `Cannot find module './vendor-chunks/...'`), repartir avec :
+
+```bash
+npm run dev:clean
+```
+
+`npm run dev:turbo` démarre le serveur avec Turbopack, nettement plus rapide sur les grosses compilations.
+
+Les images de produits proviennent de Supabase Storage et sont servies via `src/lib/image-loader.ts`. Les ressources locales (icônes, motifs et espaces réservés) restent dans `public/`; aucune image Unsplash ou Pexels n'est requise.
 
 ## Tests
 
@@ -97,11 +103,11 @@ Renseigner `WHATSAPP_API_TOKEN` et `WHATSAPP_PROVIDER` dans `.env.local` pour ac
 
 ## Configuration paiement
 
-Pour KKiaPay, renseigner `PAYMENT_PROVIDER=kkiapay`, les trois clés `KKIAPAY_*` et `KKIAPAY_SANDBOX=true` pour le Sandbox. Le widget est chargé après création de la commande, puis chaque transaction est vérifiée côté serveur avec le SDK officiel avant confirmation. Pour CinetPay, renseigner `PAYMENT_PROVIDER=cinetpay`, `CINETPAY_API_KEY`, `CINETPAY_SITE_ID` et `CINETPAY_SECRET_KEY` ; le webhook `/api/payment/webhook` vérifie chaque transaction avec l'API CinetPay. Les moyens disponibles par pays sont exposés par `GET /api/payment/methods`. FedaPay reste disponible via `PAYMENT_PROVIDER=fedapay`.
+Pour KKiaPay, renseigner `PAYMENT_PROVIDER=kkiapay` et les trois clés `KKIAPAY_*`. Configurer `KKIAPAY_SANDBOX=true` avec les clés Sandbox ou `false` avec les clés Live ; dans un déploiement Vercel Preview, le mode Sandbox est utilisé par défaut si cette variable est absente. Le widget est chargé après création de la commande, puis chaque transaction est vérifiée côté serveur avec le SDK officiel avant confirmation. Pour FedaPay, renseigner `PAYMENT_PROVIDER=fedapay`, `PAYMENT_API_SECRET` et `PAYMENT_WEBHOOK_SECRET` ; les webhooks signés sont vérifiés avant confirmation. Seuls KKiaPay et FedaPay sont proposés en production. Les moyens disponibles par pays sont exposés par `GET /api/payment/methods`.
 
 ## Architecture
 
-- **Frontend** : Next.js 14 (App Router), React 18, Tailwind CSS
+- **Frontend** : Next.js 15 (App Router), React 18, Tailwind CSS
 - **Backend** : Supabase (PostgreSQL, Auth, RLS (Row Level Security))
 - **State** : Zustand (panier persisté en localStorage)
 - **Types** : TypeScript strict
@@ -113,22 +119,19 @@ Pour KKiaPay, renseigner `PAYMENT_PROVIDER=kkiapay`, les trois clés `KKIAPAY_*`
 | `/` | Accueil | Public |
 | `/products` | Catalogue | Public |
 | `/products/[slug]` | Détail produit | Public |
+| `/a-propos`, `/comment-ca-marche`, `/devenir-vendeur`, `/contact` | Informations et contact | Public |
+| `/cgv`, `/politique-de-confidentialite` | Documents légaux | Public |
 | `/cart` | Panier | Public |
-| `/checkout` | Passage de commande | Connecté |
-| `/paiement` | Paiement | Connecté |
-| `/confirmation` | Confirmation commande | Connecté |
-| `/suivi` | Suivi commande | Public |
-| `/recu` | Reçu | Connecté |
-| `/mes-commandes` | Commandes client | Connecté |
-| `/mon-compte` | Compte client | Connecté |
+| `/checkout`, `/paiement`, `/confirmation`, `/recu`, `/suivi` | Passage de commande, paiement et suivi | Le checkout ne requiert pas de compte; les données de commande sont contrôlées par les mécanismes du parcours |
+| `/mes-commandes`, `/mes-commandes/[id]`, `/mon-compte` | Commandes et compte client | Client connecté |
 | `/login` | Connexion | Public |
 | `/register` | Inscription | Public |
+| `/forgot-password`, `/reset-password` | Récupération du compte | Public avec jeton de réinitialisation |
 | `/admin` | Dashboard admin | Admin |
-| `/admin/commandes` | Commandes admin | Admin |
-| `/admin/paiements` | Paiements admin | Admin |
-| `/admin/vendeurs` | Gestion vendeurs | Admin |
-| `/admin/produits` | Gestion produits | Admin |
-| `/admin/categories` | Gestion catégories | Admin |
+| `/admin/commandes`, `/admin/paiements`, `/admin/vendeurs`, `/admin/produits`, `/admin/categories`, `/admin/livraison` | Gestion et opérations | Admin |
+| `/admin/content/*` | Outils de contenu | Admin |
 | `/vendor` | Dashboard vendeur | Vendeur |
-| `/vendor/commandes` | Commandes vendeur | Vendeur |
-| `/vendor/produits` | Produits vendeur | Vendeur |
+| `/vendor/commandes`, `/vendor/produits` | Gestion vendeur | Vendeur actif |
+| `/design-system`, `/mobile-preview` | Outils de démonstration | Voir les restrictions d'environnement propres à chaque page |
+
+La cartographie détaillée des 39 pages et 44 API, ainsi que les limites de vérification des accès, figure dans [`docs/audit/ADDENDUM-2026-12-03.md`](./docs/audit/ADDENDUM-2026-12-03.md).

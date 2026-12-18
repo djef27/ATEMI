@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" role="img" aria-label="NURAKA">
+  <rect width="240" height="64" fill="#2B1F1B"/>
+  <rect width="48" height="48" x="8" y="8" rx="12" fill="#F8F4ED"/>
+  <path d="M17 47V17h4l13 19 13-19h4v30h-4V25.4L34.8 41h-3.6L21 25.4V47h-4Z" transform="scale(.727) translate(3.5 3.5)" fill="#2B1F1B"/>
+  <text x="78" y="41" font-family="Cormorant Garamond, Fraunces, Georgia, serif" font-size="31" font-weight="600" letter-spacing="1.5" fill="#F8F4ED">NURAKA</text>
+</svg>

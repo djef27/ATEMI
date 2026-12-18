@@ -57,7 +57,7 @@ l'authentification du rôle PostgreSQL temporaire; utiliser le dernier relevé
 réussi indiqué dans `PROGRESS.md`.
 
 Valide le parcours **commande → paiement → notifications WhatsApp → dispatch (cron)**
-en mode mock, sans paiement réel. Pour KKiaPay/CinetPay/FedaPay en Sandbox, voir
+en mode mock, sans paiement réel. Pour KKiaPay/FedaPay en Sandbox, voir
 `E2E_SANDBOX_TEST_PROCEDURE.md`.
 
 > Temps estimé : ~15 min. Aucun paiement réel n'est déclenché en mode `mock`.
@@ -80,6 +80,7 @@ Dans le **SQL Editor**, coller et exécuter **dans l'ordre** le contenu de :
 5. `supabase/migrations/20261002190000_unique_provider_payment_reference.sql` — empêche de réutiliser une transaction fournisseur sur plusieurs paiements
 6. `supabase/migrations/20261009190000_restrict_order_rpc_execution.sql` — limite le RPC de commande au service role; appliquer seulement après validation du checkout hors production et autorisation du changement de privilèges distant
 7. `supabase/migrations/20261011120000_restrict_order_email_recovery.sql` — retire l'accès `PUBLIC`, `anon` et `authenticated` à `get_order_by_email` et conserve `service_role` uniquement. Le suivi email+n° passe par `POST /api/order/recovery`. Migration **NON appliquée** : lecture seule du 2026-10-13 confirme que les deux rôles clients peuvent encore exécuter ce RPC en production. Ne pas appliquer avant autorisation explicite, vérification de sauvegarde et validation du parcours déployé.
+8. `supabase/migrations/20261119120000_round_deposits_to_xof_units.sql` — ajoute le RPC serveur sécurisé qui arrondit les acomptes à l'unité XOF et rejette les totaux fractionnaires.
 
 Sans (1)+(2) : le dispatch échoue (`claim_pending_whatsapp_notifications` introuvable).
 Sans (4) : l'autocomplétion des villes du checkout reste vide.
@@ -223,7 +224,7 @@ Deux dispatch simultanés ne doivent jamais envoyer deux fois la même notificat
    `KKIAPAY_SANDBOX=true`). L'authentification des clés a été vérifiée en live
    (`verify` sur id inexistant → « Transaction Not Found ») ; le débit sandbox réel
    se teste avec un numéro sandbox KKiaPay (voir `E2E_SANDBOX_TEST_PROCEDURE.md`).
-2. Pour CinetPay/FedaPay, déployer l'app sur une URL HTTPS et configurer
+2. Pour FedaPay, déployer l'app sur une URL HTTPS et configurer
    `NEXT_PUBLIC_APP_URL` avant les tests avec notifications.
 3. Suivre `E2E_SANDBOX_TEST_PROCEDURE.md` (nominal, rejouabilité, refus,
    vérification du montant et de la devise).
@@ -244,3 +245,40 @@ Deux dispatch simultanés ne doivent jamais envoyer deux fois la même notificat
 - [ ] La commande apparaît côté admin (`/admin/commandes`) et vendeur (`/vendor/commandes`)
 - [ ] Les notifications whatsapp passent `pending → sent` (message reçu)
 - [ ] `/api/notifications/dispatch` : 401 sans Bearer, 200 avec
+
+---
+
+## Correction du 2026-10-18 — mesures directes, ce document faisait autorité à tort
+
+Les relevés du **2026-10-13** consignés plus haut affirmaient que `anon` et
+`authenticated` pouvaient **toujours** exécuter `get_order_by_email`. Un sondage
+direct des catalogues **distants** (Management API, lecture seule, requête
+`has_function_privilege`) le **2026-10-18** donne le résultat inverse :
+
+| Rôle | `EXECUTE` sur `public.get_order_by_email(text,text)` |
+|---|---|
+| `anon` | **false** |
+| `authenticated` | **false** |
+| `service_role` | **true** |
+
+→ **le REVOKE de `20261011120000` est bien en vigueur en production** (appliqué
+hors registre, comme l'affirmait `docs/PRODUCTION_READINESS.md`). Les entrées du
+2026-10-13 de ce fichier sont **considérées obsolètes** sur ce point. La
+récupération par e-mail passe uniquement par `POST /api/order/recovery`
+(rate-limitée, validée), et le RPC direct depuis le navigateur est impossible.
+
+Mesures complémentaires du même jour, toujours sur les catalogues distants :
+
+- **25** fonctions `SECURITY DEFINER` dans `public`, dont **0 sans
+  `SET search_path`** → l'affirmation d'un dump « 16 fonctions sans
+  `SET search_path` » n'est **pas confirmée** par les catalogues.
+- `get_order_receipt(text,uuid)` et `get_order_tracking(text,uuid)` restent
+  **`anon=true`** (attendu : le suivi public repose sur l'entropie du
+  `tracking_token`) — mais elles propageaient `sqlerrm` à l'appelant, corrigé par
+  `20261018140000_generic_order_rpc_error_messages.sql` (non appliquée à distance).
+
+Test local complet du 2026-10-18 : restauration de la sauvegarde gratuite sur une
+instance PostgreSQL jetable, puis application des **5** migrations en attente
+(**5/5 OK**), preuve fonctionnelle du correctif retrait, puis arrêt et suppression
+de l'instance. Typecheck, lint et `npm test` (28 suites / 400 tests) au vert.
+Voir `docs/PRODUCTION_READINESS.md` §11.

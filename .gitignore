@@ -29,6 +29,8 @@ yarn-error.log*
 
 # vercel
 .vercel
+.vercel.bak/
+.omo/
 
 # typescript
 *.tsbuildinfo
@@ -59,3 +61,20 @@ cloudflared.exe
 
 .vercel
 .env*
+# production DB dumps (sensitive data, never committed)
+/backups/
+
+# ---- local tooling & agent artifacts (never project code) ----
+# Browser automation captures (logs/screenshots regenerated on demand)
+/.playwright-mcp/
+# Installed agent skills (third-party, reproducible via their installer)
+/.agents/
+/.hallmark/
+/.hermes/
+# Machine-local editor/MCP state (hardcoded 127.0.0.1 sandbox endpoint)
+/.vscode/
+# One-off machine-specific launchers and scratch checks
+/install-windows.ps1
+/start-dev.bat
+/start-dev-safe.cmd
+/test-atemi-guard.js
