@@ -56,7 +56,7 @@ describe('Vendor Product CRUD', () => {
     it('productUpdateSchema validates category_id as UUID', async () => {
       const { productUpdateSchema } = await import('@/lib/validations');
 
-      const valid = productUpdateSchema.safeParse({ category_id: '00000000-0000-0000-0000-000000000001' });
+      const valid = productUpdateSchema.safeParse({ category_id: '22222222-2222-4222-8222-222222222222' });
       expect(valid.success).toBe(true);
 
       const invalid = productUpdateSchema.safeParse({ category_id: 'not-a-uuid' });

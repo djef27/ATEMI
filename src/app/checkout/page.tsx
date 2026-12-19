@@ -51,16 +51,33 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [stockIssues, setStockIssues] = useState<StockIssue[]>([]);
   const [deliveryFee, setDeliveryFee] = useState(0);
+  const [deliveryResolved, setDeliveryResolved] = useState(true);
+  const [deliveryMessage, setDeliveryMessage] = useState<string | null>(null);
+
+  // Debounce de l'adresse libre : un seul appel quote par pause de saisie
+  const [debouncedAddress, setDebouncedAddress] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedAddress(address), 400);
+    return () => clearTimeout(timer);
+  }, [address]);
 
   const subtotal = getSubtotal();
   const deposit = getDeposit();
   const remaining = getRemaining();
   const vendorId = getVendorId();
 
-  // Server-side quote: delivery fee is the server's single source of truth
+  // Server-side quote: prices + delivery fee are the server's single source of truth
   useEffect(() => {
     if (items.length === 0) {
       setDeliveryFee(0);
+      setDeliveryResolved(true);
+      setDeliveryMessage(null);
+      return;
+    }
+    if (deliveryRequired && !debouncedAddress.trim()) {
+      setDeliveryFee(0);
+      setDeliveryResolved(false);
+      setDeliveryMessage('Indiquez votre adresse (avec votre ville) pour calculer la livraison.');
       return;
     }
     const controller = new AbortController();
@@ -70,17 +87,27 @@ export default function CheckoutPage() {
       body: JSON.stringify({
         items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
         delivery_required: deliveryRequired,
+        address: debouncedAddress,
+        country,
       }),
       signal: controller.signal,
     })
       .then((r) => r.json())
       .then((result) => {
-        const fee = result?.data?.delivery_fee ?? result?.data?.delivery ?? 0;
-        setDeliveryFee(typeof fee === 'number' ? fee : 0);
+        if (!result?.success || !result?.data) return;
+        const quote = result.data;
+        setDeliveryFee(typeof quote.delivery_fee === 'number' ? quote.delivery_fee : 0);
+        setDeliveryResolved(quote.delivery_resolved !== false);
+        setDeliveryMessage(quote.delivery_message || null);
       })
-      .catch(() => setDeliveryFee(0));
+      .catch((fetchError: unknown) => {
+        if ((fetchError as { name?: string }).name === 'AbortError') return;
+        setDeliveryFee(0);
+        setDeliveryResolved(false);
+        setDeliveryMessage('Impossible de calculer les frais de livraison. Réessayez.');
+      });
     return () => controller.abort();
-  }, [items, deliveryRequired]);
+  }, [items, deliveryRequired, debouncedAddress, country]);
 
   // Pre-fill form when auth profile loads (async)
   useEffect(() => {
@@ -328,6 +355,11 @@ export default function CheckoutPage() {
                 <textarea id="address" name="street-address" autoComplete="street-address" required rows={4} value={address} onChange={(e) => setAddress(e.target.value)}
                   className="w-full px-4 py-3 rounded-lg border border-primary-200 text-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 resize-none"
                   placeholder="Rue, quartier, point de repère (ex: en face de la pharmacie du quartier)" />
+                {deliveryRequired && !deliveryResolved && deliveryMessage && debouncedAddress.trim() && (
+                  <p role="status" aria-live="polite" className="mt-2 text-sm text-amber-600">
+                    {deliveryMessage}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-4">
@@ -366,10 +398,10 @@ export default function CheckoutPage() {
                   <span className="text-gray-600">Sous-total</span>
                   <span className="font-medium text-[#1A1919]">{formatPrice(subtotal)}</span>
                 </div>
-                {deliveryRequired && (deliveryFee > 0) && (
+                {deliveryRequired && (deliveryFee > 0 || (deliveryMessage !== null && debouncedAddress.trim() !== '')) && (
                   <div className="flex justify-between text-gray-600">
                     <span>Frais de livraison</span>
-                    <span>{formatPrice(deliveryFee)}</span>
+                    <span>{deliveryFee > 0 ? formatPrice(deliveryFee) : '—'}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-primary-700">

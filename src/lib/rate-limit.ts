@@ -35,6 +35,28 @@ async function fetchUpstash(url: string, token: string): Promise<Response> {
   }
 }
 
+// Fail-closed is silent by design for callers, but never for logs: without this
+// a broken Upstash config looks exactly like a client hammering the endpoint.
+// Throttled so a cold-start storm cannot flood the log stream.
+let lastUpstashFailureLogAt = 0;
+
+function logUpstashFailure(reason: string, url: string, detail?: string): void {
+  const now = Date.now();
+  if (now - lastUpstashFailureLogAt < 30_000) return;
+  lastUpstashFailureLogAt = now;
+
+  let host = 'invalid-url';
+  try {
+    host = new URL(url).host;
+  } catch {
+    // Keep the placeholder: a malformed URL is exactly what we want to report.
+  }
+  console.error('[RATE_LIMIT_UPSTASH_FAIL]', reason, {
+    host,
+    detail: detail ? detail.slice(0, 200) : undefined,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // In-memory fallback (single-instance dev only)
 // ---------------------------------------------------------------------------
@@ -89,6 +111,7 @@ async function upstashCheck(
 
   // In production, financial endpoints MUST use Redis (fail-closed)
   if (isProduction && isFinancialEndpoint && (!url || !token)) {
+    logUpstashFailure('missing_env', url || 'upstash', 'UPSTASH_REDIS_REST_URL/TOKEN absent');
     return {
       allowed: false,
       remaining: 0,
@@ -107,16 +130,23 @@ async function upstashCheck(
   let response: Response;
   try {
     response = await fetchUpstash(`${url}/incr/${key}`, token);
-  } catch {
+  } catch (error) {
     if (isProduction && isFinancialEndpoint) {
+      logUpstashFailure(
+        'fetch_error',
+        url,
+        error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+      );
       return { allowed: false, remaining: 0, retryAfterMs: 60_000 };
     }
     return memoryCheck(key, config);
   }
 
   if (!response.ok) {
+    const body = await response.text().catch(() => '');
     // Financial endpoints must not fall back to per-instance limits in production.
     if (isProduction && isFinancialEndpoint) {
+      logUpstashFailure(`http_${response.status}`, url, body);
       return { allowed: false, remaining: 0, retryAfterMs: 60_000 };
     }
     return memoryCheck(key, config);

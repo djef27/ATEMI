@@ -4,7 +4,8 @@ import { checkRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { sendEmail, orderConfirmationEmail } from '@/lib/email';
 import { z } from 'zod';
 import { getPaymentConfig } from '@/lib/payment/config';
-import { isSupportedCountry, normalizeCity, isUndefinedColumnError } from '@/lib/delivery-zones';
+import { isSupportedCountry } from '@/lib/delivery-zones';
+import { resolveDeliveryZone } from '@/lib/delivery-resolution';
 import { getOrderCreationError } from '@/lib/order-errors';
 import {
   checkIdempotencyKey,
@@ -91,7 +92,13 @@ export async function POST(request: NextRequest) {
 
     const data = parsed.data;
 
-    // 3. Validate delivery fields based on delivery_required
+    // 3. Resolve delivery (city + zone) server-side from the free-text address.
+    //    The checkout only collects a single address field while the RPC still
+    //    requires city + zone, so both are derived here. /api/cart/quote uses
+    //    the same helper: the displayed fee and the charged fee cannot diverge.
+    let resolvedCity: string | null = data.delivery_city?.trim() || null;
+    let resolvedZoneId: string | null = data.delivery_zone_id || null;
+
     if (data.delivery_required) {
       if (!data.delivery_address || data.delivery_address.trim() === '') {
         return NextResponse.json(
@@ -99,39 +106,21 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      if (!data.delivery_city || data.delivery_city.trim() === '') {
-        return NextResponse.json(
-          { success: false, error: 'Ville de livraison requise' },
-          { status: 400 }
-        );
-      }
 
-      const normalizedCity = data.delivery_city.trim();
-      const country = data.country;
-      if (!isSupportedCountry(country)) {
+      if (!isSupportedCountry(data.country)) {
         return NextResponse.json(
           { success: false, error: 'Pays de livraison non pris en charge' },
           { status: 400 }
         );
       }
+
       const supabase = createAdminSupabaseClient();
-      const zoneQuery = () => supabase
+      const { data: zoneRows, error: zoneError } = await supabase
         .from('delivery_zones')
-        .select('id, city, zone_name, delivery_fee')
-        .eq('country', country)
+        .select('id, country, city, zone_name, delivery_fee')
+        .eq('country', data.country)
         .eq('is_active', true)
         .eq('is_available', true);
-
-      let { data: zoneRows, error: zoneError } = await zoneQuery()
-        .eq('city_normalized', normalizeCity(normalizedCity));
-
-      if (zoneError && isUndefinedColumnError(zoneError)) {
-        const fallback = await zoneQuery();
-        zoneError = fallback.error;
-        zoneRows = (fallback.data || []).filter(
-          (zone) => normalizeCity(zone.city) === normalizeCity(normalizedCity)
-        );
-      }
 
       if (zoneError) {
         console.error('[ORDER_DELIVERY_ZONES_ERROR]', zoneError.message, zoneError.code);
@@ -141,26 +130,22 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (!zoneRows || zoneRows.length === 0) {
+      const resolution = resolveDeliveryZone({
+        address: data.delivery_address,
+        providedCity: resolvedCity,
+        providedZoneId: resolvedZoneId,
+        zones: zoneRows || [],
+      });
+
+      if (!resolution.ok) {
         return NextResponse.json(
-          { success: false, error: 'Aucune zone de livraison disponible pour cette ville. Modifiez la ville ou choisissez le retrait.' },
+          { success: false, error: resolution.message },
           { status: 400 }
         );
       }
 
-      if (data.delivery_zone_id && !zoneRows.some((zone) => zone.id === data.delivery_zone_id)) {
-        return NextResponse.json(
-          { success: false, error: 'Zone de livraison invalide pour cette ville' },
-          { status: 400 }
-        );
-      }
-
-      if (!data.delivery_zone_id && zoneRows.length > 1) {
-        return NextResponse.json(
-          { success: false, error: 'Veuillez sélectionner une zone de livraison' },
-          { status: 400 }
-        );
-      }
+      resolvedCity = resolution.city;
+      resolvedZoneId = resolution.zone.id;
     }
 
     // 4. Get user session (optional for guest checkout)
@@ -207,10 +192,10 @@ export async function POST(request: NextRequest) {
       p_customer_name: data.customer_name.trim(),
       p_customer_phone: data.customer_phone.trim(),
       p_delivery_address: data.delivery_address?.trim() || null,
-      p_delivery_city: data.delivery_city?.trim() || null,
+      p_delivery_city: resolvedCity,
       p_items: data.items,
       p_customer_whatsapp: data.customer_whatsapp?.trim() || null,
-      p_delivery_zone_id: data.delivery_zone_id || null,
+      p_delivery_zone_id: resolvedZoneId,
       p_delivery_required: data.delivery_required,
       p_customer_notes: data.customer_notes?.trim() || null,
       p_customer_id: user?.id || null,

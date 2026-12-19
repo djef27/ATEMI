@@ -18,7 +18,7 @@ describe('Payment Flow Security', () => {
 
       // Schema should NOT accept a status field
       const result = paymentConfirmSchema.safeParse({
-        payment_id: '00000000-0000-0000-0000-000000000001',
+        payment_id: '11111111-1111-4111-8111-111111111111',
         transaction_reference: 'TXN-123',
         payment_method: 'mobile_money',
         status: 'paid', // This should be ignored
@@ -47,7 +47,7 @@ describe('Payment Flow Security', () => {
       const { paymentConfirmSchema } = await import('@/lib/validations');
 
       const result = paymentConfirmSchema.safeParse({
-        payment_id: '00000000-0000-0000-0000-000000000001',
+        payment_id: '11111111-1111-4111-8111-111111111111',
         transaction_reference: 'TXN-123',
         payment_method: 'mobile_money',
       });
@@ -62,7 +62,7 @@ describe('Payment Flow Security', () => {
 
       // Even if someone tries to send status, it's stripped by Zod
       const maliciousPayload = {
-        payment_id: '00000000-0000-0000-0000-000000000001',
+        payment_id: '11111111-1111-4111-8111-111111111111',
         transaction_reference: 'FAKE-REF',
         payment_method: 'admin_manual',
         status: 'paid',
@@ -88,7 +88,7 @@ describe('Payment Flow Security', () => {
         p_delivery_address: 'Test Address',
         p_delivery_city: 'Cotonou',
         p_delivery_required: true,
-        p_items: [{ product_id: '00000000-0000-0000-0000-000000000001', quantity: 1 }],
+        p_items: [{ product_id: '11111111-1111-4111-8111-111111111111', quantity: 1 }],
       });
 
       expect(result.success).toBe(true);
@@ -112,7 +112,7 @@ describe('Payment Flow Security', () => {
         p_delivery_address: 'Test Address',
         p_delivery_city: 'Cotonou',
         p_delivery_required: true,
-        p_items: [{ product_id: '00000000-0000-0000-0000-000000000001', quantity: 1 }],
+        p_items: [{ product_id: '11111111-1111-4111-8111-111111111111', quantity: 1 }],
       });
 
       expect(valid.success).toBe(true);
@@ -124,7 +124,7 @@ describe('Payment Flow Security', () => {
         p_delivery_address: 'Test Address',
         p_delivery_city: 'Cotonou',
         p_delivery_required: true,
-        p_items: [{ product_id: '00000000-0000-0000-0000-000000000001', quantity: 0 }],
+        p_items: [{ product_id: '11111111-1111-4111-8111-111111111111', quantity: 0 }],
       });
 
       expect(invalidQty.success).toBe(false);
@@ -136,7 +136,7 @@ describe('Payment Flow Security', () => {
         p_delivery_address: 'Test Address',
         p_delivery_city: 'Cotonou',
         p_delivery_required: true,
-        p_items: [{ product_id: '00000000-0000-0000-0000-000000000001', quantity: 1000 }],
+        p_items: [{ product_id: '11111111-1111-4111-8111-111111111111', quantity: 1000 }],
       });
 
       expect(overMax.success).toBe(false);
@@ -254,14 +254,14 @@ describe('Payment Flow Security', () => {
       // Missing customer_name
       const missingName = orderCreateSchema.safeParse({
         p_customer_phone: '+22990000000',
-        p_items: [{ product_id: '00000000-0000-0000-0000-000000000001', quantity: 1 }],
+        p_items: [{ product_id: '11111111-1111-4111-8111-111111111111', quantity: 1 }],
       });
       expect(missingName.success).toBe(false);
 
       // Missing phone
       const missingPhone = orderCreateSchema.safeParse({
         p_customer_name: 'Test',
-        p_items: [{ product_id: '00000000-0000-0000-0000-000000000001', quantity: 1 }],
+        p_items: [{ product_id: '11111111-1111-4111-8111-111111111111', quantity: 1 }],
       });
       expect(missingPhone.success).toBe(false);
 
