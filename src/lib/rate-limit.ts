@@ -51,10 +51,19 @@ function logUpstashFailure(reason: string, url: string, detail?: string): void {
   } catch {
     // Keep the placeholder: a malformed URL is exactly what we want to report.
   }
-  console.error('[RATE_LIMIT_UPSTASH_FAIL]', reason, {
-    host,
-    detail: detail ? detail.slice(0, 200) : undefined,
-  });
+
+  // Shape only, never the value: the REST URL is registered as a secret in
+  // Vercel, and a prefix of it could be part of a credential if it was
+  // pasted into the wrong variable.
+  const shape = {
+    length: url.length,
+    scheme: /^https?:\/\//i.test(url) ? 'http(s)' : 'no-scheme',
+    hasWhitespace: /\s/.test(url),
+    hasQuote: /["']/.test(url),
+    firstChar: url.charAt(0),
+  };
+
+  console.error('[RATE_LIMIT_UPSTASH_FAIL]', reason, { host, shape, detail: detail?.slice(0, 200) });
 }
 
 // ---------------------------------------------------------------------------
@@ -103,8 +112,8 @@ async function upstashCheck(
   key: string,
   config: RateLimitConfig
 ): Promise<RateLimitResult> {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
 
   const isProduction = process.env.NODE_ENV === 'production';
   const isFinancialEndpoint = FINANCIAL_RATE_LIMIT_PREFIXES.some(prefix => config.keyPrefix.startsWith(prefix));
